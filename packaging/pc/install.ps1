@@ -39,11 +39,16 @@ function Say([string]$Text) { Write-Host "  $Text" }
 # Errors throw instead of `exit`: under `irm | iex`, exit would close the owner's PowerShell window.
 function Fail([string]$Text) { throw "CYCLONE: $Text" }
 
+# Plan 77: the same order as `cyclone update` (terminal/release.py): the development alphas (-alpha.N.devM) come before
+# the launch line (-alpha.N), then -beta.N, -rc.N and the final release.
 function Get-VersionKey([string]$Tag) {
-    if ($Tag -notmatch '^v?(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+)(?:\.dev(\d+))?)?$') { return $null }
-    $alpha = if ($Matches[4]) { [int]$Matches[4] } else { 1000000000 }
-    $dev = if ($Matches[5]) { [int]$Matches[5] } else { 0 }
-    return '{0:D6}.{1:D6}.{2:D6}.{3:D10}.{4:D6}' -f [int]$Matches[1], [int]$Matches[2], [int]$Matches[3], $alpha, $dev
+    if ($Tag -notmatch '^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+)(?:\.dev(\d+))?)?$') { return $null }
+    $stage = $Matches[4]
+    $number = if ($Matches[5]) { [int]$Matches[5] } else { 0 }
+    $dev = if ($Matches[6]) { [int]$Matches[6] } else { 0 }
+    if ($Matches[6] -and $stage -ne 'alpha') { return $null }
+    $line = if ($Matches[6]) { 0 } elseif ($stage -eq 'alpha') { 1 } elseif ($stage -eq 'beta') { 2 } elseif ($stage -eq 'rc') { 3 } else { 4 }
+    return '{0:D6}.{1:D6}.{2:D6}.{3:D1}.{4:D10}.{5:D6}' -f [int]$Matches[1], [int]$Matches[2], [int]$Matches[3], $line, $number, $dev
 }
 
 function Get-Package {

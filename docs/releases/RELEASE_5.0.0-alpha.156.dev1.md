@@ -1,11 +1,47 @@
-# Cyclone Alpha 156: the platform's foundations, its event ledger, the live channel, page operations and a consolidation (plan 76, stages 0–2a)
+# Cyclone Alpha 156: the last development alpha, with Alpha 155
 
-Developer alpha. It installs over Alpha 155. Nothing the owner sees changes, except that the Command Center and the
-phone now refuse a few more secret-shaped texts (below).
+Developer alpha. **It installs over Alpha 154**, the last build that was published. It also delivers **Alpha 155**,
+which was merged on 23 October but never published (GitHub failed while creating its release, after it was built and
+signed).
+
+**This is the last development alpha.** The next release is the V5 launch line: **5.0.0-alpha.1** (plan 77). This build
+already knows that order, so `cyclone update` on your PC will offer 5.0.0-alpha.1 when it ships.
+
+## What you will notice
+
+- **Changes appear by themselves.** An edit made by the AI, a phone or another window shows in an open Glass tab in
+  about a third of a second. It used to take 2 to 15 seconds.
+- **Two windows, one page.** Edits to different blocks of a page from two windows (or you and the AI) both land; an
+  edit to the same block is merged as before.
+- **A few more secret-shaped texts are refused**, on the PC and on the phone: plural keywords such as `passwords:` or
+  `api_keys =`, as the singular ones always were.
+- **Your Command Center file is upgraded once** at the first start (four numbered steps, with a copy made first).
+- Nothing else changes in how the phone works. Alpha 155's new approval rule only records what it would decide.
+
+## Alpha 155, included here
+
+**One approval rule for every app, in shadow mode** (`mind/one/EffectGate.kt`). Approval rules were scattered: a list
+of words, a check in the step engine and per-case exceptions, which is why a calculator's own Delete key was blocked.
+The new rule decides from what an action does (edit, move, reach another person or spend money, or remove something),
+whether the plan names it, and whether the owner's text field has focus:
+- typing and moving are free;
+- sending, paying or publishing needs the plan to name it;
+- deleting needs the plan to name it, unless it corrects the text being typed right now.
+
+It runs beside the current gate and **only records its verdict**: every approval you see today is unchanged. Its notes:
+`docs/releases/RELEASE_5.0.0-alpha.155.dev1.md`.
+
+## Release safety (new)
+
+- **A publish that hits a GitHub error tries again** (up to four times), removing any half-made draft first, and checks
+  that every file in the manifest is in the published release. Alpha 155 was lost to one such error.
+- **The update order knows the launch line.** `cyclone update` and the one-line installer now order the development
+  alphas (`-alpha.N.devM`) before `5.0.0-alpha.1`, then beta, rc and 5.0.0.
 
 ## Versions
 
-- **Mobile:** `5.0.0-alpha.156.dev1` (version code 310). Phone source: dead code removed and one secret rule (below).
+- **Mobile:** `5.0.0-alpha.156.dev1` (version code 310). Since Alpha 154: Alpha 155's approval rule in shadow mode, dead code
+  removed and one secret rule (below).
 - **Cyclone for Windows, gateway and MCP:** `5.0.0-alpha.156.dev1`.
 - **Glass:** `1.0.0-alpha.69`.
 
@@ -14,7 +50,7 @@ phone now refuse a few more secret-shaped texts (below).
 Plan 76 builds the platform in stages. Stage 0 makes the rest cheap to build correctly and possible to measure. Until
 now the Command Center file had no schema version: each store created its own tables and patched columns on start.
 
-## What changed
+## What changed in detail
 
 **Numbered migrations for the Command Center file** (`command/store/migrations.py`):
 - Migrations are numbered 1, 2, 3…, plain SQL, and checksummed. The file's `PRAGMA user_version` is the highest
