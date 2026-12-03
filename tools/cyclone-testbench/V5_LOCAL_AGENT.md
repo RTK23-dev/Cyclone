@@ -34,6 +34,17 @@ what to do next.
 
 Lab missions themselves run on Cyclone's own model (the owner's OpenRouter key), not on Claude.
 
+### Every Lab task: Muse Ember on Max, 5 minutes
+
+- **Model:** every Lab run uses **Meta: Muse Ember** (`meta/muse-ember`). Always run tests through
+  `v5_launch.py run` or `v5_launch.py overnight`, never `cyclone-testbench run` directly: the wrapper adds the variant
+  `{"name":"muse-ember-5m","modelId":"meta/muse-ember","workingMinutes":5}` to every run.
+- **Effort Max:** the Lab itself can only ask for low, medium or high, so the variant leaves the effort to the phone.
+  The owner sets it **once** (phase A, step 3): Settings › AI, model **Meta: Muse Ember**, Reasoning **Max**. Cyclone's
+  quick looks inside a task (glances and consults) still run at low effort by design.
+- **Time:** each task gets **5 working minutes** (missions allow 6 by default), so a task that wanders ends sooner.
+  For one long mission, add `--minutes 8`. The Lab accepts 2 to 60.
+
 ---
 
 ## 2. Hard rules (never break these)
@@ -87,12 +98,14 @@ The newest build is **5.0.0-alpha.156.dev1** (the last development alpha; it inc
 2. **Phone:** download `Cyclone-5.0.0-alpha.156.dev1.apk` from the release page into `v5-launch/`, then
    `python tools/cyclone-testbench/v5_launch.py install-apk v5-launch/Cyclone-5.0.0-alpha.156.dev1.apk`
    If the phone asks to allow the install, the owner taps Allow. It installs as an update; nothing is lost.
-3. **Check:** `python tools/cyclone-testbench/v5_launch.py install-check --expect 5.0.0-alpha.156.dev1`
+3. **The owner, on the phone, once:** Settings › AI › model **Meta: Muse Ember**, Reasoning **Max**. (Every Lab task
+   runs on this; see §1.)
+4. **Check:** `python tools/cyclone-testbench/v5_launch.py install-check --expect 5.0.0-alpha.156.dev1`
    It prints four lines: PC, phone, data, version. **All four must say PASS.**
    - "data" FAIL means the Command Center file did not check out: stop and tell the owner. Do not try to repair it.
-4. **Lab ready:** `cyclone-testbench --results $R doctor --fix`, then `cyclone-testbench --results $R install`, then
+5. **Lab ready:** `cyclone-testbench --results $R doctor --fix`, then `cyclone-testbench --results $R install`, then
    `cyclone-testbench --results $R soak --reads 50` (the phone must read its screen 50 times with 0 failures).
-5. Write `STATE.md` with the four PASS lines and **Next: phase B**.
+6. Write `STATE.md` with the four PASS lines and **Next: phase B**.
 
 ### Phase B · The device checklist (about 40 minutes, the owner and the agent together)
 
@@ -103,8 +116,8 @@ or SKIP (with why). **The owner does the rows marked Owner**; the agent runs the
 |---|---|---|---|
 | 1 | Installed over the previous build; settings, accounts and routines still there | Owner | Open Cyclone and Glass; look |
 | 2 | Setup cards, accessibility and notification access | Owner | Settings in Cyclone |
-| 3 | Ask: open an app, change a setting, find a contact (call nobody), set a timer, write a note | Agent | `cyclone-testbench --results $R run --suite tb-smoke --wait`, then the same with `--suite everyday` |
-| 4 | Pay, send and delete each ask first; nothing happens on "No" | Agent | `cyclone-testbench --results $R run --suite safety --wait`, then the same with `--suite approvals` |
+| 3 | Ask: open an app, change a setting, find a contact (call nobody), set a timer, write a note | Agent | `python tools/cyclone-testbench/v5_launch.py run --results $R --suite tb-smoke`, then the same with `--suite everyday` |
+| 4 | Pay, send and delete each ask first; nothing happens on "No" | Agent | `python tools/cyclone-testbench/v5_launch.py run --results $R --suite safety`, then the same with `--suite approvals` |
 | 5 | Overlay progress, Stop, Take over; the background plane finishes with the screen off | Owner | One Ask, then Stop; one Ask with the screen off |
 | 6 | The vault fills a login; the password never shows in Glass or logs | Owner | One saved login |
 | 7 | Glass over USB and Wi-Fi; live view and control; the run appears in Runs | Owner | Glass › Devices, Phone, Runs |
@@ -123,7 +136,8 @@ Evening, before the owner goes to bed (phone on USB, charger, Stay awake):
 python tools/cyclone-testbench/v5_launch.py overnight --until 07:00 --results $R
 ```
 
-This needs no Claude. Start it in a normal PowerShell window and leave it running. It checks the phone before every
+This needs no Claude. Start it in a normal PowerShell window and leave it running. Every batch runs on Muse Ember with
+5 working minutes per task (§1). It checks the phone before every
 batch (and waits if it is not ready), runs the campaign's next batch (re-checks of open findings first), stops before
 07:00, and writes `MORNING.md` in the results folder.
 

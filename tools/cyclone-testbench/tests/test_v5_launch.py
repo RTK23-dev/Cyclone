@@ -82,6 +82,9 @@ class Overnight(unittest.TestCase):
             self.assertEqual(len(batches), 4, "40-minute batches from 22:00: the fifth would end at 01:20, so it never starts")
             self.assertLessEqual(clock[0], datetime(2026, 12, 5, 1, 0))
             self.assertEqual([c[c.index("--suite") + 1] for c in batches], ["tb-smoke", "judgement", "tb-smoke", "judgement"])
+            for c in batches:
+                self.assertEqual(json.loads(c[c.index("--variant") + 1]),
+                                 {"name": "muse-ember-5m", "modelId": "meta/muse-ember", "workingMinutes": 5})
             self.assertTrue(any("dashboard" in c for c in run.calls))
             self.assertTrue((Path(results) / "MORNING.md").exists())
 
@@ -97,6 +100,24 @@ class Overnight(unittest.TestCase):
             v5.overnight("07:00", [], results, run=call, now=lambda: clock[0], sleep=sleep)
             self.assertEqual(len(waits), 5)
             self.assertIn("stopped: not ready", (Path(results) / "MORNING.md").read_text())
+
+
+class EveryRun(unittest.TestCase):
+    def test_every_run_uses_muse_ember_for_five_minutes_and_leaves_the_effort_to_the_phone(self):
+        cmd = v5.run_command("R", suite="safety", reps=2)
+        self.assertEqual(cmd[:6], ["cyclone-testbench", "--results", "R", "run", "--suite", "safety"])
+        self.assertIn("--wait", cmd)
+        chosen = json.loads(cmd[cmd.index("--variant") + 1])
+        self.assertEqual(chosen["modelId"], "meta/muse-ember")
+        self.assertEqual(chosen["workingMinutes"], 5)
+        self.assertNotIn("effort", chosen, "the phone's own setting (Max) applies; the Lab only allows low, medium or high")
+        self.assertEqual(v5.run_command("R")[4], "--next")
+        self.assertEqual(v5.run_command("R", missions="a,b")[4:6], ["--missions", "a,b"])
+
+    def test_the_lab_limits_are_respected(self):
+        with self.assertRaises(ValueError):
+            v5.variant(minutes=1)
+        self.assertEqual(json.loads(v5.variant(minutes=4))["workingMinutes"], 4)
 
 
 class Morning(unittest.TestCase):

@@ -4,8 +4,13 @@ The agent runs one command and reads a few lines, instead of reading logs or wat
 
     python tools/cyclone-testbench/v5_launch.py install-check              # versions, phone, gateway, data: PASS/FAIL lines
     python tools/cyclone-testbench/v5_launch.py install-apk PATH.apk       # install on the phone over USB, then check it
+    python tools/cyclone-testbench/v5_launch.py run --suite tb-smoke       # one Lab suite, Muse Ember, short output
     python tools/cyclone-testbench/v5_launch.py overnight --until 07:00    # Lab batches until 07:00, no Claude needed
     python tools/cyclone-testbench/v5_launch.py morning                    # a short summary; also written to MORNING.md
+
+Every Lab run uses one variant: the model **Meta: Muse Ember** (`meta/muse-ember`) and a working time of **5 minutes**
+(missions allow 6 by default). The variant sets no effort, so the phone uses the owner's own setting: set it once to
+**Max** on the phone (Settings › AI › Reasoning, with Muse Ember selected). Muse Ember advertises Max as its default.
 
 Nothing here approves anything, types a secret, prints the gateway token, uninstalls anything or releases a build.
 Lab missions run on Cyclone's own model (the owner's provider), not on Claude.
@@ -26,6 +31,10 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 PACKAGE = "com.cyclone.mobile"
+#: Plan 77, the owner's choice (2026-12-03): every Lab task on Meta: Muse Ember, at the phone's effort (set to Max), with
+#: a slightly shorter working time than the missions' default 6 minutes.
+MODEL = "meta/muse-ember"
+MINUTES = 5
 SEVERITY = ("critical", "high", "medium", "low", "infra")
 
 
@@ -123,10 +132,38 @@ def install_apk(path: str) -> int:
     return 0 if phone["ok"] else 1
 
 
+# ----------------------------------------------------------------------------------------------------- one run
+
+def variant(model: str = MODEL, minutes: int = MINUTES) -> str:
+    """The Lab variant for every run. No effort: the phone uses the owner's setting (Max), which the Lab cannot send
+    itself (it allows low, medium or high only)."""
+    if not 2 <= minutes <= 60:
+        raise ValueError("minutes is 2..60 (the Lab's limit)")
+    name = f"{model.split('/')[-1]}-{minutes}m"
+    return json.dumps({"name": name, "modelId": model, "workingMinutes": minutes}, separators=(",", ":"))
+
+
+def run_command(results: str, *, suite: str | None = None, missions: str | None = None, reps: int | None = None,
+                model: str = MODEL, minutes: int = MINUTES) -> list[str]:
+    cmd = ["cyclone-testbench", "--results", results, "run"]
+    cmd += ["--suite", suite] if suite else ["--missions", missions] if missions else ["--next"]
+    if reps:
+        cmd += ["--reps", str(reps)]
+    return cmd + ["--variant", variant(model, minutes), "--wait"]
+
+
+def run_once(results: str, suite: str | None, missions: str | None, reps: int | None, model: str, minutes: int) -> int:
+    code, out = _run(run_command(results, suite=suite, missions=missions, reps=reps, model=model, minutes=minutes), timeout=4 * 3600)
+    lines = [line for line in out.splitlines() if line.strip()]
+    print("\n".join(lines[-15:]))  # the end of the report: enough to know how it went
+    return code
+
+
 # ----------------------------------------------------------------------------------------------------- overnight
 
 def overnight(until: str, suites: list[str], results: str, run: Callable[[Sequence[str], float], tuple[int, str]] | None = None,
-              now: Callable[[], datetime] = datetime.now, sleep: Callable[[float], None] = time.sleep) -> int:
+              now: Callable[[], datetime] = datetime.now, sleep: Callable[[float], None] = time.sleep,
+              model: str = MODEL, minutes: int = MINUTES) -> int:
     """Run Lab batches until `until` (HH:MM, today or tomorrow). No Claude involved. Writes MORNING.md at the end."""
     call = run or (lambda cmd, timeout: _run(cmd, timeout))
     start = now()
@@ -149,7 +186,7 @@ def overnight(until: str, suites: list[str], results: str, run: Callable[[Sequen
             continue
         not_ready = 0
         suite = suites[batches % len(suites)] if suites else None
-        cmd = [*tb, "run", "--suite", suite, "--wait"] if suite else [*tb, "run", "--next", "--wait"]
+        cmd = run_command(results, suite=suite, model=model, minutes=minutes)
         began = now()
         code, out = call(cmd, 3600)
         last = max(now() - began, timedelta(minutes=5))
@@ -217,10 +254,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--expect", help="the version both the PC and the phone should run, e.g. 5.0.0-alpha.156.dev1")
     p = sub.add_parser("install-apk")
     p.add_argument("apk")
+    p = sub.add_parser("run", help="one Lab run with the standard variant (Muse Ember, 5 minutes)")
+    which = p.add_mutually_exclusive_group()
+    which.add_argument("--suite")
+    which.add_argument("--missions", help="comma-separated mission ids")
+    p.add_argument("--reps", type=int)
+    p.add_argument("--results", default="testbench-results")
+    p.add_argument("--model", default=MODEL)
+    p.add_argument("--minutes", type=int, default=MINUTES)
     p = sub.add_parser("overnight")
     p.add_argument("--until", required=True, help="HH:MM, local time")
     p.add_argument("--suite", action="append", default=[], help="rotate these suites; default: the campaign's next batch")
     p.add_argument("--results", default="testbench-results")
+    p.add_argument("--model", default=MODEL)
+    p.add_argument("--minutes", type=int, default=MINUTES)
     p = sub.add_parser("morning")
     p.add_argument("--results", default="testbench-results")
     p.add_argument("--hours", type=int, default=14)
@@ -229,8 +276,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return install_check(args.expect)
     if args.cmd == "install-apk":
         return install_apk(args.apk)
+    if args.cmd == "run":
+        return run_once(args.results, args.suite, args.missions, args.reps, args.model, args.minutes)
     if args.cmd == "overnight":
-        return overnight(args.until, args.suite, args.results)
+        return overnight(args.until, args.suite, args.results, model=args.model, minutes=args.minutes)
     print(morning(args.results, args.hours), end="")
     return 0
 
