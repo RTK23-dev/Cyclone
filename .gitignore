@@ -67,3 +67,6 @@ cloud-probe/
 
 # Night loop runtime state, journals and cycle reports (local to the operator PC)
 night-loop/
+
+# Plan 77: the local V5 launch agent's notes and downloads (tools/cyclone-testbench/V5_LOCAL_AGENT.md)
+v5-launch/
