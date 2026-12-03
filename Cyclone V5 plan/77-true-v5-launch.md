@@ -96,9 +96,9 @@ Each phase ends with a report, like plan 76's stages. The phases run one after a
 
 ### Phase 0 · Close the old line (1 run, plus the owner's go-ahead)
 
-1. **Publish what is built.** Merge #234, so alpha 156 publishes and carries alpha 155's changes with it. It becomes
-   the **last development alpha**, and the bridge: its updater already knows the new ordering (phase 4 lands in it
-   first, see below).
+1. **Publish what is built.** First add the updater's new ordering (phase 4, "Ordering") to #234; it is not built yet.
+   Then merge it, so alpha 156 publishes and carries alpha 155's changes with it. It becomes the **last development
+   alpha** and the bridge that lets installed PCs find Alpha 1 later.
 2. **Freeze features** on the development line. From here, only fixes and the launch work land.
 3. **The owner runs the branch prune** (`python scripts/ops/prune_branches.py --delete`): 429 branches go, and 33 with
    unique commits stay.
