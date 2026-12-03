@@ -73,17 +73,22 @@ jobs:
           print(f"mobile={mobile}")
           print(f"code={data['android_version_code']}")
           print(f"glass={data['components']['glass']}")
-          print(f"pc={data['components']['pc_companion']}")
           print(f"product={data['product_version']}")
           print(f"tag=v{mobile}")
           print(f"apk=Cyclone-{mobile}.apk")
           PY
           cat "$GITHUB_OUTPUT"
           mobile="$(sed -n 's/^mobile=//p' "$GITHUB_OUTPUT")"
-          test -f "docs/RELEASE_${mobile}.md" || { echo "docs/RELEASE_${mobile}.md is missing: no release." >&2; exit 1; }
-          if gh release view "v${mobile}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "v${mobile} is already published; nothing to do."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+          test -f "docs/releases/RELEASE_${mobile}.md" || { echo "docs/releases/RELEASE_${mobile}.md is missing: no release." >&2; exit 1; }
+          # A published release is final. A draft is what a failed attempt left behind: publish again over it.
+          if draft="$(gh release view "v${mobile}" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$draft" = "false" ]; then
+              echo "v${mobile} is already published; nothing to do."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "v${mobile} has a draft from an earlier attempt; it is published again."
+              echo "skip=false" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
@@ -272,7 +277,7 @@ jobs:
           kit = sorted(Path('connector').glob('Cyclone-Connector-*'))
           manifest['sha256'].update({p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in kit})
           Path('release-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-          notes = Path(f"docs/RELEASE_{os.environ['MOBILE']}.md").read_text()
+          notes = Path(f"docs/releases/RELEASE_{os.environ['MOBILE']}.md").read_text()
           title = next(line[2:].strip() for line in notes.splitlines() if line.startswith('# '))
           Path('release-title.txt').write_text(f"{title} (developer alpha)")
           install = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['TAG']}/install.ps1"
@@ -286,6 +291,40 @@ jobs:
                        f"connector and the schemas with test vectors.\n\n")
           Path('RELEASE_NOTES.md').write_text(downloads + notes)
           PY
-          gh release create "$TAG" signed/* glass/* pc/* connector/* release-manifest.json \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$(cat release-title.txt)" --prerelease --draft --notes-file RELEASE_NOTES.md
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
+          # Alpha 155 was lost to one HTTP 500 from GitHub here. Each step is tried up to four times; a draft left by a
+          # failed attempt is removed (with its tag) before the next, so an attempt always starts clean.
+          drop_draft() {
+            if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+              gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+            fi
+          }
+          created=""
+          for attempt in 1 2 3 4; do
+            drop_draft
+            if gh release create "$TAG" signed/* glass/* pc/* connector/* release-manifest.json \
+                --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$(cat release-title.txt)" --prerelease --draft --notes-file RELEASE_NOTES.md; then
+              created=yes
+              break
+            fi
+            echo "Creating the release failed (attempt $attempt of 4); trying again." >&2
+            sleep $((attempt * 20))
+          done
+          test -n "$created" || { echo "The release could not be created after 4 attempts." >&2; exit 1; }
+          for attempt in 1 2 3 4; do
+            if gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease; then break; fi
+            if [ "$attempt" = 4 ]; then echo "The release was created but could not be published; it is a draft." >&2; exit 1; fi
+            echo "Publishing the draft failed (attempt $attempt of 4); trying again." >&2
+            sleep $((attempt * 20))
+          done
+          # Proof it is out: published, not a draft, with every file the manifest lists.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '.isDraft == false' | grep -qx true
+          python - <<'PY'
+          import json, subprocess, os
+          names = {a["name"] for a in json.loads(subprocess.check_output(["gh", "release", "view", os.environ["TAG"], "--repo",
+                   os.environ["GITHUB_REPOSITORY"], "--json", "assets"]))["assets"]}
+          listed = set(json.load(open("release-manifest.json"))["sha256"])
+          missing = sorted(listed - names)
+          if missing:
+              raise SystemExit(f"Published, but these files are missing: {missing}")
+          print(f"Published with all {len(listed)} listed files.")
+          PY

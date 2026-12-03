@@ -10,7 +10,10 @@ from typing import Any, Iterable
 
 REPO = "premiumcentraal-boop/Cyclone"
 RELEASES_API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
-_VERSION = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+)(?:\.dev(\d+))?)?$")
+_VERSION = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+)(?:\.dev(\d+))?)?$")
+#: Plan 77: the order of release lines within one version. The development alphas (``-alpha.N.devM``, alphas 1–156)
+#: come first; the V5 launch restarts at ``-alpha.1`` without ``.dev``, then beta, then rc, then the final release.
+_STAGE = {"dev": 0, "alpha": 1, "beta": 2, "rc": 3, None: 4}
 # Plan 31: the web-only PC ships as one zip per release, verified against the release's manifest.
 _PACKAGE = re.compile(r"^Cyclone-PC-[0-9A-Za-z.\-]+\.zip$")
 MANIFEST = "release-manifest.json"
@@ -18,13 +21,19 @@ _SHA = re.compile(r"^[0-9a-f]{64}$")
 
 
 def version_key(value: str) -> tuple[int, ...] | None:
-    """Order 5.0.0-alpha.22.dev1 < 5.0.0-alpha.23.dev1 < 5.0.0. None for anything else."""
+    """Order releases: 5.0.0-alpha.22.dev1 < 5.0.0-alpha.156.dev1 < 5.0.0-alpha.1 < 5.0.0-alpha.2 < 5.0.0-beta.1
+    < 5.0.0-rc.1 < 5.0.0 < 5.0.1. None for anything else.
+
+    Plan 77: every ``.devN`` build is the development line, which comes before the launch line of the same version, so
+    an install on alpha 156 is offered 5.0.0-alpha.1."""
     match = _VERSION.match(value.strip())
     if not match:
         return None
-    major, minor, patch, alpha, dev = match.groups()
-    # A final release sorts after every alpha of the same number.
-    return (int(major), int(minor), int(patch), int(alpha) if alpha is not None else 10**9, int(dev or 0))
+    major, minor, patch, stage, number, dev = match.groups()
+    if dev is not None and stage != "alpha":
+        return None  # only the development alphas carry .devN
+    line = _STAGE["dev"] if dev is not None else _STAGE[stage]
+    return (int(major), int(minor), int(patch), line, int(number or 0), int(dev or 0))
 
 
 @dataclass(frozen=True)

@@ -17,10 +17,10 @@ Two team leads, GitHub-only, first handoffs already written:
 
 | Orchestrator | Prompt | First brief |
 |---|---|---|
-| Mobile 5.0 | [`orchestrators/mobile/ORCHESTRATOR.md`](orchestrators/mobile/ORCHESTRATOR.md) | [`HANDOFF-000-start.md`](orchestrators/mobile/HANDOFF-000-start.md) |
-| Glass 1.0 | [`orchestrators/glass/ORCHESTRATOR.md`](orchestrators/glass/ORCHESTRATOR.md) | [`HANDOFF-000-start.md`](orchestrators/glass/HANDOFF-000-start.md) |
+| Mobile 5.0 | [`orchestrators/mobile/ORCHESTRATOR.md`](archive/orchestrators/mobile/ORCHESTRATOR.md) | [`HANDOFF-000-start.md`](archive/orchestrators/mobile/HANDOFF-000-start.md) |
+| Glass 1.0 | [`orchestrators/glass/ORCHESTRATOR.md`](archive/orchestrators/glass/ORCHESTRATOR.md) | [`HANDOFF-000-start.md`](archive/orchestrators/glass/HANDOFF-000-start.md) |
 
-How they run, branch names, and the pipe: [`orchestrators/README.md`](orchestrators/README.md) · [`CONTRACT.md`](orchestrators/CONTRACT.md)
+How they run, branch names, and the pipe: [`orchestrators/README.md`](archive/orchestrators/README.md) · [`CONTRACT.md`](archive/orchestrators/CONTRACT.md)
 
 Each orch issues **three** agent handoffs (drafted under `orchestrators/<team>/agents/`). Agents return under `returns/` with PR URLs.
 
@@ -84,6 +84,14 @@ Each orch issues **three** agent handoffs (drafted under `orchestrators/<team>/a
 | 67 | [OneMind, the conductor](67-onemind-conductor.md) | **Design (2026-10-16)**: the control structure for plan 66. One frontier overseer per Mind run in one append-only conversation (it grows by wakes, not steps, so the prompt cache always hits); a typed Score as the one shared truth (only OneMind replans, only the owner changes the goal); standing orders that OneMind writes and code compiles into questions in every step's Decisions call; four wake kinds (Glance, Consult, Replan, the wheel) with effort per kind; a divergence score; barriers so Glances run in parallel with easy-to-undo work; tools and Cyclone Ports (PC, Glass) as typed plan steps; the Score live on Glass at zero model calls. Instant: no controller; Flash: OneMind on call; Mind: OneMind in charge. Estimated ~$0.15–0.35 for a 40-step Mind run (today ~$3.50) |
 | 68 | [The Chronicler](68-the-chronicler.md) | **Design (2026-10-16), revised §10:** compaction (a rebase) happens only at a milestone boundary or a cold cache, when code's break-even on the model's own cache prices says it pays; JEV only estimates how much of a fuzzy task remains; Luna is called on demand (0–3 times a run). Original design: a background history writer, hard-coded to GPT-6 Luna, so a run's briefing is ready at any moment. The briefing is the latest summary (up to a watermark) plus the code-rendered events after it, so there is 0 ms wait at a wake. Updates are incremental (summary + new events); milestones are sealed so the frontier model's cache keeps hitting; facts are copied by code and a guard rejects any invented number or name; OneMind's conversation is rebased only at milestone boundaries, pre-built in the background. One summary also feeds the Flash mind, Flash→Mind handovers, Glass progress, resumes, the end report and recipes. Under $0.01 a run; falls back to the code digest |
 | 69 | [**Cyclone OneMind: the final plan**](69-onemind-final-plan.md) | **FINAL (2026-10-16), the source of truth for the build.** One runtime for Instant (no controller), Flash (the Flash mind on the owner's selected model) and Mind (OneMind, one frontier overseer in one conversation, woken only when needed). Every step climbs code → JEV ∥ OpenAI Decisions → Decisions with sight → a mind, with one fused Decisions call per step, a check after every action and an independent finish check; standing orders, barriers, local replans, the wheel, detours; tools and Ports as plan steps; recipes; limits on wakes with a spiral check-in; compaction as one owner setting (default 100k tokens). Code-owned safety unchanged. Released at once as the only engine, built in 7 code runs. Plans 65–68 are its design history |
+| 70 | [As big as the work](70-as-big-as-the-work.md) | Plan (see the plan for its status) |
+| 71 | [Prove it did it](71-prove-it-did-it.md) | Built in alpha 143 |
+| 72 | [Any phone, any task](72-any-phone-any-task.md) | Plan (see the plan for its status) |
+| 73 | [The phone is the truth](73-the-phone-is-the-truth.md) | Built in alpha 144 |
+| 74 | [Only what only you can do](74-only-what-only-you-can-do.md) | Built across alphas 145–150 (its status line predates the build) |
+| 75 | [Every tier, one spine](75-every-tier-one-spine.md) | Built across alphas 145–150 (its status line predates the build) |
+| 76 | [The Cyclone platform](76-platform-management.md) | Stages 0–1 and run 2a built (alpha 156, unpublished); paused for plan 77 |
+| 77 | [**The true V5 launch**](77-true-v5-launch.md) | **Plan (2026-12-03)**: close the development line, decide the core, prove it on the phone, restart at 5.0.0-alpha.1 |
 
 ## Identity
 
@@ -97,6 +105,6 @@ Invariant that does not move: **the phone thinks and mutates. Glass shows, inspe
 
 ## Folder rule
 
-This folder is the generation plan. It does not describe the shipping 4.8 product. Current-product docs stay in [`docs/`](../docs/). When a V5 cut ships, promote the matching slice into `docs/` and leave this folder as the source plan.
+This folder is the generation plan. It does not describe the shipping 4.8 product. Current-product docs stay in [`docs/`](../docs). When a V5 cut ships, promote the matching slice into `docs/` and leave this folder as the source plan.
 
 Orchestrators and agents work **inside GitHub** under `Cyclone V5 plan/orchestrators/`. They do not invent a parallel docs tree.

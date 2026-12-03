@@ -23,6 +23,25 @@ def _release(tag: str, *, draft: bool = False, package: bool = True, manifest: b
     return {"tag_name": tag, "draft": draft, "html_url": f"https://github.com/o/r/releases/tag/{tag}", "assets": assets}
 
 
+def test_the_v5_launch_line_comes_after_every_development_alpha():
+    """Plan 77: an install on the last development alpha is offered 5.0.0-alpha.1, then beta, rc and 5.0.0."""
+    order = ["5.0.0-alpha.1.dev1", "5.0.0-alpha.154.dev1", "5.0.0-alpha.156.dev1", "5.0.0-alpha.1", "5.0.0-alpha.2",
+             "5.0.0-alpha.10", "5.0.0-beta.1", "5.0.0-rc.1", "5.0.0-rc.2", "5.0.0", "5.0.1-alpha.1", "5.0.1", "5.1.0-alpha.1"]
+    keys = [rel.version_key(v) for v in order]
+    assert all(k is not None for k in keys) and keys == sorted(keys)
+    assert rel.is_newer("v5.0.0-alpha.1", "5.0.0-alpha.156.dev1")
+    assert not rel.is_newer("5.0.0-alpha.156.dev1", "5.0.0-alpha.1")
+    assert rel.version_key("5.0.0-beta.1.dev1") is None and rel.version_key("5.0.0-gamma.1") is None
+    picked = rel.pick_latest([_release("v5.0.0-alpha.156.dev1"), _release("v5.0.0-alpha.1"), _release("v5.0.0-alpha.155.dev1")])
+    assert picked is not None and picked.tag == "v5.0.0-alpha.1"
+
+
+def test_the_installer_orders_releases_the_same_way():
+    script = (Path(__file__).resolve().parents[3] / "packaging/pc/install.ps1").read_text(encoding="utf-8")
+    assert "(?:-(alpha|beta|rc)\\.(\\d+)(?:\\.dev(\\d+))?)?$" in script
+    assert "if ($Matches[6]) { 0 } elseif ($stage -eq 'alpha') { 1 }" in script
+
+
 def test_versions_order_alphas_then_final():
     assert rel.version_key("5.0.0-alpha.9.dev1") < rel.version_key("5.0.0-alpha.23.dev1") < rel.version_key("v5.0.0")
     assert rel.is_newer("5.0.0-alpha.24.dev1", "5.0.0-alpha.23.dev1")
