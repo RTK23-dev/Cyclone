@@ -1,0 +1,67 @@
+name: Design screens
+# Real screens of the published phone app, for the design handoff (docs/design/MOBILE_DESIGN_HANDOFF.md). An Android
+# emulator (Pixel-class, 411 x 914 dp) installs a release's APK and scripts/design/capture_screens.py walks its pages,
+# saving a screenshot and the visible labels for each. Nothing is built, signed or published here.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag whose APK to capture'
+        default: 'v5.0.0-alpha.156.dev1'
+  push:
+    branches: ['claude/vigilant-goodall-dy6z4y']
+    paths:
+      - '.github/workflows/design-screens.yml'
+      - 'scripts/design/capture_screens.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || 'v5.0.0-alpha.156.dev1' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Download the release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p apk
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "Cyclone-${version}.apk" --dir apk
+          (cd apk && gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "Cyclone-${version}.apk.sha256" && sha256sum --check "Cyclone-${version}.apk.sha256")
+          echo "APK=apk/Cyclone-${version}.apk" >> "$GITHUB_ENV"
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the app and capture its screens
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -r -g "$APK"
+            python3 scripts/design/capture_screens.py screens
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: design-screens
+          path: screens/
+          if-no-files-found: warn
+          retention-days: 30
