@@ -1,0 +1,19 @@
+Model & API
+Choose the model Cyclone uses and secure your API access.
+Add your OpenRouter key
+Protected by Android Keystore
+OpenRouter API key
+Secure key
+Search OpenRouter models
+0 models · 0 selected
+Refresh
+Selected only
+Tap a model to add or remove it from your picker. A green check means selected.
+Add your OpenRouter API key to load and verify the catalog.
+Your catalog will appear here.
+Model
+Choose model · Model controlled
+Choose Model
+Back
+Settings
+Search

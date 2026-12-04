@@ -36,6 +36,7 @@ def log(text: str) -> None:
 
 def dump() -> list[dict]:
     """Every node on screen: text, label, bounds, clickable."""
+    adb("shell", "rm", "-f", "/sdcard/ui.xml")  # a dump that fails (an animated page never idles) must not reuse the last
     adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
     raw = adb("exec-out", "cat", "/sdcard/ui.xml")
     try:
@@ -223,7 +224,7 @@ def main() -> int:
             shot(f"tab-{tab.lower()}-scrolled")
 
     log("== Settings")
-    for section in (None, "AI", "Appearance", "Drive", "Phone", "Privacy", "About"):
+    for section in (None, "Model & API", "Visual quality", "Set up Cyclone", "Permissions", "App Maps"):
         fresh()
         if not tap("Settings", exact=True):
             break
@@ -235,9 +236,9 @@ def main() -> int:
             scroll_down()
             shot("settings-bottom")
         elif tap(section, exact=True) or (scroll_down() or tap(section, exact=True)):
-            shot(f"settings-{section.lower()}")
+            shot(f"settings-{re.sub(r'[^a-z]+', '-', section.lower()).strip('-')}")
             scroll_down()
-            shot(f"settings-{section.lower()}-scrolled")
+            shot(f"settings-{re.sub(r'[^a-z]+', '-', section.lower()).strip('-')}-scrolled")
     (OUT / "capture-log.txt").write_text("\n".join(LOG) + "\n", encoding="utf-8")
     log(f"done: {counter} screens")
     return 0

@@ -1,0 +1,7 @@
+# labels read from the screenshot (the dump was blocked by a system dialog)
+SET UP CYCLONE · 3 LEFT
+Close
+Let Cyclone use your phone
+Cyclone taps and reads the screen for you, only for the tasks you give it. You can stop it any time.
+Set up
+Skip

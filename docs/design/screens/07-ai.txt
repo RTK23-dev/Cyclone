@@ -1,0 +1,26 @@
+# labels read from the screenshot (the rain keeps uiautomator from settling)
+Settings
+Choose a model
+Open Ask Cyclone
+Good evening
+What can I do for you?
+Suggestions
+Plan my day
+Calendar and to-dos
+Catch me up
+Messages I missed
+Research
+Sources and a summary
+New routine
+Automate something
+OpenRouter key required for chat
+Settings
+Add attachment
+Ask Cyclone…
+Dictate request
+Send
+Home
+Profiles
+AI
+Skills
+Brain
