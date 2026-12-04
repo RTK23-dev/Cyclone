@@ -134,7 +134,7 @@ def in_app() -> bool:
     return any(n["package"] == PACKAGE for n in dump())
 
 
-FIRST_RUN_BUTTONS = ("Continue without restoring", "Not now", "Skip", "Later", "Maybe later", "Continue", "Got it",
+FIRST_RUN_BUTTONS = ("Wait", "Continue without restoring", "Not now", "Skip", "Later", "Maybe later", "Continue", "Got it",
                      "Close", "Done", "Start", "Next", "Allow")
 
 
@@ -175,11 +175,29 @@ def past_first_run() -> None:
     log("  still not at Home after the first-run steps")
 
 
+def tap_tab(label: str) -> bool:
+    """A tab in the bottom bar: the lowest element with that exact label (Home's round actions share some names)."""
+    want = label.lower()
+    matches = [n for n in dump() if want in (n["text"].strip().lower(), n["desc"].strip().lower())]
+    if not matches:
+        log(f"  tab not found: {label!r}")
+        return False
+    x1, y1, x2, y2 = max(matches, key=lambda n: n["bounds"][1])["bounds"]
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    log(f"  tab {label!r}")
+    return True
+
+
+def fresh() -> None:
+    """Each section starts from a fresh launch on Home, so one page's leftovers never steer the next."""
+    launch()
+    past_first_run()
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     adb("shell", "settings", "put", "system", "screen_off_timeout", "1800000")
-    launch()
-    past_first_run()
+    fresh()
 
     log("== Home")
     shot("home", settle=4)
@@ -189,30 +207,34 @@ def main() -> int:
     shot("home-bottom")
 
     log("== Search")
-    launch()
-    past_first_run()
+    fresh()
     if tap("Search Cyclone") or tap("Search", exact=True):
         shot("search-sheet")
-        back()
 
     for tab, settle in (("Profiles", 3), ("AI", 6), ("Skills", 3), ("Brain", 3)):
         log(f"== {tab}")
-        if tap(tab, exact=True):
+        fresh()
+        if tap_tab(tab):
             shot(f"tab-{tab.lower()}", settle=settle)
             scroll_down()
             shot(f"tab-{tab.lower()}-scrolled")
 
     log("== Settings")
-    tap("Home", exact=True)
-    time.sleep(2)
-    if tap("Settings", exact=True) or tap("Open settings") or tap("Menu"):
-        shot("settings")
-        scroll_down()
-        shot("settings-scrolled")
-        for section in ("AI", "Appearance", "Visual quality", "Drive", "Phone", "Privacy", "About"):
-            if tap(section, exact=True):
-                shot(f"settings-{section.lower().replace(' ', '-')}")
-                back()
+    for section in (None, "AI", "Appearance", "Drive", "Phone", "Privacy", "About"):
+        fresh()
+        if not tap("Settings", exact=True):
+            break
+        time.sleep(2)
+        if section is None:
+            shot("settings")
+            scroll_down()
+            shot("settings-scrolled")
+            scroll_down()
+            shot("settings-bottom")
+        elif tap(section, exact=True) or (scroll_down() or tap(section, exact=True)):
+            shot(f"settings-{section.lower()}")
+            scroll_down()
+            shot(f"settings-{section.lower()}-scrolled")
     (OUT / "capture-log.txt").write_text("\n".join(LOG) + "\n", encoding="utf-8")
     log(f"done: {counter} screens")
     return 0
