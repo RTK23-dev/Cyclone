@@ -63,16 +63,31 @@ def visible_texts(nodes: list[dict]) -> list[str]:
     return out
 
 
+def screencap() -> bytes:
+    """The screen as PNG, through a file on the device; empty when Android refuses (a FLAG_SECURE screen)."""
+    adb("shell", "rm", "-f", "/sdcard/shot.png")
+    err = adb("shell", "screencap", "-p", "/sdcard/shot.png")
+    png = adb("exec-out", "cat", "/sdcard/shot.png", binary=True)
+    if not png.startswith(b"\x89PNG"):
+        log(f"  screencap gave no image: {err.strip()[:200]!r}")
+        return b""
+    return png
+
+
 def shot(name: str, settle: float = 2.5) -> None:
+    """Saves the screenshot and the visible labels. A protected screen (FLAG_SECURE, e.g. recovery words) keeps
+    only its labels: Android refuses its pixels, by design."""
     global counter
     time.sleep(settle)
     counter += 1
     stem = f"{counter:02d}-{name}"
-    png = adb("exec-out", "screencap", "-p", binary=True)
-    (OUT / f"{stem}.png").write_bytes(png)
+    png = screencap()
     texts = visible_texts(dump())
-    (OUT / f"{stem}.txt").write_text("\n".join(texts) + "\n", encoding="utf-8")
-    log(f"shot {stem} ({len(png) // 1024} KB, {len(texts)} labels)")
+    if png:
+        (OUT / f"{stem}.png").write_bytes(png)
+    (OUT / f"{stem}.txt").write_text(("" if png else "# protected screen: no screenshot\n") + "\n".join(texts) + "\n",
+                                     encoding="utf-8")
+    log(f"shot {stem} ({len(png) // 1024} KB{'' if png else ', protected'}, {len(texts)} labels)")
 
 
 def find(label: str, nodes: list[dict] | None = None, exact: bool = False) -> dict | None:
@@ -119,22 +134,45 @@ def in_app() -> bool:
     return any(n["package"] == PACKAGE for n in dump())
 
 
-def past_first_run() -> None:
-    """A first start may show setup or permission screens: capture each, then move on politely."""
-    for step in range(6):
+FIRST_RUN_BUTTONS = ("Continue without restoring", "Not now", "Skip", "Later", "Maybe later", "Continue", "Got it",
+                     "Close", "Done", "Start", "Next", "Allow")
+
+
+def find_first_run_button() -> str | None:
+    """The first polite way forward on screen, scrolling down up to three times to reach it."""
+    for _ in range(4):
         nodes = dump()
-        if find("Home", nodes, exact=True) and find("AI", nodes, exact=True):
-            return
-        shot(f"first-run-{step + 1}", settle=1)
-        for label in ("Not now", "Skip", "Later", "Maybe later", "Continue", "Got it", "Close", "Done", "Start", "Next"):
+        for label in FIRST_RUN_BUTTONS:
             if find(label, nodes, exact=True):
-                tap(label, exact=True)
-                break
+                return label
+        scroll_down()
+    return None
+
+
+def at_home(nodes: list[dict]) -> bool:
+    return bool(find("Home", nodes, exact=True) and find("AI", nodes, exact=True))
+
+
+def past_first_run() -> None:
+    """A first start may show the Safe restore offer or setup screens: capture each once, then move on politely."""
+    seen: set[str] = set()
+    for _ in range(8):
+        nodes = dump()
+        if at_home(nodes):
+            return
+        key = "|".join(visible_texts(nodes)[:3])
+        if key not in seen:
+            seen.add(key)
+            shot(f"first-run-{len(seen)}", settle=1)
+        label = find_first_run_button()
+        if label:
+            tap(label, exact=True)
         else:
             back()
-        time.sleep(2)
+        time.sleep(4)
         if not in_app():
             launch()
+    log("  still not at Home after the first-run steps")
 
 
 def main() -> int:
