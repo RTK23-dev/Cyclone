@@ -44,6 +44,8 @@ def dump() -> list[dict]:
         return []
     nodes = []
     for node in root.iter("node"):
+        if node.get("package") == "android":
+            continue  # system dialogs (e.g. "isn't responding" on a slow emulator) are hidden, never tapped
         bounds = [int(x) for x in re.findall(r"\d+", node.get("bounds", ""))]
         if len(bounds) != 4:
             continue
@@ -134,7 +136,7 @@ def in_app() -> bool:
     return any(n["package"] == PACKAGE for n in dump())
 
 
-FIRST_RUN_BUTTONS = ("Wait", "Continue without restoring", "Not now", "Skip", "Later", "Maybe later", "Continue", "Got it",
+FIRST_RUN_BUTTONS = ("Continue without restoring", "Not now", "Skip", "Later", "Maybe later", "Continue", "Got it",
                      "Close", "Done", "Start", "Next", "Allow")
 
 
@@ -197,6 +199,7 @@ def fresh() -> None:
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     adb("shell", "settings", "put", "system", "screen_off_timeout", "1800000")
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")  # a slow software GPU trips ANR dialogs
     fresh()
 
     log("== Home")
