@@ -1,0 +1,10 @@
+Visual quality
+How much glass work the app does: Full, Lite, or Auto for this phone.
+Auto
+Full
+Lite
+Auto chose Lite for this phone (2.4 GB, 2 cores).
+Full blurs and bends the rain under every panel. Lite keeps the same look with less work: one shared blur, no cast shadows on cards and a calmer rain. Auto picks for this phone and moves to Lite if frames start to slow.
+Back
+Settings
+Search

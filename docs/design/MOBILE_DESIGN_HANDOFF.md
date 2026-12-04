@@ -255,7 +255,7 @@ Captured from the published `5.0.0-alpha.156.dev1` APK on an Android 14 emulator
 name elements exactly. Re-run the workflow with another tag to refresh them.
 
 **Emulator caveat:** the emulator renders with SwiftShader (software GPU). Blur and shaders are correct but slower,
-so Auto chose Lite (Settings shows *Auto · Lite*); colours and layout match a phone. The phone was not connected to a gateway or model,
+so Auto chose Lite (*2.4 GB, 2 cores*; see screen 15); colours and layout match a phone. The phone was not connected to a gateway or model,
 so live tasks, results and the overlay are empty or absent.
 
 | Screen | What to notice |
@@ -274,6 +274,9 @@ so live tasks, results and the overlay are empty or absent.
 | <img src="screens/12-settings-scrolled.jpg" width="220" alt="Settings, scrolled"><br>**Settings, scrolled**<br>[labels](screens/12-settings-scrolled.txt) | Phone group: orange tiles, *5/8* and *1/4* progress values, info buttons. |
 | <img src="screens/13-settings-bottom.jpg" width="220" alt="Settings, bottom"><br>**Settings, bottom**<br>[labels](screens/13-settings-bottom.txt) | Profiles (cyan), Knowledge (indigo) and Connections. |
 | <img src="screens/14-settings-model-api.jpg" width="220" alt="Settings › Model & API"><br>**Settings › Model & API**<br>[labels](screens/14-settings-model-api.txt) | A detail page: page title + intro, one content-glass card holding a key field, a pill button, a search field, a count row, filter chip, help text and a dropdown pill. |
+| <img src="screens/15-settings-visual-quality.jpg" width="220" alt="Settings › Visual quality"><br>**Settings › Visual quality**<br>[labels](screens/15-settings-visual-quality.txt) | Segmented *Auto · Full · Lite* in a content-glass card, with the line saying what Auto chose and why (here *Lite, 2.4 GB, 2 cores*). |
+| <img src="screens/16-settings-permissions.jpg" width="220" alt="Settings › Permissions"><br>**Settings › Permissions**<br>[labels](screens/16-settings-permissions.txt) | Rows with a state tile (green check or neutral icon), a two-line explanation and a text action (*Enable*, *Manage*, *Allow*). |
+| <img src="screens/17-settings-permissions-scrolled.jpg" width="220" alt="Permissions, scrolled"><br>**Permissions, scrolled**<br>[labels](screens/17-settings-permissions-scrolled.txt) | A toggle card (codes from texts) with its privacy line, a text field and a full-width pill button. |
 
 Not captured:
 - **Safe restore** (`00-safe-restore-protected.txt`, labels only): the first start shows the Cyclone Safe restore

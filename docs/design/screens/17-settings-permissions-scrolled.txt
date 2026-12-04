@@ -1,0 +1,23 @@
+Show takeover and task controls above the current app.
+Precise timing
+Optional exact scheduling for strict routine times.
+Allow
+Calendar
+Read your events and add the ones you ask for, without opening an app.
+Manage
+Contacts
+Look up a number or address when a task asks for someone. Cyclone never changes your contacts.
+Voice requests
+Speak directly into Ask Cyclone.
+Screen sharing asks every session
+Android capture consent remains temporary and explicit.
+Codes from this phone's texts
+When a sign-up or task uses this phone's number, Cyclone reads the code from the text and fills it. Never for banking or payments. Texts are read only for that moment and never saved.
+Read texts
+Needed to read the code. If Android says "Restricted setting": App info → ⋮ → Allow restricted settings, then try again.
+Your SIM doesn't tell Android its number. Add this phone's number below.
+This phone's numbers (comma separated)
+Save numbers
+Back
+Settings
+Search
