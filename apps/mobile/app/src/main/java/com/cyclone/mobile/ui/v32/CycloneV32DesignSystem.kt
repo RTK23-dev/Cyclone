@@ -65,9 +65,6 @@ private val CycloneV32Shapes = Shapes(
     extraLarge = ContinuousRoundedRectangle(28.dp),
 )
 
-/** Concentric rectangular inner surfaces keep the same corner centers as the outer glass. */
-internal fun cycloneInsetRadius(outer: Dp, inset: Dp): Dp = (outer - inset).coerceAtLeast(0.dp)
-
 object CycloneConversationTokens {
     val space4 = 4.dp
     val space8 = 8.dp
