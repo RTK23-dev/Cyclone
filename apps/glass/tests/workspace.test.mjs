@@ -111,7 +111,7 @@ test("the logo switches between the Command Center and Glass, each with its own 
     assert.match(brand.textContent, /Command Center/);
     assert.match(brand.getAttribute("aria-label"), /Switch to Cyclone Glass/);
     assert.ok(root.querySelector(".ws-sidebar"), "the workspace sidebar");
-    assert.equal(root.querySelector(".device-picker"), null, "the Glass sidebar is not shown");
+    assert.ok(root.querySelector(".workbench-toolbar .device-picker"), "the active phone remains in the toolbar across work areas");
     assert.ok(brand.querySelector(".brand-front .logo-command") && brand.querySelector(".brand-back .logo-cyclone"), "Command Center in front, Cyclone behind");
     assert.match(root.querySelector(".page-title").textContent, /Tasks/);
     assert.match(root.querySelector(".ws-tree").textContent, /Weekly plan/);
@@ -124,7 +124,7 @@ test("the logo switches between the Command Center and Glass, each with its own 
     assert.ok(glassBrand.querySelector(".brand-front .logo-cyclone"), "Cyclone in front in Glass");
     assert.ok(root.querySelector(".device-picker"));
     assert.equal(root.querySelector(".ws-sidebar"), null);
-    assert.equal(root.querySelectorAll(".nav-item").some((n) => /Command Center/.test(n.textContent)), false, "the logo is the way in");
+    assert.equal(root.querySelectorAll(".nav-item").some((n) => /Command Center/.test(n.textContent)), false, "work area switching does not add a duplicate sidebar destination");
     location.hash = "#/settings";
     app["onHashChange"]();
     glassBrand.click();
@@ -417,7 +417,7 @@ test("home: templates start a page, and what is waiting, running and next is lis
   const home = createWorkspaceHome(ctx, () => new Date(2026, 8, 28, 9, 0));
   try {
     await flush();
-    assert.match(home.element.textContent, /Good morning/);
+    assert.match(home.element.textContent, /Workspace/);
     assert.match(home.element.textContent, /Waiting for you · 1/);
     assert.match(home.element.textContent, /in 40 min · Every hour/);
     home.element.querySelectorAll(".ws-template").find((b) => /Weekly plan/.test(b.textContent)).click();

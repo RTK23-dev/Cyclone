@@ -101,6 +101,9 @@ export function createFleetView(deps: FleetViewDeps): FleetView {
   const element = el("section", "fleet fx");
   const message = el("p", "cc-hint fleet-message");
   message.setAttribute("role", "status");
+  const inventoryStatus = el("p", "muted v4-fleet-stale");
+  inventoryStatus.setAttribute("role", "status");
+  inventoryStatus.hidden = true;
   const summary = el("div", "fx-summary");
   const commandHost = el("div", "fx-command");
   const planHost = el("div", "fleet-plan-host");
@@ -112,8 +115,9 @@ export function createFleetView(deps: FleetViewDeps): FleetView {
   const missionsHost = el("div", "fx-missions");
   const footer = el("div", "fx-footer");
   element.append(
-    summary, commandHost, planHost, message,
+    inventoryStatus, summary,
     phonesHead, phonesTools, phonesList, phonesMore,
+    el("h2", "fx-section-title", "Describe the work"), commandHost, planHost, message,
     el("h2", "fx-section-title", "Missions"), missionsHost,
     footer,
   );
@@ -121,7 +125,9 @@ export function createFleetView(deps: FleetViewDeps): FleetView {
   let overview: FleetOverview | null = null;
   let missions: Mission[] = [];
   let missionsSignature = "";
-  let loadError: string | null = null;
+  let inventoryFailed = false;
+  let missionsFailed = false;
+  let missionsLoaded = false;
   let pending: FleetPlan | null = null;
   let pendingWarnings: string[] = [];
   let requestId: string | null = null;
@@ -499,7 +505,15 @@ export function createFleetView(deps: FleetViewDeps): FleetView {
   }
 
   function renderPhones(): void {
-    const phones = overview?.phones ?? [];
+    inventoryStatus.hidden = !overview || !inventoryFailed;
+    inventoryStatus.textContent = overview && inventoryFailed ? "Showing the last known phone list." : "";
+    if (!overview) {
+      setChildren(phonesHead, el("h2", "fx-section-title", "Phones"));
+      phonesTools.hidden = true;
+      phonesMore.replaceChildren();
+      return setChildren(phonesList, el("p", "muted", inventoryFailed ? "Could not load phones" : "Loading phones…"));
+    }
+    const phones = overview.phones;
     if (!phones.length) {
       renderPhonesHead(0, 0);
       phonesTools.hidden = true;
@@ -675,9 +689,9 @@ export function createFleetView(deps: FleetViewDeps): FleetView {
   }
 
   function renderMissions(): void {
-    if (loadError) {
+    if (missionsFailed || !missionsLoaded) {
       missionsSignature = "";
-      return setChildren(missionsHost, el("p", "cc-hint fleet-error", loadError));
+      return setChildren(missionsHost, el("p", "cc-hint fleet-error", missionsFailed ? "Could not load missions" : "Loading missions…"));
     }
     // Nothing changed, nothing redrawn: a quiet poll never resets a scroll position or a hover.
     const signature = JSON.stringify(missions);
@@ -732,16 +746,28 @@ export function createFleetView(deps: FleetViewDeps): FleetView {
     inFlight = (async () => {
       do {
         dirty = false;
-        try {
-          [overview, missions] = await Promise.all([fleetApi.overview(deps.client), fleetApi.missions(deps.client)]);
-          loadError = null;
-        } catch (error) {
-          loadError = messageOf(error);
-        }
+        const inventoryRead = fleetApi.overview(deps.client).then((next) => {
+          overview = next;
+          inventoryFailed = false;
+        }, () => {
+          inventoryFailed = true;
+        }).then(() => {
+          if (!destroyed) {
+            renderSummary();
+            renderPhones();
+          }
+        });
+        const missionsRead = fleetApi.missions(deps.client).then((next) => {
+          missions = next;
+          missionsFailed = false;
+          missionsLoaded = true;
+        }, () => {
+          missionsFailed = true;
+        }).then(() => {
+          if (!destroyed) renderMissions();
+        });
+        await Promise.all([inventoryRead, missionsRead]);
         if (destroyed) return;
-        renderSummary();
-        renderPhones();
-        renderMissions();
       } while (dirty && !destroyed);
     })().finally(() => {
       inFlight = null;

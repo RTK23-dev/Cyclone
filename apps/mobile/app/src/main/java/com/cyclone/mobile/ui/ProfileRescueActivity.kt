@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.rounded.Home
 import com.cyclone.mobile.MainActivity
 import com.cyclone.mobile.runtime.workspaces.ProfileSetupRuntime
 import com.cyclone.mobile.runtime.workspaces.ProfileBootstrapRuntime
@@ -48,7 +48,7 @@ class ProfileRescueActivity : ComponentActivity() {
                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp, androidx.compose.ui.Alignment.CenterVertically),
                     ) {
-                        com.cyclone.mobile.ui.v32.ProfileAvatar("Main", size = 96.dp, icon = androidx.compose.material.icons.Icons.Rounded.Home)
+                        com.cyclone.mobile.ui.v32.ProfileAvatar("Main", size = 96.dp, icon = CycloneIcons.Home)
                         Text("Get back to Main", color = com.cyclone.mobile.ui.v32.ask.AskGlass.Ink, fontSize = 30.sp,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         Text(message, color = com.cyclone.mobile.ui.v32.ask.AskGlass.Muted, fontSize = 16.sp,

@@ -1,5 +1,8 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousCapsule
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,9 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cyclone.mobile.ui.v32.ask.askGlass
@@ -57,12 +58,15 @@ private val CycloneTealMatrixColors = SignatureScheme.copy(
 )
 
 private val CycloneV32Shapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = ContinuousRoundedRectangle(10.dp),
+    small = ContinuousRoundedRectangle(14.dp),
+    medium = ContinuousRoundedRectangle(18.dp),
+    large = ContinuousRoundedRectangle(22.dp),
+    extraLarge = ContinuousRoundedRectangle(28.dp),
 )
+
+/** Concentric rectangular inner surfaces keep the same corner centers as the outer glass. */
+internal fun cycloneInsetRadius(outer: Dp, inset: Dp): Dp = (outer - inset).coerceAtLeast(0.dp)
 
 object CycloneConversationTokens {
     val space4 = 4.dp
@@ -258,9 +262,9 @@ fun CycloneStatusPill(label: String, positive: Boolean = true) {
     }
     Row(
         Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(ContinuousCapsule)
             .background(if (glass) Color.White.copy(alpha = .10f) else accent.copy(alpha = .12f))
-            .border(.7.dp, if (glass) Color.White.copy(alpha = .16f) else accent.copy(alpha = .38f), RoundedCornerShape(999.dp))
+            .border(.7.dp, if (glass) Color.White.copy(alpha = .16f) else accent.copy(alpha = .38f), ContinuousCapsule)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -342,7 +346,7 @@ fun CycloneBackRow(label: String, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(18.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Ink)
+            Icon(CycloneIcons.ArrowLeftRTL, null, Modifier.size(18.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Ink)
             Text(label, style = MaterialTheme.typography.titleSmall, color = com.cyclone.mobile.ui.v32.ask.AskGlass.Ink)
         }
         return
@@ -356,7 +360,7 @@ fun CycloneBackRow(label: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            Icons.AutoMirrored.Rounded.ArrowBack,
+            CycloneIcons.ArrowLeftRTL,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = MaterialTheme.colorScheme.primary,

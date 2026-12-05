@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.material3.MaterialTheme
@@ -25,13 +25,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.semantics.Role
@@ -155,11 +154,24 @@ internal fun CycloneSignatureGlass(
     ) {
         CycloneSignatureTheme {
             val optics = if (live) Modifier.tealGlass(cornerRadius, press = { focusLight.value * 0.7f }) else Modifier
+            val shape = ContinuousRoundedRectangle(cornerRadius)
             Box(
                 modifier.then(optics).drawWithCache {
-                    val radius = minOf(cornerRadius.toPx(), size.height / 2f)
+                    val radius = minOf(cornerRadius.toPx(), size.width / 2f, size.height / 2f)
                     val silhouette = Path().apply {
-                        addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius)))
+                        addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
+                    }
+                    val rimLayers = (9 downTo 1).mapNotNull { layer ->
+                        val insetDp = (.65f * layer).dp
+                        val inset = insetDp.toPx()
+                        val innerSize = Size(size.width - 2 * inset, size.height - 2 * inset)
+                        if (innerSize.width <= 0f || innerSize.height <= 0f) return@mapNotNull null
+                        val innerShape = ContinuousRoundedRectangle(cycloneInsetRadius(radius.toDp(), insetDp))
+                        val path = Path().apply {
+                            addOutline(innerShape.createOutline(innerSize, layoutDirection, this@drawWithCache))
+                            translate(Offset(inset, inset))
+                        }
+                        path to (.045f + (10 - layer) * .014f)
                     }
                     // Refracting glass keeps the scene visible through a thinner teal body; text on it
                     // still clears WCAG AA with margin (see docs/design/CYCLONE_TEAL_MATRIX.md).
@@ -234,10 +246,7 @@ internal fun CycloneSignatureGlass(
                                 // The glass shader already drew body, lensing and rim.
                                 drawRect(voiceHalo, alpha = voiceLight.value)
                                 if (focusLight.value > 0f) {
-                                    drawRoundRect(
-                                        focusRim, cornerRadius = CornerRadius(radius),
-                                        style = Stroke(1.2.dp.toPx()), alpha = focusLight.value * .6f,
-                                    )
+                                    drawPath(silhouette, focusRim, alpha = focusLight.value * .6f, style = Stroke(1.2.dp.toPx()))
                                 }
                                 return@clipPath
                             }
@@ -247,15 +256,8 @@ internal fun CycloneSignatureGlass(
                             drawRect(rightMist)
                             // Multiple translucent inward strokes form a soft optical edge,
                             // rather than a saturated neon outline or expensive live blur.
-                            for (layer in 9 downTo 1) {
-                                val inset = layer * .65.dp.toPx()
-                                drawRoundRect(
-                                    rim, topLeft = Offset(inset, inset),
-                                    size = Size(size.width - 2 * inset, size.height - 2 * inset),
-                                    cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
-                                    alpha = .045f + (10 - layer) * .014f,
-                                    style = Stroke(1.5.dp.toPx()),
-                                )
+                            rimLayers.forEach { (path, opacity) ->
+                                drawPath(path, rim, alpha = opacity, style = Stroke(1.5.dp.toPx()))
                             }
                             dots.forEach { drawCircle(accent.copy(alpha = it.alpha), it.radius, it.center) }
                             drawRect(bloom)
@@ -267,16 +269,13 @@ internal fun CycloneSignatureGlass(
                                 cap = StrokeCap.Round,
                             )
                             drawRect(voiceHalo, alpha = voiceLight.value)
-                            drawRoundRect(rim, cornerRadius = CornerRadius(radius), style = Stroke(.7.dp.toPx()))
+                            drawPath(silhouette, rim, style = Stroke(.7.dp.toPx()))
                             if (focusLight.value > 0f) {
-                                drawRoundRect(
-                                    focusRim, cornerRadius = CornerRadius(radius),
-                                    style = Stroke(1.2.dp.toPx()), alpha = focusLight.value * .85f,
-                                )
+                                drawPath(silhouette, focusRim, alpha = focusLight.value * .85f, style = Stroke(1.2.dp.toPx()))
                             }
                         }
                     }
-                }.clip(RoundedCornerShape(cornerRadius)),
+                }.clip(shape),
                 contentAlignment = Alignment.Center,
                 content = content,
             )

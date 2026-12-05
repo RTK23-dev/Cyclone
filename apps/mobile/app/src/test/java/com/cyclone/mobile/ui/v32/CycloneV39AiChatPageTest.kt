@@ -134,7 +134,8 @@ class CycloneV39AiChatPageTest {
 
     @Test fun missingKeyBlocksChatButNotPhoneRoutingContract() {
         val page = source("CycloneV39AiChatPage.kt")
-        assertTrue(page.contains("OpenRouter key required for chat"))
+        assertTrue(page.contains("Add an OpenRouter key to get chat replies."))
+        assertTrue(page.contains("onSettingsSection(\"Model & API\")"))
         assertTrue(page.contains("RequestIntent.PHONE_TASK -> true"))
         assertTrue(page.contains("RequestIntent.CHAT -> hasKey && !session.busy"))
     }
@@ -240,9 +241,9 @@ class CycloneV39AiChatPageTest {
         assertTrue(page.contains("filesLabel = \"Files\""))
         assertTrue(page.contains("Create a routine"))
         assertTrue(page.contains("Model & intelligence"))
-        assertTrue(homeComposer.contains("Icons.Rounded.PhotoLibrary"))
+        assertTrue(homeComposer.contains("CycloneIcons.PhotoLibrary"))
         assertTrue(homeComposer.contains("\"Photos\""))
-        assertTrue(homeComposer.contains("Icons.Rounded.AttachFile, filesLabel"))
+        assertTrue(homeComposer.contains("CycloneIcons.AttachFile, filesLabel"))
         assertFalse(page.contains("Take screenshot"))
         assertFalse(page.contains("Deep research"))
         assertFalse(page.contains("Explain this screen"))

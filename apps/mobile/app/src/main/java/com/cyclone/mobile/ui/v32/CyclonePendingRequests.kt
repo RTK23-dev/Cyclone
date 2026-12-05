@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -154,7 +154,7 @@ private fun QueuedTaskCard(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .semantics { contentDescription = model.steerContentDescription },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = ContinuousRoundedRectangle(18.dp),
                 ) { Text("Steer") }
                 TextButton(
                     onClick = onStop,
@@ -162,7 +162,7 @@ private fun QueuedTaskCard(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .semantics { contentDescription = model.stopContentDescription },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = ContinuousRoundedRectangle(18.dp),
                 ) { Text("Stop") }
             }
         }

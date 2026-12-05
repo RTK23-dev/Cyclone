@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -9,9 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +40,7 @@ fun CycloneForegroundWorkCard(
     val status = snapshot.statusMessage?.trim()?.takeIf { it.isNotBlank() }
         ?: snapshot.bullets.firstOrNull()?.trim()?.takeIf { it.isNotBlank() }
         ?: if (snapshot.state == OverlayChromeState.LIVE) "Watching the phone and continuing…" else "Using your phone…"
-    val shape = RoundedCornerShape(CycloneConversationTokens.taskRadius)
+    val shape = ContinuousRoundedRectangle(CycloneConversationTokens.taskRadius)
     val palette = cycloneConversationPalette()
 
     CycloneSignatureCard(
@@ -77,7 +76,7 @@ fun CycloneForegroundWorkCard(
                     onClick = { OverlayChromeRuntime.dispatch(OverlayUserAction.STOP_TASK) },
                     modifier = Modifier.size(42.dp),
                 ) {
-                    Icon(Icons.Rounded.Stop, "Stop task", Modifier.size(19.dp))
+                    Icon(CycloneIcons.Stop, "Stop task", Modifier.size(19.dp))
                 }
             }
         } else {
@@ -122,7 +121,7 @@ fun CycloneForegroundWorkCard(
                         onClick = { OverlayChromeRuntime.dispatch(OverlayUserAction.STOP_TASK) },
                         modifier = Modifier.size(44.dp),
                     ) {
-                        Icon(Icons.Rounded.Stop, "Stop task", Modifier.size(20.dp))
+                        Icon(CycloneIcons.Stop, "Stop task", Modifier.size(20.dp))
                     }
                 }
             }

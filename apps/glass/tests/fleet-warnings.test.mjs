@@ -23,7 +23,7 @@ test("the owner sees WHY a confirmation is asked, and the warning clears after c
   });
   const view = createFleetView({ client: new GatewayClient({ token: "t", fetch: gw.fetch }), navigate() {}, later: () => () => {}, newRequestId: () => "req-test-1", socket: () => ({ close() {}, onopen: null, onmessage: null, onclose: null, onerror: null }) });
   await flush();
-  const input = view.element.querySelector("input");
+  const input = view.element.querySelector(".fleet-input");
   input.value = "open Maps on Work Phone";
   button(view.element, "Run").click();
   await flush();

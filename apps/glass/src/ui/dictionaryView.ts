@@ -50,12 +50,21 @@ export function dictionaryView(view: AppDictionaryView, state: DictionaryViewSta
     statTile("Passes", String(view.passes)),
     statTile("JEV (watching)", view.jev.answered ? `${view.jev.agreed}/${view.jev.answered}` : "—", "accent"),
   );
-  root.append(stats, el("p", "muted table-note",
+  const background = el("details", "v4-dictionary-background");
+  background.append(el("summary", "v3-disclosure-label", "Dictionary details"), stats, el("p", "muted table-note",
     "Groups are named in the app's own words and found by where the app shows them. A group joins only when the app names it, it has its own place on screen and it was seen twice; anything unclear waits. Cyclone never keeps who is in a group."));
 
   const tools = el("div", "dictionary-tools");
   const toggle = actionButton(state.showHidden ? "Hide merged and rejected" : "Show merged and rejected", { variant: "ghost" });
-  toggle.addEventListener("click", () => { state.showHidden = !state.showHidden; repaint(); });
+  toggle.dataset.dictionaryHiddenToggle = "true";
+  toggle.setAttribute("aria-expanded", String(state.showHidden));
+  toggle.addEventListener("click", () => {
+    const host = root.parentElement;
+    const hadFocus = globalThis.document?.activeElement === toggle;
+    state.showHidden = !state.showHidden;
+    repaint();
+    if (hadFocus) host?.querySelector<HTMLButtonElement>("[data-dictionary-hidden-toggle]")?.focus({ preventScroll: true });
+  });
   tools.append(toggle);
   root.append(tools);
 
@@ -118,6 +127,7 @@ export function dictionaryView(view: AppDictionaryView, state: DictionaryViewSta
     healthBox.append(ul);
   } else healthBox.append(el("p", "muted", "Nothing: no near-duplicates, orphans or old waiting groups."));
   root.append(healthBox);
+  root.append(background);
 
   const audit = el("section", "dictionary-audit");
   audit.append(el("h3", "sheet-section", "What changed"));

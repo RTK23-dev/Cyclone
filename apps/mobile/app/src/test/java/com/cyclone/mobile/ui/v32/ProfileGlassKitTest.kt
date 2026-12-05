@@ -13,11 +13,16 @@ class ProfileGlassKitTest {
         File("apps/mobile/app/src/main/java/com/cyclone/mobile/$path"),
     ).first { it.isFile }.readText()
 
-    @Test fun buttonLabelsStayOnOneLine() {
+    @Test fun buttonLabelsWrapOnlyWhenExplicitlyRequested() {
         val kit = source("ui/v32/ProfileGlassKit.kt")
         val button = kit.substring(kit.indexOf("internal fun ProfileButton("), kit.indexOf("internal fun ProfileAvatar("))
-        assertTrue(button.contains("maxLines = 1"))
-        assertTrue(button.contains("softWrap = false"))
+        assertTrue(button.contains("wrapLabel: Boolean = false"))
+        assertTrue(button.contains("maxLines = if (wrapLabel) Int.MAX_VALUE else 1"))
+        assertTrue(button.contains("softWrap = wrapLabel"))
+        val profiles = source("ui/v32/CycloneProfilesPage.kt")
+        assertEquals(1, Regex("wrapLabel = true").findAll(profiles).count())
+        val fullNameAction = profiles.substringAfter("Switch to").substringBefore("wrapLabel = true")
+        assertTrue(fullNameAction.contains("profile.label"))
         assertTrue(button.contains("overflow = TextOverflow.Ellipsis"))
         val status = kit.substring(kit.indexOf("internal fun ProfileStatus("), kit.indexOf("internal enum class ProfileNoticeKind"))
         assertTrue(status.contains("softWrap = false"))

@@ -80,9 +80,13 @@ const INFO: Record<CommandTab, [string, string, string | null]> = {
   health: ["Health", "Is every phone fit to work: battery, heat, storage, updates, quarantine, and the alerts that need you.", null],
 };
 
-export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: { workspace?: boolean } = {}): GlassPage {
+export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
+  workspace?: boolean;
+  scheduleRefresh?: (refresh: () => void, ms: number) => () => void;
+} = {}): GlassPage {
   const workspace = options.workspace === true;
   const element = el("div", workspace ? "page page-command ws-db" : "page page-command");
+  element.dataset.v3Command = tab;
   const stats = el("div", "cc-stats");
   const notice = el("p", "cc-notice");
   const form = el("div", "cc-form-area");
@@ -103,13 +107,17 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
     if (newLabel) {
       const toggle = actionButton(newLabel, { variant: "primary" });
       form.hidden = true;
+      form.id = "workspace-record-form";
+      toggle.setAttribute("aria-controls", form.id);
+      toggle.setAttribute("aria-expanded", "false");
       toggle.addEventListener("click", () => {
         form.hidden = !form.hidden;
         toggle.classList.toggle("active", !form.hidden);
+        toggle.setAttribute("aria-expanded", String(!form.hidden));
       });
       actions.push(toggle);
     }
-    element.append(pageHeader(title, subtitle, actions), notice, form);
+    element.append(pageHeader(title, tab === "results" ? undefined : subtitle, actions), notice, form);
     if (tab === "tasks") {
       const layouts = segmented<"table" | "board" | "calendar">([{ id: "table", label: "Table" }, { id: "board", label: "Board" }, { id: "calendar", label: "Calendar" }], taskLayout, (id) => {
         taskLayout = id;
@@ -212,6 +220,47 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   let identitiesBox: IdentitiesView | null = null;
   let accountsBrowser: AccountsView | null = null;
   const accountsHost = el("div", "ac-all");
+  const approvalCards = new WeakMap<HTMLElement, { approval: CcApproval; deviceLabel: string }>();
+
+  function approvalFocus(): { approval: CcApproval; deviceLabel: string; label: string | null } | null {
+    const active = globalThis.document?.activeElement as HTMLElement | null;
+    if (!active) return null;
+    for (let node: HTMLElement | null = active; node && node !== body; node = (node.parentElement ?? node.parentNode) as HTMLElement | null) {
+      const card = approvalCards.get(node);
+      if (card) return { ...card, label: active.tagName === "BUTTON" ? buttonLabel(active) : null };
+    }
+    return null;
+  }
+
+  function buttonLabel(button: HTMLElement): string {
+    return (button.getAttribute("aria-label") ?? button.textContent ?? "").trim();
+  }
+
+  function recoverApprovalFocus(previous: ReturnType<typeof approvalFocus>): void {
+    if (!previous) return;
+    const old = previous.approval;
+    const candidates = [...body.querySelectorAll<HTMLElement>(".cc-approval")].filter((node) => {
+      const fresh = approvalCards.get(node)?.approval;
+      return fresh && old.id && fresh.id === old.id && fresh.deviceId === old.deviceId;
+    });
+    const exact = candidates.length === 1 ? candidates[0] : null;
+    const fresh = exact ? approvalCards.get(exact) : null;
+    let target: HTMLElement | null = null;
+    if (exact && fresh && old.deviceId && previous.label && fresh.deviceLabel === previous.deviceLabel &&
+        fresh.approval.state === "open" && (fresh.approval.expiresAt == null || fresh.approval.expiresAt > Date.now()) &&
+        JSON.stringify(old) === JSON.stringify(fresh.approval)) {
+      const controls = [...exact.querySelectorAll<HTMLButtonElement>("button")].filter((button) =>
+        buttonLabel(button) === previous.label && !button.disabled && !button.hidden &&
+        (button.getClientRects?.().length ?? 1) > 0);
+      if (controls.length === 1) target = controls[0];
+    }
+    if (!target) {
+      target = exact?.querySelector<HTMLElement>(".v4-approval-heading .card-title") ?? element.querySelector<HTMLElement>(".page-title");
+      if (target) target.tabIndex = -1;
+    }
+    target?.focus?.({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "nearest" });
+  }
 
   function renderBody(): void {
     // The vault manages itself (its own loading, locking and forms); polling never re-renders it.
@@ -244,11 +293,15 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
     if (tab === "accounts") {
       accountsBrowser ??= createAccountsView(ctx, () => data.accounts, say);
       identitiesBox ??= createIdentitiesView(ctx, say);
-      if (body.firstChild !== identitiesBox.element) setChildren(body, identitiesBox.element, accountsBrowser.element, accountsHost);
+      if (workspace) {
+        if (body.firstChild !== accountsHost) setChildren(body, accountsHost, identitiesBox.element, accountsBrowser.element);
+      } else if (body.firstChild !== identitiesBox.element) {
+        setChildren(body, identitiesBox.element, accountsBrowser.element, accountsHost);
+      }
       if (!loaded) setChildren(accountsHost, loadingState("Loading accounts…"));
       else if (error) setChildren(accountsHost, errorState("The Command Center is not reachable", error, () => void load()));
       else {
-        setChildren(accountsHost, el("h2", "ac-all-title", "All accounts"), accountsView());
+        setChildren(accountsHost, el("h2", "ac-all-title", "All accounts"), workspaceTable("Accounts", accountsView(), "accounts"));
         accountsBrowser.refresh();
       }
       return;
@@ -258,10 +311,16 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       return;
     }
     if (error) {
+      const previous = tab === "approvals" ? approvalFocus() : null;
       setChildren(body, errorState("The Command Center is not reachable", error, () => void load()));
+      recoverApprovalFocus(previous);
       return;
     }
-    if (tab === "approvals") setChildren(body, approvalsView(), (timeoutsBox ??= timeoutsCard()));
+    if (tab === "approvals") {
+      const previous = approvalFocus();
+      setChildren(body, approvalsView(), (timeoutsBox ??= timeoutsCard()));
+      recoverApprovalFocus(previous);
+    }
     else if (tab === "tasks") setChildren(body, tasksView());
     else if (tab === "routines") setChildren(body, routinesView());
     else if (tab === "results") setChildren(body, resultsView());
@@ -283,7 +342,8 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       return emptyState({ icon: "bell", title: "Nothing needs you", body: "When a phone asks a question or wants your approval, it shows up here and on the phone." });
     }
     const wrap = el("div", "cc-approvals");
-    // Roadmap run 16: "Approve all N" for approvals of one kind, each fully shown below and answered for its own request.
+    // Roadmap run 16: "Approve all N" for approvals of one kind, each fully shown above and answered for its own request.
+    for (const approval of data.approvals) wrap.append(approvalCard(approval));
     const groups = new Map<string, CcApproval[]>();
     for (const a of data.approvals) {
       const key = batchKey(a);
@@ -298,7 +358,7 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       approve.addEventListener("click", () => {
         if (approve.dataset.confirm !== "1") {
           approve.dataset.confirm = "1";
-          approve.replaceChildren(el("span", "btn-label", `Yes, approve these ${items.length} as shown below`));
+          approve.replaceChildren(el("span", "btn-label", `Yes, approve these ${items.length} as shown above`));
           return;
         }
         void act("Approving all", async () => {
@@ -311,10 +371,9 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       decline.addEventListener("click", () => void act("Declining all", () => command.answerBatch(ctx.client, items.map((i) => i.id), "decline")));
       const row = el("div", "cc-actions");
       row.append(approve, decline);
-      bar.append(el("strong", undefined, label), el("p", "cc-hint", "Read each one below first: every one is approved exactly as it is shown."), row);
+      bar.append(el("strong", undefined, label), el("p", "cc-hint", "Read each one above first: every one is approved exactly as it is shown."), row);
       wrap.append(bar);
     }
-    for (const approval of data.approvals) wrap.append(approvalCard(approval));
     return wrap;
   }
 
@@ -342,11 +401,12 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
 
   function approvalCard(a: CcApproval): HTMLElement {
     const box = card("cc-approval");
-    const head = el("div", "cc-row");
+    approvalCards.set(box, { approval: a, deviceLabel: a.kind === "spend" ? "This PC" : deviceName(a.deviceId || null) });
+    const head = el("div", "cc-row v4-approval-heading");
     head.append(
+      el("h2", "card-title", a.title),
       chip({ approval: "Approve?", question: "Question", values: "Details", secret: "Secure input", handover: "Your turn", spend: "Use a connection?", login: "Unlock the vault" }[a.kind],
         a.kind === "approval" || a.kind === "spend" ? "warning" : "accent"),
-      el("strong", undefined, a.title),
       el("span", "muted", `${a.kind === "spend" ? "This PC" : deviceName(a.deviceId || null)} · ${relativeTime(a.createdAt)}`),
     );
     box.append(head, el("p", "cc-approval-text", a.text));
@@ -567,7 +627,7 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       });
     }
     const table = el("table", "cc-table");
-    table.append(headRow("Task", "Phone", "Account", "Status", "Detail", ""));
+    table.append(headRow("Task", "Status", "Phone", "Account", "Detail", ""));
     for (const t of data.tasks) {
       const row = el("tr");
       row.setAttribute("data-mgr-target", `task:${t.id}`);
@@ -583,15 +643,15 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       row.append(
         cell(t.title, [t.routineId ? "From a routine" : t.recipe ? `Recipe ${t.recipe}` : "", t.vaultItemId ? `Signs in with the vault${t.leases[0] ? ` · password ${t.leases[0].state}` : ""}` : "",
           t.make ? planDetail(t) : ""].filter(Boolean).join(" · ") || undefined),
+        chipCell(taskStatusLabel(t.status), taskStatusTone(t.status)),
         cell(deviceName(t.run?.deviceId ?? t.deviceId)),
         cell(accountName(t.accountId)),
-        chipCell(taskStatusLabel(t.status), taskStatusTone(t.status)),
         cell(detail),
         cancel,
       );
       table.append(row);
     }
-    return table;
+    return workspace ? workspaceTable("Tasks", table, "tasks") : table;
   }
 
   // ------------------------------------------------------------------ routines
@@ -757,7 +817,7 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   }
 
   function routinesView(): HTMLElement {
-    const wrap = el("div");
+    const wrap = el("div", workspace ? "v4-routine-queue" : undefined);
     const allPaused = data.routines.length > 0 && data.routines.every((r) => r.paused);
     const toggleAll = actionButton(allPaused ? "Resume all" : "Pause all", { variant: "secondary", icon: allPaused ? "play" : "pause" });
     toggleAll.addEventListener("click", () => void act(allPaused ? "Resuming all" : "Pausing all", () => command.pauseAll(ctx.client, !allPaused)));
@@ -769,7 +829,9 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
     const table = el("table", "cc-table");
     table.append(headRow("Routine", "When", "Phones", "Account", "Next", "Runs", ""));
     for (const r of data.routines) {
-      const actions = el("td", "cc-row");
+      const actionCell = el("td");
+      const actions = el("div", "cc-row");
+      actionCell.append(actions);
       const run = actionButton("Run now", { variant: "ghost", icon: "play" });
       run.addEventListener("click", () => void act("Starting", () => command.runRoutine(ctx.client, r.id)));
       const pause = actionButton(r.paused ? "Resume" : "Pause", { variant: "ghost" });
@@ -800,11 +862,11 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
         r.paused ? chipCell("Paused", "neutral") : r.trigger ? chipCell(r.trigger === "webhook" ? "When called" : "After its routine", "accent")
           : cell(r.nextRunAt ? new Date(r.nextRunAt).toLocaleString() : "—"),
         cell(`${r.succeeded} done · ${r.failed} failed`),
-        actions,
+        actionCell,
       );
       table.append(row);
     }
-    wrap.append(bar, table);
+    wrap.append(bar, workspace ? workspaceTable("Routines", table, "routines") : table);
     return wrap;
   }
 
@@ -812,17 +874,37 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
 
   function resultsView(): HTMLElement {
     if (!data.results.length) return emptyState({ icon: "runs", title: "No results yet", body: "Every task a phone runs is listed here with how it ended." });
+    if (workspace) {
+      const list = el("div", "v4-workspace-results");
+      list.setAttribute("aria-label", "Task results");
+      for (const r of data.results) {
+        const row = el("article", "v4-workspace-result");
+        row.setAttribute("data-mgr-target", `task:${r.taskId}`);
+        const head = el("header", "v4-access-head");
+        head.append(el("h2", "card-title", r.title), chip({ running: "Running", succeeded: "Done", failed: "Failed", cancelled: "Cancelled" }[r.status], taskStatusTone(r.status)));
+        const context = el("p", "muted v4-result-context", `${r.deviceId ? deviceName(r.deviceId) : "Phone not recorded"} · ${relativeTime(r.startedAt)}`);
+        const reported = el("p", "v4-result-summary", r.summary || r.cause || (r.status === "running" ? "No result yet." : "No summary recorded."));
+        row.append(head, context, reported);
+        if (r.cause && r.summary && r.cause !== r.summary) row.append(el("p", "muted", r.cause));
+        const details = el("details", "v4-workspace-result-metrics");
+        details.append(el("summary", "v3-disclosure-label", "Run details"), el("p", "muted",
+          `${r.turns} steps · ${r.endedAt ? Math.max(1, Math.round((r.endedAt - r.startedAt) / 1000)) + " s" : "Still measuring"} · ${r.costUsd ? "$" + r.costUsd.toFixed(3) : "Cost not recorded"}`));
+        row.append(details);
+        list.append(row);
+      }
+      return list;
+    }
     const table = el("table", "cc-table");
-    table.append(headRow("When", "Task", "Phone", "Outcome", "What happened", "Steps", "Time", "Cost"));
+    table.append(headRow("Task", "Outcome", "What happened", "Phone", "When", "Steps", "Time", "Cost"));
     for (const r of data.results) {
       const row = el("tr");
       row.setAttribute("data-mgr-target", `task:${r.taskId}`);
       row.append(
-        cell(relativeTime(r.startedAt)),
         cell(r.title),
-        cell(deviceName(r.deviceId)),
         chipCell({ running: "Running", succeeded: "Done", failed: "Failed", cancelled: "Cancelled" }[r.status], taskStatusTone(r.status)),
-        cell(r.summary || r.cause),
+        cell(r.summary || r.cause || "No summary recorded"),
+        cell(deviceName(r.deviceId)),
+        cell(relativeTime(r.startedAt)),
         cell(String(r.turns)),
         cell(r.endedAt ? `${Math.max(1, Math.round((r.endedAt - r.startedAt) / 1000))} s` : "…"),
         cell(r.costUsd ? `$${r.costUsd.toFixed(3)}` : "—"),
@@ -891,9 +973,13 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   function accountsView(): HTMLElement {
     if (!data.accounts.length) return emptyState({ icon: "user", title: "No accounts yet", body: "Add the accounts you own so tasks can say which one to use. One phone uses an account at a time." });
     const table = el("table", "cc-table");
-    table.append(headRow("Account", "Service", "Whose", "Two-step", "Phones", "Vault", "State", ""));
+    table.append(workspace
+      ? headRow("Account", "State", "Service", "Whose", "Phones", "Two-step", "Vault", "")
+      : headRow("Account", "Service", "Whose", "Two-step", "Phones", "Vault", "State", ""));
     for (const a of data.accounts) {
-      const actions = el("td", "cc-row");
+      const actionCell = el("td");
+      const actions = el("div", "cc-row");
+      actionCell.append(actions);
       const pause = actionButton(a.status === "paused" ? "Resume" : "Pause", { variant: "ghost" });
       pause.addEventListener("click", () => void act("Saving", () => command.saveAccount(ctx.client, { status: a.status === "paused" ? "active" : "paused" }, a.id)));
       const remove = actionButton("Remove", { variant: "ghost" });
@@ -901,16 +987,16 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       actions.append(pause, remove);
       const row = el("tr");
       row.setAttribute("data-mgr-target", `account:${a.id}`);
-      row.append(
-        cell(a.handle, a.notes || undefined),
-        cell(a.service),
-        cell(basisLabel(a.ownerBasis)),
-        cell(twofaLabel(a.twofa)),
-        cell(a.allowedDevices.length ? a.allowedDevices.map((d) => deviceName(d)).join(", ") : "Any"),
-        cell(a.vaultItems ? `${a.vaultItems} encrypted` : "—"),
-        a.locked ? chipCell("In use", "accent") : a.status === "paused" ? chipCell("Paused", "neutral") : chipCell(a.lastOutcome === "failed" ? "Last task failed" : "Ready", a.lastOutcome === "failed" ? "warning" : "success"),
-        actions,
-      );
+      const account = cell(a.handle, a.notes || undefined);
+      const service = cell(a.service);
+      const owner = cell(basisLabel(a.ownerBasis));
+      const twoStep = cell(twofaLabel(a.twofa));
+      const phones = cell(a.allowedDevices.length ? a.allowedDevices.map((d) => deviceName(d)).join(", ") : "Any");
+      const vault = cell(a.vaultItems ? `${a.vaultItems} encrypted` : "—");
+      const state = a.locked ? chipCell("In use", "accent") : a.status === "paused" ? chipCell("Paused", "neutral")
+        : chipCell(a.lastOutcome === "failed" ? "Last task failed" : "Ready", a.lastOutcome === "failed" ? "warning" : "success");
+      if (workspace) row.append(account, state, service, owner, phones, twoStep, vault, actionCell);
+      else row.append(account, service, owner, twoStep, phones, vault, state, actionCell);
       table.append(row);
     }
     return table;
@@ -920,7 +1006,11 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
 
   renderBody();
   void load();
-  const timer = setInterval(() => void load(), POLL_MS);
+  const schedule = options.scheduleRefresh ?? ((refresh: () => void, ms: number) => {
+    const timer = setInterval(refresh, ms);
+    return () => clearInterval(timer);
+  });
+  const stopRefresh = schedule(() => void load(), POLL_MS);
 
   return {
     element,
@@ -932,7 +1022,7 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       healthView?.destroy();
       accountsBrowser?.destroy();
       destroyed = true;
-      clearInterval(timer);
+      stopRefresh();
     },
     update(next) {
       devices = next.devices;
@@ -962,6 +1052,17 @@ function group(...children: HTMLElement[]): HTMLElement {
   const wrap = el("div", "cc-group");
   wrap.append(...children);
   return wrap;
+}
+
+function workspaceTable(label: string, content: HTMLElement, flavor?: "tasks" | "routines" | "accounts"): HTMLElement {
+  if (content.tagName !== "TABLE") return content;
+  const viewport = el("div", "v4-workspace-table");
+  if (flavor) viewport.classList.add("v4-work-queue", `v4-work-queue-${flavor}`);
+  viewport.setAttribute("role", "region");
+  viewport.setAttribute("aria-label", label);
+  viewport.tabIndex = 0;
+  viewport.append(content);
+  return viewport;
 }
 
 function headRow(...labels: string[]): HTMLElement {

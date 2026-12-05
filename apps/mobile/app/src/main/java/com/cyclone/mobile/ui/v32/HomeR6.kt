@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -8,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,13 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,13 +37,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cyclone.mobile.runtime.background.WorkspaceTasks
@@ -78,7 +76,7 @@ internal fun HomeTopBar(onSettings: () -> Unit, onSearch: () -> Unit, onAi: () -
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         AskRoundChip("Settings", onSettings, shineOffset = 0.1f) {
-            Icon(Icons.Rounded.Menu, null, Modifier.size(22.dp), tint = AskGlass.Ink)
+            Icon(CycloneIcons.Menu, null, Modifier.size(22.dp), tint = AskGlass.Ink)
         }
         Row(
             Modifier.weight(1f).heightIn(min = 46.dp)
@@ -90,8 +88,8 @@ internal fun HomeTopBar(onSettings: () -> Unit, onSearch: () -> Unit, onAi: () -
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Rounded.Search, null, Modifier.size(21.dp), tint = AskGlass.Ink)
-            Text("Search", color = AskGlass.Muted, fontSize = 16.sp)
+            Icon(CycloneIcons.Search, null, Modifier.size(21.dp), tint = AskGlass.Ink)
+            Text("Search", color = AskGlass.Muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         AskRoundChip("Open Ask Cyclone", onAi, shineOffset = 0.15f) { CycloneOrbitMark(Modifier.size(22.dp)) }
     }
@@ -192,16 +190,21 @@ internal fun ProfileSlider(profiles: List<HomeProfile>, onOpen: (HomeProfile) ->
                 Text(
                     profile.label,
                     color = AskGlass.Ink,
-                    fontSize = 44.sp,
+                    fontSize = 33.sp,
+                    lineHeight = 38.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.8).sp,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp),
                     style = TextStyle(shadow = AskTextShadow),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     if (profile.packages.isNotEmpty()) {
                         Box(Modifier.width((22 + 16 * (profile.packages.take(4).size - 1)).dp).height(24.dp)) {
                             profile.packages.take(4).forEachIndexed { i, pkg ->
@@ -213,7 +216,14 @@ internal fun ProfileSlider(profiles: List<HomeProfile>, onOpen: (HomeProfile) ->
                             }
                         }
                     }
-                    Text(HomeProfiles.apps(profile), color = AskGlass.Ink.copy(alpha = 0.9f), fontSize = 16.sp, style = TextStyle(shadow = AskTextShadow))
+                    Text(
+                        HomeProfiles.apps(profile),
+                        color = AskGlass.Ink.copy(alpha = 0.9f),
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(shadow = AskTextShadow),
+                    )
                 }
             }
         }
@@ -240,30 +250,73 @@ private fun PageDots(count: Int, current: Int) {
 }
 
 /** The four round actions under the slider (Ask, Routines, Brain, More), each a white veil circle with its word. */
+private val HomeActionMinWidth = 76.dp
+private val HomeActionDiameter = 58.dp
+private val HomeActionSideInset = 4.dp
+private val HomeActionGap = 8.dp
+private val HomeActionLabelStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, shadow = AskTextShadow)
+
+private data class HomeShortcut(val icon: ImageVector, val label: String, val open: () -> Unit)
+
 @Composable
 internal fun HomeActions(onAi: () -> Unit, onRoutines: () -> Unit, onBrain: () -> Unit, onMore: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        HomeAction(Icons.Rounded.AutoAwesome, "Ask", onAi)
-        HomeAction(Icons.Rounded.Bolt, "Skills", onRoutines)
-        HomeAction(Icons.Rounded.Psychology, "Brain", onBrain)
-        HomeAction(Icons.Rounded.MoreHoriz, "More", onMore)
+    val shortcuts = listOf(
+        HomeShortcut(CycloneIcons.AutoAwesome, "Ask", onAi),
+        HomeShortcut(CycloneIcons.Bolt, "Skills", onRoutines),
+        HomeShortcut(CycloneIcons.Psychology, "Brain", onBrain),
+        HomeShortcut(CycloneIcons.MoreHoriz, "More", onMore),
+    )
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val labelWidths = shortcuts.map { action ->
+            textMeasurer.measure(action.label, style = HomeActionLabelStyle, maxLines = 1, softWrap = false).size.width
+        }
+        fun requiredWidth(minWidth: Dp, sideInset: Dp): Int = with(density) {
+            val minPx = minWidth.roundToPx()
+            val paddingPx = 2 * sideInset.roundToPx()
+            labelWidths.sumOf { maxOf(minPx, it + paddingPx) }
+        }
+        // Keep the full-size circles and text; remove discretionary width before reflowing.
+        val compactInset = HomeActionSideInset / 2
+        val compactWidth = HomeActionDiameter + compactInset * 2
+        when {
+            requiredWidth(HomeActionMinWidth, HomeActionSideInset) <= constraints.maxWidth ->
+                HomeActionRow(shortcuts)
+            requiredWidth(compactWidth, compactInset) <= constraints.maxWidth ->
+                HomeActionRow(shortcuts, minWidth = compactWidth, sideInset = compactInset)
+            else -> Column(verticalArrangement = Arrangement.spacedBy(HomeActionGap)) {
+                HomeActionRow(shortcuts.take(2))
+                HomeActionRow(shortcuts.drop(2))
+            }
+        }
     }
 }
 
 @Composable
-private fun HomeAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun HomeActionRow(
+    shortcuts: List<HomeShortcut>,
+    minWidth: Dp = HomeActionMinWidth,
+    sideInset: Dp = HomeActionSideInset,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        shortcuts.forEach { action -> HomeAction(action.icon, action.label, minWidth, sideInset, action.open) }
+    }
+}
+
+@Composable
+private fun HomeAction(icon: ImageVector, label: String, minWidth: Dp, sideInset: Dp, onClick: () -> Unit) {
     Column(
         // A soft rounded press area: a capsule here would clip the corners of a wide label ("Routines").
-        Modifier.widthIn(min = 76.dp).clip(com.kyant.capsule.ContinuousRoundedRectangle(18.dp))
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 4.dp),
+        Modifier.widthIn(min = minWidth).clip(com.kyant.capsule.ContinuousRoundedRectangle(18.dp))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = sideInset, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(HomeActionGap),
     ) {
         Box(
-            Modifier.size(58.dp).clip(CircleShape).background(AskCalm.Veil).border(0.8.dp, AskCalm.VeilRim, CircleShape),
+            Modifier.size(HomeActionDiameter).clip(CircleShape).background(AskCalm.Veil).border(0.8.dp, AskCalm.VeilRim, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, Modifier.size(24.dp), tint = AskGlass.Ink) }
-        Text(label, color = AskGlass.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
-            style = TextStyle(shadow = AskTextShadow))
+        Text(label, color = AskGlass.Ink, maxLines = 1, softWrap = false, style = HomeActionLabelStyle)
     }
 }

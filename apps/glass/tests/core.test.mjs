@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseRoute, routeHref } from "../.test-dist/core/router.js";
+import { APPS_QUERY_LIMIT, parseRoute, routeHref } from "../.test-dist/core/router.js";
 import { establishSession, readLaunchCode, SESSION_STORAGE_KEY } from "../.test-dist/core/session.js";
 import { GatewayClient } from "../.test-dist/services/gateway.js";
 
@@ -100,4 +100,13 @@ test("gateway client sends the bearer and normalises errors", async () => {
   const ws = client.socket("/v1/devices/d1/video?profile=focus", "http://127.0.0.1:8765");
   assert.equal(ws.url, "ws://127.0.0.1:8765/v1/devices/d1/video?profile=focus");
   assert.deepEqual(ws.protocols, ["cyclone-v1", "cyclone-token.t0k"]);
+});
+
+
+test("catalog states round trip safely, with canonical defaults and bounded query", () => {
+  const selected = { name: "apps", filter: "failing", sort: "name", query: "Gmail + café & work 🔍" };
+  assert.deepEqual(parseRoute(routeHref(selected)), selected);
+  assert.equal(routeHref({ name: "apps", filter: "all", sort: "activity", query: "" }), "#/apps");
+  assert.deepEqual(parseRoute("#/apps?filter=unknown&sort=wrong&q="), { name: "apps" });
+  assert.equal(parseRoute(`#/apps?q=${"a".repeat(APPS_QUERY_LIMIT - 1)}%F0%9F%94%8D`).query, "a".repeat(APPS_QUERY_LIMIT - 1));
 });

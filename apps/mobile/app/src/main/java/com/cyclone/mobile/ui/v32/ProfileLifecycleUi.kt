@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Context
 import android.text.format.DateUtils
 import android.text.format.Formatter
@@ -14,10 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +64,7 @@ internal fun ProfileTrashCard(
                 Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !busy, role = Role.Button, onClick = onDelete)
                     .semantics { contentDescription = "Delete ${record.label} now" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(21.dp), tint = ProfileGlass.Destructive) }
+            ) { Icon(CycloneIcons.DeleteOutline, null, Modifier.size(21.dp), tint = ProfileGlass.Destructive) }
         },
     )
 }
@@ -80,13 +77,13 @@ internal fun ProfileBackupRow(context: Context, backup: ProfileBackup, busy: Boo
         subtitle = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(backup.createdAtMs)) + " · " +
             Formatter.formatShortFileSize(context, backup.bytes),
         onClick = null,
-        leading = { ProfileIconTile(Icons.Rounded.Archive, Color(0xFF8E8E93)) },
+        leading = { ProfileIconTile(CycloneIcons.Archive, Color(0xFF8E8E93)) },
         trailing = {
             Box(
                 Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !busy, role = Role.Button, onClick = onDelete)
                     .semantics { contentDescription = "Delete backup of ${backup.label}" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(21.dp), tint = ProfileGlass.Destructive) }
+            ) { Icon(CycloneIcons.DeleteOutline, null, Modifier.size(21.dp), tint = ProfileGlass.Destructive) }
         },
     )
 }
@@ -147,7 +144,7 @@ internal fun ProfileCarryNote(report: CarryReport?, sentFailed: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Rounded.Sync, null, Modifier.size(16.dp), tint = AskGlass.Muted)
+            Icon(CycloneIcons.Sync, null, Modifier.size(16.dp), tint = AskGlass.Muted)
             Text(line, color = AskGlass.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

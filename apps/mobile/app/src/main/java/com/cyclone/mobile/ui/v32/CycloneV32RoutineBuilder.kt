@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
@@ -19,24 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -139,12 +123,12 @@ fun V32RoutineBuilder(onBack: () -> Unit, onSave: (V32AutomationDraft) -> Unit) 
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                IconButton(onClick = ::back) { Icon(CycloneIcons.ArrowLeftRTL, "Back") }
                 Column(Modifier.weight(1f)) {
                     Text(stage.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(stage.eyebrow, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
-                IconButton(onClick = onBack) { Icon(Icons.Rounded.Close, "Close") }
+                IconButton(onClick = onBack) { Icon(CycloneIcons.Close, "Close") }
             }
         },
     ) { padding ->
@@ -199,7 +183,7 @@ private fun V32TriggerStep(modifier: Modifier, selected: V32TriggerChoice, onSel
             val chosen = selected == choice
             Card(
                 onClick = { onSelect(choice) },
-                shape = RoundedCornerShape(24.dp),
+                shape = ContinuousRoundedRectangle(24.dp),
                 colors = CardDefaults.cardColors(containerColor = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
             ) {
                 Row(Modifier.fillMaxWidth().padding(17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -210,7 +194,7 @@ private fun V32TriggerStep(modifier: Modifier, selected: V32TriggerChoice, onSel
                         Text(choice.label, fontWeight = FontWeight.Bold)
                         Text(choice.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Icon(if (chosen) Icons.Rounded.Check else Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(if (chosen) CycloneIcons.Check else CycloneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -252,7 +236,7 @@ private fun V32TriggerDetailsStep(
                     CycloneSimpleCard {
                         Text("Source app", fontWeight = FontWeight.Bold)
                         OutlinedTextField(sourcePackage, onSourcePackage, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Android package") }, placeholder = { Text("com.example.app") })
-                        OutlinedButton(onClick = onChooseApp, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Apps, null); Spacer(Modifier.size(6.dp)); Text("Choose an installed app") }
+                        OutlinedButton(onClick = onChooseApp, modifier = Modifier.fillMaxWidth()) { Icon(CycloneIcons.Apps, null); Spacer(Modifier.size(6.dp)); Text("Choose an installed app") }
                         if (trigger == V32TriggerChoice.NOTIFICATION) OutlinedTextField(containsText, onContainsText, Modifier.fillMaxWidth(), label = { Text("Notification contains (optional)") }, maxLines = 2)
                     }
                 }
@@ -276,7 +260,7 @@ private fun V32TriggerDetailsStep(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.Rounded.Schedule, null)
+                        Icon(CycloneIcons.Schedule, null)
                         Spacer(Modifier.size(6.dp))
                         Text(scheduledAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Choose time")
                     }
@@ -319,7 +303,7 @@ private fun V32ActionsStep(
     onContinue: () -> Unit,
 ) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (actions.isEmpty()) item { CycloneHeroCard("Add the first action", "Start small. You can teach or ask AI for selector-rich steps later.", Icons.Rounded.TouchApp, tone = CyclonePastel.MINT) }
+        if (actions.isEmpty()) item { CycloneHeroCard("Add the first action", "Start small. You can teach or ask AI for selector-rich steps later.", CycloneIcons.TouchApp, tone = CyclonePastel.MINT) }
         else {
             item { Text("Cyclone runs these from top to bottom.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(actions, key = { it.id }) { action ->
@@ -334,7 +318,7 @@ private fun V32ActionsStep(
                             Text(action.choice.label, fontWeight = FontWeight.Bold)
                             if (action.value.isNotBlank()) Text(if (action.choice == V32ActionChoice.RUN_SKILL) skillName(action.value) else action.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { onRemove(action) }) { Icon(Icons.Rounded.Close, "Remove") }
+                        IconButton(onClick = { onRemove(action) }) { Icon(CycloneIcons.Close, "Remove") }
                     }
                 }
             }
@@ -345,7 +329,7 @@ private fun V32ActionsStep(
                 Icon(actionIcon(choice), null)
                 Spacer(Modifier.size(8.dp))
                 Text(choice.label, modifier = Modifier.weight(1f))
-                Icon(Icons.Rounded.Add, null)
+                Icon(CycloneIcons.Add, null)
             }
         }
         item { Button(onClick = onContinue, enabled = actions.isNotEmpty() && actions.none { it.validationIssue() != null }, modifier = Modifier.fillMaxWidth()) { Text("Review routine") } }
@@ -359,7 +343,7 @@ private fun V32ReviewStep(modifier: Modifier, draft: V32AutomationDraft, name: S
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { OutlinedTextField(name, onName, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Routine name") }, placeholder = { Text("Morning check-in") }) }
         item {
-            CycloneHeroCard(current.triggerSummary(), "Then ${current.actions.size} ${if (current.actions.size == 1) "action" else "actions"}. Cyclone will still apply policy and verify phone changes.", Icons.Rounded.Visibility, tone = CyclonePastel.LEMON)
+            CycloneHeroCard(current.triggerSummary(), "Then ${current.actions.size} ${if (current.actions.size == 1) "action" else "actions"}. Cyclone will still apply policy and verify phone changes.", CycloneIcons.Visibility, tone = CyclonePastel.LEMON)
         }
         item {
             CycloneSimpleCard {
@@ -377,11 +361,11 @@ private fun V32ReviewStep(modifier: Modifier, draft: V32AutomationDraft, name: S
             }
         }
         if (issues.isNotEmpty()) item {
-            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+            Surface(shape = ContinuousRoundedRectangle(20.dp), color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { issues.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) } }
             }
         }
-        item { Button(onClick = onSave, enabled = issues.isEmpty(), modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Check, null); Spacer(Modifier.size(6.dp)); Text("Save routine") } }
+        item { Button(onClick = onSave, enabled = issues.isEmpty(), modifier = Modifier.fillMaxWidth()) { Icon(CycloneIcons.Check, null); Spacer(Modifier.size(6.dp)); Text("Save routine") } }
     }
 }
 
@@ -412,7 +396,7 @@ private fun V32ActionEditorDialog(
                 when (choice) {
                     V32ActionChoice.OPEN_APP -> {
                         OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("App package") }, placeholder = { Text("com.example.app") })
-                        OutlinedButton(onClick = { appPickerOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Apps, null); Spacer(Modifier.size(6.dp)); Text("Choose an installed app") }
+                        OutlinedButton(onClick = { appPickerOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(CycloneIcons.Apps, null); Spacer(Modifier.size(6.dp)); Text("Choose an installed app") }
                     }
                     V32ActionChoice.WAIT -> OutlinedTextField(value, { value = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Milliseconds") })
                     V32ActionChoice.HUMAN -> OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), maxLines = 2, label = { Text("What should Cyclone ask?") })
@@ -441,7 +425,7 @@ private fun V32SkillPicker(context: Context, selected: String, onSelect: (String
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(if (listing.id == selected) Icons.Rounded.Check else Icons.Rounded.Star, null, tint = MaterialTheme.colorScheme.primary)
+                Icon(if (listing.id == selected) CycloneIcons.Check else CycloneIcons.Star, null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
                     Text(listing.name, fontWeight = FontWeight.SemiBold)
                     Text("${health.state.label} · ${health.detail}", style = MaterialTheme.typography.labelSmall,
@@ -480,7 +464,7 @@ private fun V32AppPickerDialog(context: Context, onDismiss: () -> Unit, onSelect
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null) }
+                                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { Icon(CycloneIcons.Apps, null) }
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(app.label, fontWeight = FontWeight.SemiBold)
@@ -521,19 +505,19 @@ private fun triggerTone(choice: V32TriggerChoice) = when (choice) {
 }
 
 private fun triggerIcon(choice: V32TriggerChoice): ImageVector = when (choice) {
-    V32TriggerChoice.ONE_TAP -> Icons.Rounded.TouchApp
-    V32TriggerChoice.NOTIFICATION -> Icons.Rounded.Notifications
-    V32TriggerChoice.SCHEDULE -> Icons.Rounded.Schedule
-    V32TriggerChoice.APP_OPENED -> Icons.Rounded.Smartphone
-    V32TriggerChoice.CALENDAR -> Icons.Rounded.CalendarMonth
-    V32TriggerChoice.CYCLONE -> Icons.Rounded.Link
+    V32TriggerChoice.ONE_TAP -> CycloneIcons.TouchApp
+    V32TriggerChoice.NOTIFICATION -> CycloneIcons.Notifications
+    V32TriggerChoice.SCHEDULE -> CycloneIcons.Schedule
+    V32TriggerChoice.APP_OPENED -> CycloneIcons.Smartphone
+    V32TriggerChoice.CALENDAR -> CycloneIcons.CalendarMonth
+    V32TriggerChoice.CYCLONE -> CycloneIcons.Link
 }
 
 private fun actionIcon(choice: V32ActionChoice): ImageVector = when (choice) {
-    V32ActionChoice.RUN_SKILL -> Icons.Rounded.Star
-    V32ActionChoice.OPEN_APP -> Icons.Rounded.Apps
-    V32ActionChoice.HOME -> Icons.Rounded.Home
-    V32ActionChoice.BACK -> Icons.AutoMirrored.Rounded.ArrowBack
-    V32ActionChoice.WAIT -> Icons.Rounded.Schedule
-    V32ActionChoice.HUMAN -> Icons.Rounded.AutoAwesome
+    V32ActionChoice.RUN_SKILL -> CycloneIcons.Star
+    V32ActionChoice.OPEN_APP -> CycloneIcons.Apps
+    V32ActionChoice.HOME -> CycloneIcons.Home
+    V32ActionChoice.BACK -> CycloneIcons.ArrowLeftRTL
+    V32ActionChoice.WAIT -> CycloneIcons.Schedule
+    V32ActionChoice.HUMAN -> CycloneIcons.AutoAwesome
 }

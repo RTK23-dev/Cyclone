@@ -1,12 +1,12 @@
 package com.cyclone.mobile.ui.v32
 
+import com.kyant.capsule.ContinuousCapsule
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -35,7 +35,7 @@ fun CycloneTaskProgressIndicator(
             modifier = modifier
                 .fillMaxWidth()
                 .height(3.dp)
-                .clip(RoundedCornerShape(999.dp)),
+                .clip(ContinuousCapsule),
             color = palette.active,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
         )
@@ -52,7 +52,7 @@ fun CycloneTaskProgressIndicator(
         modifier
             .fillMaxWidth()
             .height(4.dp)
-            .clip(RoundedCornerShape(999.dp))
+            .clip(ContinuousCapsule)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(

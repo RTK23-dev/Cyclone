@@ -299,3 +299,11 @@ tr.mgr-highlight { outline-offset: -2px; }
   /* Nothing moves, but every mood keeps its own pose. */
   .cy *, .cy .cy-bob, .cy .cy-shadowg { animation: none !important; transition: none !important; }
 }
+
+@media (forced-colors: active) {
+  /* aria-activedescendant keeps DOM focus on the input; the selected row needs its own visible marker. */
+  .cyber-palette-row.cyber-palette-on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

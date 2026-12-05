@@ -50,11 +50,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 test("devices page groups phones: connected, ready to connect, needs the phone", () => {
   const { page } = harness({});
   const text = page.element.textContent;
-  assert.match(text, /Connected/);
+  assert.match(text, /Ready to use/);
   assert.match(text, /Pixel 8/);
-  assert.match(text, /Ready to connect/);
+  assert.match(text, /Available to pair/);
   assert.match(text, /Galaxy S24/);
-  assert.match(text, /Needs the phone/);
+  assert.match(text, /Not reachable/);
   assert.match(text, /Allow USB debugging/);
   assert.match(text, /Cyclone 5\.0\.0-alpha\.8\.dev1/);
 });
@@ -81,7 +81,7 @@ test("connect shows the phone's six-digit code, waits for Allow, then selects th
   for (let i = 0; i < 10 && !state.selected; i++) await settle();
   assert.equal(state.selected, "d2");
   assert.ok(state.refreshed >= 1);
-  assert.match(page.element.textContent, /is connected/);
+  assert.match(page.element.textContent, /was approved/);
   assert.equal(calls.filter((c) => c.endsWith("/trust/complete")).length, 3);
   page.destroy();
 });
@@ -141,4 +141,47 @@ test("waiting gives up after the phone's time limit and parses trust answers def
   assert.equal(parseTrust({ matchCode: "12345x" }).matchCode, null);
   assert.equal(parseTrust(null).state, "UNKNOWN");
   assert.equal(formatMatchCode("173715"), "173 715");
+});
+
+test("Open Phone selects the same ready phone before moving to the Phone surface", () => {
+  const { page, state } = harness({});
+  const card = page.element.querySelector('[data-device-id="d1"]');
+  [...card.querySelectorAll(".btn")].find((b) => /Open Phone/.test(b.textContent)).click();
+  assert.equal(state.selected, "d1");
+  assert.deepEqual(state.navigated, { name: "phone" });
+  page.destroy();
+});
+
+test("stopping browser polling does not route or select on an in-flight reply", async () => {
+  let answer;
+  const h = harness({
+    "/v1/devices/d2/trust/begin": () => json({ state: "CONFIRMATION_REQUIRED", confirmationRequired: true, matchCode: "173715" }),
+    "/v1/devices/d2/trust/complete": () => new Promise((resolve) => { answer = resolve; }),
+  });
+  const panel = () => h.page.element.querySelector('[data-device-id="d2"]');
+  panel().querySelector(".btn-primary").click();
+  for (let i = 0; i < 10 && !answer; i++) await settle();
+  assert.equal(typeof answer, "function");
+  [...panel().querySelectorAll(".btn")].find((b) => /Stop waiting/.test(b.textContent)).click();
+  answer(json({ state: "TRUSTED", trusted: true, sessionReady: true, completed: true }));
+  await settle();
+  assert.equal(h.state.selected, null);
+  assert.equal(h.state.navigated, null);
+  assert.equal(h.state.refreshed, 0);
+  assert.doesNotMatch(panel().textContent, /is connected/);
+  h.page.destroy();
+});
+
+test("already-paired reconnect receipt ends after a genuinely unpaired update", async () => {
+  const old = {...connected,mobileVersion:undefined,trust:{sessionReady:false}};
+  const h=harness({"/v1/devices/d1/trust/begin":()=>json({state:"TRUSTED",trusted:true,sessionReady:true,completed:true})},[old]);
+  const find=()=>h.page.element.querySelector('[data-device-id="d1"]');
+  [...find().querySelectorAll("button")].find((b)=>b.textContent.includes("Reconnect")).click();
+  for(let i=0;i<10&&!h.state.selected;i++) await settle();
+  assert.equal(h.state.selected,"d1");
+  assert.ok(find().querySelector(".connect-connected"));
+  const next=parseDevice({...old,paired:false,state:"UNPAIRED"});
+  h.page.update({...h.ctx,devices:[next],device:next});
+  assert.equal(find().querySelector(".connect-connected"),null);
+  h.page.destroy();
 });

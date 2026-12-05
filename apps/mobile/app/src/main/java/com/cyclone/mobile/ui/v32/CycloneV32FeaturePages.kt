@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.app.Activity
 import android.content.Context
 import android.widget.Toast
@@ -14,17 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Gesture
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -59,7 +50,7 @@ internal fun V32TeachPage(context: Context, refreshTick: Int) {
             CycloneHeroCard(
                 title = if (follow.active) if (follow.paused) "Teaching paused" else "Learning with you" else "Follow Me",
                 body = if (follow.active) follow.currentApp.ifBlank { follow.message } else "Tap, swipe and navigate naturally while Cyclone learns the before-and-after path.",
-                icon = Icons.Rounded.Visibility,
+                icon = CycloneIcons.Visibility,
                 tone = CyclonePastel.MINT,
             ) {
                 if (follow.active) {
@@ -70,18 +61,18 @@ internal fun V32TeachPage(context: Context, refreshTick: Int) {
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = { if (follow.paused) FollowMeLearnerRuntime.resume() else FollowMeLearnerRuntime.pause() }, modifier = Modifier.weight(1f)) {
-                            Icon(if (follow.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, null); Spacer(Modifier.size(5.dp)); Text(if (follow.paused) "Resume" else "Pause")
+                            Icon(if (follow.paused) CycloneIcons.PlayArrow else CycloneIcons.Pause, null); Spacer(Modifier.size(5.dp)); Text(if (follow.paused) "Resume" else "Pause")
                         }
-                        Button(onClick = { FollowMeLearnerRuntime.stop() }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Stop, null); Spacer(Modifier.size(5.dp)); Text("Finish") }
+                        Button(onClick = { FollowMeLearnerRuntime.stop() }, modifier = Modifier.weight(1f)) { Icon(CycloneIcons.Stop, null); Spacer(Modifier.size(5.dp)); Text("Finish") }
                     }
-                    OutlinedButton(onClick = { discardFollowMeSession(context) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Close, null); Spacer(Modifier.size(5.dp)); Text("Discard") }
+                    OutlinedButton(onClick = { discardFollowMeSession(context) }, modifier = Modifier.fillMaxWidth()) { Icon(CycloneIcons.Close, null); Spacer(Modifier.size(5.dp)); Text("Discard") }
                 } else {
                     Button(onClick = {
                         if (appProgress.state in setOf(LearnerSessionState.STARTING, LearnerSessionState.LEARNING, LearnerSessionState.PAUSED, LearnerSessionState.WAITING_FOR_HUMAN)) AppLearnerRuntime.stop()
                         FollowMeLearnerRuntime.start(context)
                         Toast.makeText(context, "Follow Me started", Toast.LENGTH_SHORT).show()
                         (context as? Activity)?.moveTaskToBack(true)
-                    }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Visibility, null); Spacer(Modifier.size(6.dp)); Text("Start Follow Me") }
+                    }, modifier = Modifier.fillMaxWidth()) { Icon(CycloneIcons.Visibility, null); Spacer(Modifier.size(6.dp)); Text("Start Follow Me") }
                 }
                 Text("Typed text, passwords, OTPs and sensitive fields are not stored.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -89,7 +80,7 @@ internal fun V32TeachPage(context: Context, refreshTick: Int) {
         item { CycloneSectionTitle("Other ways to teach") }
         item {
             CycloneSimpleCard {
-                V32FeatureRow(Icons.Rounded.Gesture, "Place exact steps", "Add Tap, Hold, Swipe, Check, Wait, Back and Home steps.")
+                V32FeatureRow(CycloneIcons.Gesture, "Place exact steps", "Add Tap, Hold, Swipe, Check, Wait, Back and Home steps.")
                 Button(onClick = {
                     val service = CycloneAccessibilityService.instance
                     if (service == null) Toast.makeText(context, "Enable phone control first", Toast.LENGTH_LONG).show()
@@ -99,7 +90,7 @@ internal fun V32TeachPage(context: Context, refreshTick: Int) {
         }
         item {
             CycloneSimpleCard {
-                V32FeatureRow(Icons.Rounded.Memory, "Understand one page", "Freeze the current page and inspect what Android and Cyclone understand.")
+                V32FeatureRow(CycloneIcons.Memory, "Understand one page", "Freeze the current page and inspect what Android and Cyclone understand.")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = {
                         val service = CycloneAccessibilityService.instance
@@ -110,13 +101,13 @@ internal fun V32TeachPage(context: Context, refreshTick: Int) {
                 }
             }
         }
-        item { OutlinedButton(onClick = { RoutineTeachingRuntime.launchReport(context, null) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.History, null); Spacer(Modifier.size(6.dp)); Text("Teaching history") } }
+        item { OutlinedButton(onClick = { RoutineTeachingRuntime.launchReport(context, null) }, modifier = Modifier.fillMaxWidth()) { Icon(CycloneIcons.History, null); Spacer(Modifier.size(6.dp)); Text("Teaching history") } }
         item { CycloneSectionTitle("Apps Cyclone knows") }
         if (learnedApps.isEmpty()) item { V32EmptyCard("No learned apps yet", "Start Follow Me and move through one useful task.") }
         else items(learnedApps.take(20), key = { it.packageName }) { app ->
             CycloneSimpleCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(CycloneIcons.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
                         Text(app.label, fontWeight = FontWeight.Bold)
                         Text("${(app.confidence * 100).toInt()}% confidence · ${app.knowledgeState.name.lowercase()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -137,7 +128,7 @@ private fun V32FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector,
 
 @Composable
 private fun V32SmallMetric(label: String, value: Int, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(modifier, shape = ContinuousRoundedRectangle(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text(label, style = MaterialTheme.typography.labelSmall) }
     }
 }

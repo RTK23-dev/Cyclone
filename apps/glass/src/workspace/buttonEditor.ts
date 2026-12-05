@@ -8,6 +8,7 @@ import {
   BUTTON_ACTIONS, COLORS, COMPUTED, optionOf, type ButtonAction, type OptionColor, type PropConfig, type RunOn, type Table, type TableProp,
 } from "../services/tables.js";
 import { el, setChildren } from "../ui/dom.js";
+import { icon } from "../ui/icons.js";
 
 export interface ButtonEditor {
   element: HTMLElement;
@@ -31,9 +32,11 @@ export function createButtonEditor(ctx: GlassContext, table: Table, existing?: T
     const row = el("div", "tb-button-action");
     const kind = select("Action", BUTTON_ACTIONS.map((a) => [a.id, a.label]), action?.do ?? "prompt");
     const fields = el("div", "tb-button-fields");
-    const remove = el("button", "tb-icon-btn", "×");
+    const remove = el("button", "tb-icon-btn");
+    remove.append(icon("close", "icon pack-slot-icon"));
     remove.type = "button";
     remove.title = "Remove this action";
+    remove.setAttribute("aria-label", "Remove this action");
     let read: () => ButtonAction | null = () => null;
     const draw = () => {
       const k = kind.value as ButtonAction["do"];

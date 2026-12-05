@@ -1,0 +1,84 @@
+.v3-kicker { margin: 0 0 3px; color: var(--text-muted); font-size: .73rem; font-weight: 670; letter-spacing: .075em; text-transform: uppercase; }
+.v3-section-title { margin: 0; font-size: 1.14rem; font-weight: 660; line-height: 1.3; overflow-wrap: anywhere; }
+.v3-phone-label { min-width: 0; display: grid; justify-items: start; gap: 5px; flex: 1 1 170px; }
+.workbench-app .page-phone .v3-phone-jump { display: none; }
+.v3-run-history { display: grid; min-width: 0; gap: 10px; }
+.v3-run-library-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.workbench-app .page-run .run-outcome { border-inline-start: 3px solid var(--border-strong); }
+.workbench-app .page-run .run-outcome.cause-success { border-inline-start-color: var(--success); }
+.workbench-app .page-run .run-outcome :is(.v3-kicker,.cause-detail) { margin: 0; }
+@media (max-width: 860px) {
+  .workbench-app .page-phone .v3-phone-jump { display: flex; }
+  .workbench-app .page-phone .ask-panel { scroll-margin-block-start: 76px; }
+}
+
+.workbench-app .page-devices .devices-grid { grid-template-columns: minmax(0, 1fr); }
+.workbench-app .page-devices .devices-section .section-title { font-size: 1.03rem; font-weight: 640; color: var(--text); text-transform: none; letter-spacing: -.012em; }
+.workbench-app .page-devices .device-card-top { flex-wrap: wrap; }
+.workbench-app .page-devices .device-card-top .device-names { flex: 1 1 160px; }
+.page-devices .device-management { margin-inline-start: auto; }
+.page-devices .device-health-optional { border-block-start: 1px solid var(--border); }
+.v3-disclosure-label { cursor: pointer; padding: 10px 0; color: var(--text-muted); font-weight: 630; }
+.page-devices .connect-panel { max-width: 100%; align-items: flex-start; min-width: 0; }
+.page-devices .connect-starting { flex-wrap: wrap; }
+.page-devices :is(.connect-declined,.connect-expired,.connect-failed) { flex-direction: column; }
+.page-devices .connect-paired-not-ready { background: var(--surface-muted); color: var(--text); }
+.page-devices .connect-code { font-size: clamp(1.35rem, 3.2vw, 2rem); overflow-wrap: anywhere; }
+@media (max-width: 680px) { .page-devices .device-management { margin-inline-start: 0; } }
+
+:root:not([data-theme="light"]) .workbench-app {
+  --bg: #111520; --surface: #1b2230; --surface-muted: #222b3b; --surface-hover: #2a354a;
+  --text: #f0f3f9; --text-muted: #bac3d4; --text-faint: #a6b0c4;
+  --border: #343e51; --border-strong: #515e75; --workbench-chrome: #131824;
+  --r11-rail-sheet: #131824; --r11-rail-selected: #283958; --r11-ask-input: #101520;
+  --ws-side: var(--workbench-chrome); --ws-line: var(--border); --ws-hover: var(--surface-hover);
+  background: var(--bg);
+}
+.v3-map-stage { min-width: 0; display: grid; align-content: start; gap: var(--workbench-gap); }
+.v3-home-diagnostics[open] > .card { margin-block: 0 12px; }
+.monitor-inspector .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.v3-lab-builder { margin-block-start: 4px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 14px; }
+.v3-app-view-intro { display: flex; flex-wrap: wrap; align-items: baseline; padding: 13px 16px; gap: 6px 12px; border-inline-start: 2px solid var(--border-strong); }
+.v3-app-view-intro > * { margin: 0; }
+.market-feature-reason { font-size: .79rem; line-height: 1.35; color: var(--text-muted); overflow-wrap: anywhere; }
+.workbench-app .v3-disclosure-label:focus-visible { outline: 2px solid var(--workbench-focus); outline-offset: 3px; }
+@media (max-width: 700px) {
+  .workbench-app .glass-main :is(.page-apps,.page-app,.page-market,.page-settings,.page-command,.page-ports) { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .app-inventory, .preferences-group, .page-market .market-body { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .workbench-app .page-apps .fleet-toolbar > .search { flex: 1 1 100%; max-width: none; }
+  .workbench-app .page-apps .fleet-toolbar .fleet-sort { margin-inline-start: 0; }
+  .workbench-app :is(.fleet-toolbar,.nm-toolbar,.v3-map-stage) .segmented { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .workbench-app .page-apps .fleet-table .app-row { grid-template-columns: minmax(0, 1fr) max-content; }
+  .workbench-app .page-apps .fleet-table .app-row-head { display: none; }
+  .fleet-table .col-go { grid-area: 1 / 2; }
+  .fleet-table .col-app { grid-area: 1 / 1; }
+  .fleet-table :is(.col-status,.col-when) { grid-column: 1 / -1; }
+  .page-app .tabs { flex-wrap: wrap; gap: 2px 14px; min-width: 0; align-items: flex-start; }
+  .page-app .tab { min-height: 36px; }
+  .page-app .app-title-row, .page-app .mapping-controls { flex-wrap: wrap; }
+  .page-app .mapping-controls { flex: 1 1 100%; }
+  .page-app .v3-map-stage :is(.board-bar,.route-banner) { flex-wrap: wrap; min-width: 0; }
+  .page-market :is(.market-section,.market-workbench-catalog,.market-workbench-inspector) { min-width: 0; }
+  .page-market :is(.market-feature-name,.market-row-name,.market-sheet-name) { overflow-wrap: anywhere; }
+  .page-market .market-featured { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+  .page-market .market-grid { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .page-market .market-row { min-width: 0; flex-wrap: wrap; }
+  .page-market .market-row-text { min-width: 0; flex: 1 1 125px; }
+  .page-market .market-row-sub { white-space: normal; overflow-wrap: anywhere; }
+  .page-market .market-sheet-actions { flex-wrap: wrap; }
+  .page-settings .kv { grid-template-columns: minmax(0, 1fr); }
+  .page-settings .kv-value { margin-block-end: 6px; overflow-wrap: anywhere; }
+  .page-settings .device-row { flex-wrap: wrap; }
+  .page-settings .device-row .device-names { flex: 1 1 100%; }
+  .page-settings .safety-card .btn { max-width: 100%; white-space: normal; height: auto; }
+  .page-command :is(.nm,.nm-toolbar,.nm-list,.v3-number-sources) { min-width: 0; }
+  .page-ports :is(.pt-page-head,.pt-section-head) { flex-wrap: wrap; gap: 12px; }
+  .page-ports :is(.pt-page-body,.pt-section,.pt-page-titles) { min-width: 0; }
+}
+
+.v3-find-hint, .v3-find-count { margin: 0; color: var(--text-muted); font-size: .82rem; }
+.v3-find-count:empty { display: none; }
+.v3-doc-editing { min-width: 0; border-top: 1px solid var(--border); padding-top: var(--space-4); }
+.v3-cyber-title { min-width: 0; display: grid; line-height: 1.25; }
+.v3-cyber-title > .muted { font-size: .73rem; white-space: normal; }
+.v3-attach-status .chip { width: fit-content; }

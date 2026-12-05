@@ -1,3 +1,4 @@
+import { iconSlot, identitySlot, type IconName } from "../ui/icons.js";
 /**
  * Live views inside a page (plan 33, C5): the Command Center's own data, always current. A view reads through the same
  * gateway routes as the database screens and never changes anything by itself; each row opens where it lives.
@@ -24,7 +25,8 @@ export const LAYOUTS_FOR: Record<ViewSource, ViewLayout[]> = {
 const LAYOUT_LABEL: Record<ViewLayout, string> = { list: "List", table: "Table", board: "Board", calendar: "Calendar", gallery: "Gallery" };
 
 interface Row {
-  icon: string;
+  icon: IconName;
+  identityIcon?: string | null;
   title: string;
   status?: { label: string; tone: "neutral" | "accent" | "success" | "warning" | "danger" };
   cells: string[];
@@ -117,42 +119,42 @@ export function createLiveView(ctx: GlassContext, block: View, pageId: string | 
       }
       case "routines":
         return (await command.routines(ctx.client)).map((r) => ({
-          icon: "🔁", title: r.title, status: r.paused ? { label: "Paused", tone: "neutral" } : { label: "On", tone: "success" },
+          icon: "repeat", title: r.title, status: r.paused ? { label: "Paused", tone: "neutral" } : { label: "On", tone: "success" },
           cells: [r.scheduleLabel, r.nextRunAt && !r.paused ? `Next ${whenLabel(r.nextRunAt)}` : "—", `${r.succeeded} done · ${r.failed} failed`],
           when: r.nextRunAt, open: () => go({ name: "command", tab: "routines" }),
         }));
       case "approvals":
         return (await command.approvals(ctx.client)).map((a) => ({
-          icon: a.kind === "spend" ? "🔌" : a.kind === "login" ? "🔐" : "✋", title: a.text || a.title,
+          icon: a.kind === "spend" ? "plug" : a.kind === "login" ? "lock" : "hand", title: a.text || a.title,
           status: { label: a.kind === "spend" ? "Connection" : a.kind === "login" ? "Vault" : "Phone", tone: "warning" },
           cells: [a.title, relativeTime(a.createdAt)], open: () => go({ name: "command", tab: "approvals" }),
         }));
       case "phones":
         return ctx.devices.map((d) => {
           const ready = deviceReadiness(d);
-          return { icon: "📱", title: d.name, status: ready.ready ? { label: "Ready", tone: "success" } : { label: "Not ready", tone: "warning" },
+          return { icon: "phone", title: d.name, status: ready.ready ? { label: "Ready", tone: "success" } : { label: "Not ready", tone: "warning" },
             cells: [d.mobileVersion ? `Cyclone ${d.mobileVersion}` : "—"], open: () => go({ name: "devices" }) };
         });
       case "results":
         return (await command.results(ctx.client)).slice(0, 50).map((r) => ({
-          icon: r.status === "succeeded" ? "✅" : r.status === "failed" ? "⚠️" : "▶️", title: r.title,
+          icon: r.status === "succeeded" ? "circleCheck" : r.status === "failed" ? "alert" : "play", title: r.title,
           status: { label: taskStatusLabel(r.status === "running" ? "running" : (r.status as TaskStatus)), tone: taskStatusTone(r.status) },
           cells: [r.summary || r.cause || "", relativeTime(r.startedAt)], when: r.startedAt, open: () => go({ name: "command", tab: "results" }),
         }));
       case "accounts":
         return (await command.accounts(ctx.client)).map((a) => ({
-          icon: "👤", title: a.handle, status: { label: a.status === "active" ? "Active" : "Paused", tone: a.status === "active" ? "success" : "neutral" },
+          icon: "user", title: a.handle, status: { label: a.status === "active" ? "Active" : "Paused", tone: a.status === "active" ? "success" : "neutral" },
           cells: [a.service, a.lastOutcome ?? ""], open: () => go({ name: "command", tab: "accounts" }),
         }));
       case "connections":
         return (await command.connections(ctx.client)).connections.map((c) => ({
-          icon: "🔌", title: c.name, status: { label: c.status === "ready" ? "Ready" : "Needs you", tone: c.status === "ready" ? "success" : "warning" },
+          icon: "plug", title: c.name, status: { label: c.status === "ready" ? "Ready" : "Needs you", tone: c.status === "ready" ? "success" : "warning" },
           cells: [c.kind === "api" ? "API" : c.kind === "local" ? "On this PC" : "MCP server", `${c.allowed.length} tools on`], open: () => go({ name: "command", tab: "connections" }),
         }));
       case "pages": {
         if (!pageId) return [];
         const page = await pagesApi.get(ctx.client, pageId);
-        return page.children.map((p) => ({ icon: p.icon || "📄", title: p.title, cells: [`Edited ${relativeTime(p.updatedAt)}`],
+        return page.children.map((p) => ({ icon: "document", identityIcon: p.icon, title: p.title, cells: [`Edited ${relativeTime(p.updatedAt)}`],
           open: () => go({ name: "command", tab: "page", pageId: p.id }) }));
       }
     }
@@ -194,7 +196,7 @@ function taskGroup(status: TaskStatus): string {
 export function taskRow(ctx: GlassContext, t: CcTask): Row {
   const phone = ctx.devices.find((d) => d.id === (t.run?.deviceId ?? t.deviceId))?.name ?? (t.deviceId ? t.deviceId : "Any ready phone");
   return {
-    icon: t.status === "succeeded" ? "✅" : t.status === "failed" ? "⚠️" : t.status === "needs_you" ? "✋" : "▶️", title: t.title,
+    icon: t.status === "succeeded" ? "circleCheck" : t.status === "failed" ? "alert" : t.status === "needs_you" ? "hand" : "play", title: t.title,
     status: { label: taskStatusLabel(t.status), tone: taskStatusTone(t.status) },
     cells: [phone, t.run?.summary || t.cause || ""], when: t.dueAt ?? t.createdAt, group: taskGroup(t.status),
     open: () => ctx.navigate({ name: "command", tab: "tasks" }),
@@ -215,7 +217,7 @@ export function renderRows(rows: Row[], layout: ViewLayout, groups: string[] | n
     for (const row of rows) {
       const tr = open(row, el("tr"));
       const name = el("td", "ws-td-name");
-      name.append(el("span", "ws-row-icon", row.icon), el("span", undefined, row.title));
+      name.append(rowIcon(row, "span", "ws-row-icon"), el("span", undefined, row.title));
       tr.append(name);
       const st = el("td");
       if (row.status) st.append(chip(row.status.label, row.status.tone));
@@ -232,7 +234,7 @@ export function renderRows(rows: Row[], layout: ViewLayout, groups: string[] | n
       col.append(el("div", "ws-col-head", `${group} · ${items.length}`));
       for (const row of items) {
         const cardNode = open(row, el("div", "ws-card"));
-        cardNode.append(el("div", "ws-card-title", `${row.icon} ${row.title}`), el("div", "ws-card-meta", row.cells.filter(Boolean).join(" · ")));
+        cardNode.append(rowTitle(row, "ws-card-title"), el("div", "ws-card-meta", row.cells.filter(Boolean).join(" · ")));
         col.append(cardNode);
       }
       board.append(col);
@@ -244,7 +246,7 @@ export function renderRows(rows: Row[], layout: ViewLayout, groups: string[] | n
     const grid = el("div", "ws-gallery");
     for (const row of rows) {
       const tile = open(row, el("div", "ws-tile"));
-      tile.append(el("div", "ws-tile-icon", row.icon), el("div", "ws-tile-title", row.title));
+      tile.append(rowIcon(row, "div", "ws-tile-icon"), el("div", "ws-tile-title", row.title));
       if (row.status) tile.append(chip(row.status.label, row.status.tone));
       tile.append(el("div", "ws-tile-meta", row.cells.filter(Boolean).join(" · ")));
       grid.append(tile);
@@ -254,7 +256,7 @@ export function renderRows(rows: Row[], layout: ViewLayout, groups: string[] | n
   const listNode = el("div", "ws-rows");
   for (const row of rows) {
     const line = open(row, el("div", "ws-row"));
-    line.append(el("span", "ws-row-icon", row.icon), el("span", "ws-row-title", row.title));
+    line.append(rowIcon(row, "span", "ws-row-icon"), el("span", "ws-row-title", row.title));
     if (row.status) line.append(chip(row.status.label, row.status.tone));
     line.append(el("span", "ws-row-meta", row.cells.filter(Boolean).join(" · ")));
     listNode.append(line);
@@ -283,7 +285,7 @@ function calendar(rows: Row[], month: Date, setMonth: (m: Date) => void, open: (
       if (day) {
         cell.append(el("div", "ws-cal-num", String(day.getDate())));
         for (const row of rows.filter((r) => r.when != null && sameDay(day, r.when))) {
-          const item = open(row, el("div", "ws-cal-item", `${row.icon} ${row.title}`));
+          const item = open(row, rowTitle(row, "ws-cal-item"));
           cell.append(item);
         }
       }
@@ -292,4 +294,13 @@ function calendar(rows: Row[], month: Date, setMonth: (m: Date) => void, open: (
   }
   wrap.append(head, grid);
   return wrap;
+}
+
+function rowIcon(row: Row, tag: "span" | "div", cls: string): HTMLElement {
+  return row.identityIcon ? identitySlot(tag, cls, row.identityIcon, row.icon) : iconSlot(tag, cls, row.icon);
+}
+function rowTitle(row: Row, cls: string): HTMLElement {
+  const title = el("div", cls);
+  title.append(rowIcon(row, "span", "pack-leading"), el("span", undefined, row.title));
+  return title;
 }

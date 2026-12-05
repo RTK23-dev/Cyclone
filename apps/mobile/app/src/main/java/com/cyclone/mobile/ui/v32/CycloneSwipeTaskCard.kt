@@ -1,12 +1,12 @@
 package com.cyclone.mobile.ui.v32
 
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -86,8 +86,8 @@ internal fun CycloneSwipeTaskCard(
             CycloneLiquidPanel(
                 modifier = Modifier.matchParentSize().wrapContentWidth(if (opening) Alignment.Start else Alignment.End)
                     .width(92.dp).padding(vertical = 1.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .18f), RoundedCornerShape(24.dp))
+                    .clip(ContinuousRoundedRectangle(24.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .18f), ContinuousRoundedRectangle(24.dp))
                     .clickable(role = Role.Button) { if (opening) performOpen() else performClear() },
                 cornerRadius = 24.dp,
             ) { Text(if (opening) "Open" else "Clear", color = MaterialTheme.colorScheme.onSurface) }

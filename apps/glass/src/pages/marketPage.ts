@@ -1,3 +1,4 @@
+import { iconSlot, type IconName } from "../ui/icons.js";
 /**
  * Marketplace: everything Cyclone can use, like a store. Recipes live on the phone (added, run and removed there, via
  * the gateway); connections are the phone's AI and this PC's MCP agents. Adding saves inputs; nothing runs until Run.
@@ -18,7 +19,7 @@ import {
   type PcConnections,
 } from "../services/market.js";
 import { el, setChildren } from "../ui/dom.js";
-import { actionButton, card, chip, emptyState, errorState, loadingState, pageHeader, searchInput } from "../ui/components.js";
+import { actionButton, chip, emptyState, errorState, loadingState, pageHeader, searchInput } from "../ui/components.js";
 import { deviceGate } from "./deviceGate.js";
 import type { GlassPage } from "./page.js";
 
@@ -28,8 +29,8 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
   const installedChip = el("button", "market-installed");
   installedChip.type = "button";
   const refresh = actionButton("Refresh", { icon: "refresh" });
-  element.append(pageHeader("Marketplace", "Recipes Cyclone can run on your phone, and the AI and agents it connects to.", [installedChip, refresh]));
-  const search = searchInput("Search recipes and connections", (value) => {
+  element.append(pageHeader("Marketplace", "Phone recipes and connection options.", [installedChip, refresh]));
+  const search = searchInput("Search recipes", (value) => {
     query = value;
     render();
   });
@@ -43,6 +44,10 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
   let catalogError: GatewayError | Error | null = null;
   let pc: PcConnections | null = null;
   let note = "";
+  let loadGeneration = 0;
+  let loadPending = false;
+  type Restore = "same" | "search" | "none";
+  let closeDialog: ((restore?: Restore) => void) | null = null;
 
   installedChip.addEventListener("click", () => {
     showInstalled = !showInstalled;
@@ -50,6 +55,8 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
   });
 
   const load = async (): Promise<void> => {
+    const generation = ++loadGeneration;
+    loadPending = true;
     setChildren(body, loadingState("Loading the marketplace…"));
     const device = current.device;
     const gate = deviceGate(current);
@@ -57,6 +64,8 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
       !gate && device ? getMarket(current.client, device.id) : Promise.resolve(null),
       getPcConnections(current.client),
     ]);
+    if (generation !== loadGeneration) return;
+    loadPending = false;
     catalog = market.status === "fulfilled" ? market.value : null;
     catalogError = market.status === "rejected" ? (market.reason as Error) : null;
     pc = connections.status === "fulfilled" ? connections.value : null;
@@ -65,6 +74,7 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
   refresh.addEventListener("click", () => void load());
 
   function render(): void {
+    if (loadPending) return;
     const count = catalog?.installedCount ?? 0;
     installedChip.textContent = showInstalled ? "← Back to the store" : `${count} installed ›`;
     const sections: HTMLElement[] = [];
@@ -78,20 +88,45 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
       } else if (query.trim()) {
         const found = searchListings(listings, query);
         sections.push(section("Results", found.length ? grid(found) : el("p", "market-muted", "No matches.")));
+      } else if (!listings.length) {
+        sections.push(section("Browse", emptyState({ icon: "store", title: "No recipes available", body: "Recipes from the selected phone will appear here." })));
       } else {
-        sections.push(section("Featured", featured(listings.filter((l) => l.featured).slice(0, 4))));
+        const seen = new Set<string>();
+        const reasons = new Map(catalog.suggestions.map((suggestion) => [suggestion.id, suggestion.reason]));
+        const picks = listings.filter((l) => l.featured).slice(0, 4);
+        for (const listing of picks) seen.add(listing.id);
+        if (picks.length) sections.push(section("Featured", featured(picks, reasons)));
         const byId = new Map(listings.map((l) => [l.id, l]));
-        const forYou = catalog.suggestions.flatMap((s) => (byId.get(s.id) ? [{ listing: byId.get(s.id)!, reason: s.reason }] : [])).slice(0, 6);
-        if (forYou.length) sections.push(section("For you", grid(forYou.map((f) => f.listing), new Map(forYou.map((f) => [f.listing.id, f.reason])))));
-        sections.push(section("From Cyclone", grid(listings.filter((l) => l.publisher.id === "cyclone"))));
+        const forYou: Array<{ listing: MarketListing; reason: string }> = [];
+        for (const suggestion of catalog.suggestions) {
+          const listing = byId.get(suggestion.id);
+          if (!listing || seen.has(listing.id)) continue;
+          seen.add(listing.id);
+          forYou.push({ listing, reason: suggestion.reason });
+          if (forYou.length === 6) break;
+        }
+        if (forYou.length) sections.push(section("For you", grid(forYou.map((f) => f.listing), reasons)));
+        const more = listings.filter((l) => !seen.has(l.id));
+        if (more.length) sections.push(section("More recipes", grid(more)));
       }
     } else if (gate) {
       sections.push(section("Recipes", gate));
     } else if (catalogError) {
       sections.push(section("Recipes", errorState("Could not load the phone's marketplace", toError(catalogError), () => void load())));
     }
-    if (!showInstalled && !query.trim()) sections.push(connectionsSection());
-    setChildren(body, ...sections);
+    const browse = el("section", "market-workbench-catalog");
+    browse.setAttribute("aria-label", "Recipes");
+    browse.append(...sections);
+    if (showInstalled || query.trim()) {
+      setChildren(body, browse);
+      return;
+    }
+    const layout = el("div", "market-workbench-layout");
+    const connections = el("aside", "market-workbench-inspector");
+    connections.setAttribute("aria-label", "Connections");
+    connections.append(connectionsSection());
+    layout.append(browse, connections);
+    setChildren(body, layout);
   }
 
   function section(title: string, content: HTMLElement): HTMLElement {
@@ -100,18 +135,22 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
     return node;
   }
 
-  function glyph(text: string, size: "lg" | "md"): HTMLElement {
-    return el("span", `market-glyph market-glyph-${size}`, text);
+  function glyph(symbol: IconName, size: "lg" | "md"): HTMLElement {
+    return iconSlot("span", `market-glyph market-glyph-${size}`, symbol);
   }
 
-  function featured(listings: MarketListing[]): HTMLElement {
+  function featured(listings: MarketListing[], reasons: Map<string, string>): HTMLElement {
     const row = el("div", "market-featured");
     for (const listing of listings) {
       const tile = el("button", "market-feature");
       tile.type = "button";
       tile.dataset.id = listing.id;
-      tile.append(glyph(listing.glyph, "lg"), el("span", "market-feature-by", `${listing.publisher.name}'s`), el("span", "market-feature-name", listing.name));
-      tile.addEventListener("click", () => open(listing));
+      tile.dataset.marketListing = listing.id;
+      tile.dataset.marketOpener = "featured";
+      tile.append(glyph(recipeIcon(listing.id), "lg"), el("span", "market-feature-name", listing.name), el("span", "market-feature-by", listing.publisher.name));
+      const reason = reasons.get(listing.id);
+      if (reason) tile.append(el("span", "market-feature-reason", reason));
+      tile.addEventListener("click", () => open(listing, tile));
       row.append(tile);
     }
     return row;
@@ -126,8 +165,10 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
       text.append(el("span", "market-row-name", listing.name), el("span", "market-row-sub", reasons.get(listing.id) ?? listing.summary));
       const action = actionButton(listing.added ? "Open" : "Add", { variant: listing.added ? "ghost" : "secondary" });
       action.classList.add("market-add");
-      action.addEventListener("click", () => open(listing));
-      row.append(glyph(listing.glyph, "md"), text, action);
+      action.dataset.marketListing = listing.id;
+      action.dataset.marketOpener = listing.added ? "open" : "preview";
+      action.addEventListener("click", () => open(listing, action));
+      row.append(glyph(recipeIcon(listing.id), "md"), text, action);
       list.append(row);
     }
     return list;
@@ -137,7 +178,7 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
     const box = el("div", "market-connections");
     for (const connection of catalog?.connections ?? []) {
       const tone = connection.state === "connected" ? "success" : connection.state === "off" ? "neutral" : "warning";
-      box.append(connectionRow(connection.glyph, connection.name, connection.detail,
+      box.append(connectionRow(connection.id === "openrouter" ? "sparkles" : connection.id === "pc-gateway" ? "desk" : "plug", connection.name, connection.detail,
         chip(connection.state === "connected" ? "Connected" : connection.state === "off" ? "Off" : "Set up on the phone", tone), null));
     }
     if (pc) {
@@ -160,13 +201,13 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
             await load();
           });
         }
-        box.append(connectionRow("⌘", connection.name, `${connection.description} · MCP on this PC`, chip(state.label, state.tone), action));
+        box.append(connectionRow("desk", connection.name, `${connection.description} · MCP on this PC`, chip(state.label, state.tone), action));
       }
     }
     return section("Connections", box);
   }
 
-  function connectionRow(symbol: string, name: string, detail: string, status: HTMLElement, action: HTMLElement | null): HTMLElement {
+  function connectionRow(symbol: IconName, name: string, detail: string, status: HTMLElement, action: HTMLElement | null): HTMLElement {
     const row = el("div", "market-connection");
     const text = el("div", "market-row-text");
     text.append(el("span", "market-row-name", name), el("span", "market-row-sub", detail));
@@ -175,18 +216,61 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
     return row;
   }
 
-  function open(listing: MarketListing): void {
+  function isVisibleControl(control: HTMLElement): boolean {
+    const style = globalThis.getComputedStyle?.(control);
+    return !control.hidden && !(control as HTMLButtonElement).disabled &&
+      (control.getClientRects?.().length ?? 1) > 0 && style?.visibility !== "hidden" && style?.visibility !== "collapse";
+  }
+
+  function open(listing: MarketListing, opener: HTMLButtonElement): void {
+    closeDialog?.("none");
     const device = current.device;
-    const panel = card("market-sheet");
+    const kind = opener.dataset.marketOpener;
+    const panel = el("dialog", "card market-sheet market-dialog");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", listing.name);
     const close = actionButton("Close", { variant: "ghost" });
-    close.addEventListener("click", () => setChildren(overlay));
+    close.setAttribute("autofocus", "");
+    const dismiss = (restore: Restore = "same"): void => {
+      if (closeDialog !== dismiss) return;
+      closeDialog = null;
+      if (panel.open) panel.close?.();
+      setChildren(overlay);
+      delete overlay.dataset.nativeModal;
+      if (restore === "none") return;
+      const sameContext = restore === "same" && current.device?.id === device?.id && !!device?.id;
+      let target: HTMLElement | null = null;
+      if (sameContext && opener.isConnected && isVisibleControl(opener)) target = opener;
+      else if (sameContext && kind) {
+        const matches = [...body.querySelectorAll<HTMLButtonElement>("button[data-market-listing]")].filter((button) =>
+          button.dataset.marketListing === listing.id && button.dataset.marketOpener === kind && isVisibleControl(button));
+        if (matches.length === 1) target = matches[0];
+      }
+      (target ?? search.querySelector("input"))?.focus?.({ preventScroll: true });
+      target?.scrollIntoView?.({ block: "nearest" });
+    };
+    closeDialog = dismiss;
+    close.addEventListener("click", () => dismiss());
+    panel.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(); });
+    panel.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault(); event.stopPropagation(); dismiss(); return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = [...panel.querySelectorAll<HTMLElement>("button,input,select,textarea,a[href],[tabindex]")]
+        .filter((node) => node.tabIndex >= 0 && isVisibleControl(node));
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      const active = globalThis.document.activeElement;
+      if (!first || !last) { event.preventDefault(); close.focus(); return; }
+      if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
+    });
     const head = el("div", "market-sheet-head");
     const title = el("div", "market-row-text");
     title.append(el("span", "market-sheet-name", listing.name),
       el("span", "market-row-sub", `by ${listing.publisher.name}${listing.publisher.verified ? " ✓" : ""} · ${listing.category}`));
-    head.append(glyph(listing.glyph, "lg"), title, close);
+    head.append(glyph(recipeIcon(listing.id), "lg"), title, close);
     panel.append(head, el("p", "market-sheet-summary", listing.summary));
     const list = (heading: string, lines: string[]) => {
       const node = el("div", "market-disclosure");
@@ -236,7 +320,7 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
         try {
           await fn();
           note = done;
-          setChildren(overlay);
+          dismiss("search");
           await load();
         } catch (error) {
           message.textContent = toError(error).message;
@@ -260,6 +344,11 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
     }
     panel.append(message, actions);
     setChildren(overlay, panel);
+    if (typeof panel.showModal === "function" && panel.isConnected) {
+      overlay.dataset.nativeModal = "true";
+      panel.showModal();
+    } else panel.setAttribute("open", "");
+    close.focus?.({ preventScroll: true });
   }
 
   void load();
@@ -268,13 +357,52 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
     update(next) {
       const deviceChanged = next.device?.id !== current.device?.id;
       current = next;
-      if (deviceChanged) void load();
+      if (deviceChanged) {
+        closeDialog?.("search");
+        catalog = null;
+        catalogError = null;
+        note = "";
+        installedChip.textContent = showInstalled ? "← Back to the store" : "Installed";
+        void load();
+      }
     },
-    destroy() {},
+    destroy() { ++loadGeneration; closeDialog?.("none"); },
   };
 }
 
 function toError(error: unknown): { code?: string; message: string } {
   if (error instanceof GatewayError) return { code: error.code, message: error.message };
   return { message: error instanceof Error ? error.message : "Something went wrong." };
+}
+
+const RECIPE_ICONS: Readonly<Record<string, IconName>> = {
+  "cyclone.notification-digest": "bell",
+  "cyclone.focus-timer": "clock",
+  "cyclone.inbox-brief": "email",
+  "cyclone.whatsapp-catch-up": "chat",
+  "cyclone.send-whatsapp": "out",
+  "cyclone.today": "calendar",
+  "cyclone.directions": "compass",
+  "cyclone.play-music": "music",
+  "cyclone.youtube-find": "play",
+  "cyclone.quick-answer": "help",
+  "cyclone.wind-down": "moon",
+  "cyclone.battery-check": "battery",
+  "cyclone.free-space": "folders",
+  "cyclone.quiet-until": "bellOff",
+  "cyclone.instagram-prepare-post": "photoEdit",
+  "cyclone.instagram-account-setup": "userPlus",
+  "cyclone.instagram-profile": "user",
+  "cyclone.instagram-profile-editor": "userEdit",
+  "cyclone.instagram-search-accounts": "search",
+  "cyclone.instagram-comments": "chat",
+  "cyclone.instagram-saved": "bookmark",
+  "cyclone.instagram-share-profile": "qrcode",
+  "cyclone.instagram-settings": "settings",
+  "cyclone.instagram-requests": "inbox",
+};
+
+function recipeIcon(id: string): IconName {
+  if (Object.prototype.hasOwnProperty.call(RECIPE_ICONS, id)) return RECIPE_ICONS[id];
+  return id.startsWith("you.") ? "star" : "store";
 }

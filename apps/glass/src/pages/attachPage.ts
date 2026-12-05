@@ -51,6 +51,7 @@ function secretInput(saved: boolean, onInput: (value: string) => void): HTMLInpu
 export function createAttachPage(ctx: GlassContext): GlassPage {
   const element = el("div", "page page-attach");
   const notice = el("p", "pc-notice");
+  notice.setAttribute("role", "status");
   const body = el("div", "pc-body");
   let config: ChatgptAttachConfig = emptyChatgptAttachConfig();
   let accessKey = "";
@@ -135,6 +136,11 @@ export function createAttachPage(ctx: GlassContext): GlassPage {
   }
 
   function render(): void {
+    const status = card("v3-attach-status v4-access-current");
+    const statusHead = el("header", "v4-access-head");
+    statusHead.append(el("h2", "card-title", "Sharing from this PC"),
+      chip(share?.running === true ? "Sharing active" : share?.running === false ? "Not sharing" : "Status unavailable", share?.running === true ? "success" : "neutral"));
+    status.append(statusHead);
     const fleet = card("pc-card");
     fleet.append(el("h2", "card-title", "1 · Your VMOS pads"));
     fleet.append(
@@ -165,7 +171,7 @@ export function createAttachPage(ctx: GlassContext): GlassPage {
       }),
     );
     const shareOn = share?.running === true;
-    const shareButton = actionButton(shareOn ? "Stop sharing" : "Share to ChatGPT", { icon: shareOn ? "stop" : "send" });
+    const shareButton = actionButton(shareOn ? "Stop sharing" : "Share to ChatGPT", { icon: shareOn ? "stop" : "send", variant: shareOn ? "primary" : share?.running === false ? "secondary" : "ghost" });
     shareButton.addEventListener("click", () =>
       void run(shareOn ? "Stopping the share" : "Starting the HTTPS share", async () => {
         share = shareOn ? await attach.shareStop(ctx.client) : await attach.shareStart(ctx.client);
@@ -173,7 +179,13 @@ export function createAttachPage(ctx: GlassContext): GlassPage {
       }),
     );
     const syncActions = el("div", "pc-actions");
-    syncActions.append(sync, shareButton);
+    if (shareOn) {
+      status.append(shareButton);
+      syncActions.append(sync);
+    } else {
+      status.append(el("p", "muted", "Saving setup does not share it."));
+      syncActions.append(sync, shareButton);
+    }
     syncCard.append(syncActions);
     if (share?.url) syncCard.append(el("p", "muted", `ChatGPT reaches Cloud Control at ${share.url}. It changes each time you share.`));
     if (result) {
@@ -215,8 +227,8 @@ export function createAttachPage(ctx: GlassContext): GlassPage {
     out.append(outActions);
     if (handoff) out.append(el("pre", "pc-code pc-docs", handoff));
 
-    const gpt = card("pc-card");
-    gpt.append(el("h2", "card-title", "Custom GPT setup"));
+    const gpt = el("details", "pc-card v4-settings-disclosure");
+    gpt.append(el("summary", "v3-disclosure-label", "Custom GPT setup"));
     const hints = el("ol", "pc-hints");
     for (const hint of CUSTOM_GPT_SETUP_HINTS) hints.append(el("li", undefined, hint));
     const copyInstructions = actionButton("Copy instructions", { icon: "download" });
@@ -234,7 +246,7 @@ export function createAttachPage(ctx: GlassContext): GlassPage {
     gptActions.append(copyInstructions, copyOpenApi);
     gpt.append(hints, gptActions);
 
-    setChildren(body, fleet, syncCard, out, gpt);
+    setChildren(body, status, fleet, syncCard, out, gpt);
   }
 
   async function load(): Promise<void> {

@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -8,10 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -65,7 +63,7 @@ internal fun CycloneQuickSetup(context: Context, refresh: () -> Unit, openPermis
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = ContinuousRoundedRectangle(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
@@ -123,7 +121,7 @@ internal fun CycloneQuickSetup(context: Context, refresh: () -> Unit, openPermis
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = ContinuousRoundedRectangle(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
@@ -147,7 +145,7 @@ internal fun CycloneQuickSetup(context: Context, refresh: () -> Unit, openPermis
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            if (check.ready) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            if (check.ready) CycloneIcons.CheckCircle else CycloneIcons.RadioButtonUnchecked,
                             contentDescription = null,
                             tint = if (check.ready) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(19.dp),
@@ -166,7 +164,7 @@ internal fun CycloneQuickSetup(context: Context, refresh: () -> Unit, openPermis
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = ContinuousRoundedRectangle(20.dp),
             color = if (background.setupFailure == null) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = .55f)
             else MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,

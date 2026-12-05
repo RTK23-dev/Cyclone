@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,10 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -99,6 +96,7 @@ internal fun ProfileButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     compact: Boolean = false,
+    wrapLabel: Boolean = false,
 ) {
     val alpha by animateFloatAsState(if (enabled) 1f else 0.45f, label = "Profile button")
     val (fill, rim, ink) = when (style) {
@@ -115,7 +113,7 @@ internal fun ProfileButton(
             .background(fill.copy(alpha = fill.alpha * alpha))
             .border(0.7.dp, rim, ContinuousCapsule)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (compact) 14.dp else 20.dp),
+            .padding(horizontal = if (compact) 14.dp else 20.dp, vertical = if (wrapLabel) 6.dp else 0.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -128,8 +126,9 @@ internal fun ProfileButton(
             color = ink.copy(alpha = ink.alpha * alpha),
             fontSize = if (compact) 14.sp else 16.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = if (wrapLabel) Int.MAX_VALUE else 1,
+            softWrap = wrapLabel,
+            textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -267,7 +266,7 @@ internal fun ProfileRow(
             Text(value, color = AskGlass.Muted, fontSize = 15.sp, maxLines = 1, softWrap = false)
         }
         trailing?.invoke(this)
-        if (chevron) Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
+        if (chevron) Icon(CycloneIcons.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
     }
 }
 
@@ -294,8 +293,8 @@ internal fun ProfileNotice(text: String, kind: ProfileNoticeKind, modifier: Modi
     ) {
         when (kind) {
             ProfileNoticeKind.WORKING -> CircularProgressIndicator(Modifier.size(18.dp), color = AskGlass.Ink, trackColor = AskGlass.Hairline, strokeWidth = 2.dp)
-            ProfileNoticeKind.PROBLEM -> Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(19.dp), tint = ProfileGlass.Destructive)
-            ProfileNoticeKind.INFO -> Icon(Icons.Rounded.Info, null, Modifier.size(19.dp), tint = AskGlass.Muted)
+            ProfileNoticeKind.PROBLEM -> Icon(CycloneIcons.ErrorOutline, null, Modifier.size(19.dp), tint = ProfileGlass.Destructive)
+            ProfileNoticeKind.INFO -> Icon(CycloneIcons.Info, null, Modifier.size(19.dp), tint = AskGlass.Muted)
         }
         Text(text, color = AskGlass.Ink, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
@@ -341,7 +340,7 @@ internal fun ProfileSheet(onDismiss: () -> Unit, title: String? = null, content:
                     onClick = onDismiss,
                 ),
             )
-            val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+            val shape = ContinuousRoundedRectangle(topStart = 32.dp, topEnd = 32.dp)
             CompositionLocalProvider(LocalProfileSheet provides true, LocalAskBackdrop provides null) {
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()

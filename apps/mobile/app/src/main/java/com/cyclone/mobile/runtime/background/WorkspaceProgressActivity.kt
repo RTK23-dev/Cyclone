@@ -101,7 +101,7 @@ class WorkspaceProgressActivity : ComponentActivity() {
                     ProgressHeader(task = task, onBack = { finish() })
 
                     if (task == null || task.phase == TaskPhase.STOPPED) {
-                        EndedCard()
+                        EndedCard(stopped = task?.phase == TaskPhase.STOPPED)
                     } else {
                         Column(
                             Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -131,7 +131,7 @@ class WorkspaceProgressActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.size(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(task.app, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(task.app, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         progressPlaneLabel(task),
                         style = MaterialTheme.typography.labelSmall,
@@ -168,19 +168,7 @@ class WorkspaceProgressActivity : ComponentActivity() {
                 Modifier.fillMaxWidth().padding(CycloneConversationTokens.space16),
                 verticalArrangement = Arrangement.spacedBy(CycloneConversationTokens.space12),
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        task.app,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CycloneTaskStatusPill(visualState)
-                }
+                CycloneTaskStatusPill(visualState)
 
                 Text(
                     snapshot.title,
@@ -385,7 +373,7 @@ class WorkspaceProgressActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun EndedCard() {
+    private fun EndedCard(stopped: Boolean) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -393,12 +381,7 @@ class WorkspaceProgressActivity : ComponentActivity() {
             shadowElevation = 1.dp,
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("This task has ended", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Return to Ask Cyclone when you want to start something new.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(if (stopped) "Task stopped" else "Task unavailable", style = MaterialTheme.typography.titleMedium)
             }
         }
     }

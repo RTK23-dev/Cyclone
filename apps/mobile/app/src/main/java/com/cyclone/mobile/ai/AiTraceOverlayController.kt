@@ -57,7 +57,7 @@ class AiTraceOverlayController(private val service: CycloneAccessibilityService)
             elevation = dp(12).toFloat()
         }
         container.addView(TextView(service).apply {
-            text = "✦ Cyclone AI · live decision stream"
+            text = "Cyclone AI · live decision stream"
             setTextColor(Color.WHITE)
             textSize = 12f
             setTypeface(typeface, android.graphics.Typeface.BOLD)

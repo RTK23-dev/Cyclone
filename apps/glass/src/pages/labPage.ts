@@ -72,30 +72,39 @@ export function createLabPage(ctx: GlassContext, route: Extract<Route, { name: "
 function overview(ctx: () => GlassContext, poll: (fn: () => void) => void): HTMLElement {
   const element = el("div", "page page-lab");
   const refresh = actionButton("Refresh", { icon: "refresh" });
-  element.append(pageHeader("Lab", "Run missions on the phone, score each one from what the phone really shows, and compare variants.", [refresh]));
+  element.append(pageHeader("Lab", "Compare experiments using recorded phone results.", [refresh]));
   const builderSlot = el("div", "lab-builder-slot");
   const historySlot = el("div", "lab-history");
-  element.append(builderSlot, historySlot);
-  let catalog: LabCatalog | null = null;
+  const builderPanel = el("details", "v3-lab-builder");
+  builderPanel.append(el("summary", "v3-disclosure-label", "Set up an experiment"), builderSlot);
+  element.append(historySlot, builderPanel);
+  let catalogRead = 0;
+  let historyRead = 0;
+  setChildren(historySlot, loadingState("Loading experiments…"));
 
   const loadHistory = async (): Promise<void> => {
+    const read = ++historyRead;
     try {
       const experiments = await listExperiments(ctx().client);
+      if (read !== historyRead) return;
       setChildren(historySlot, historyList(experiments, ctx));
       if (experiments.some((e) => e.status === "running")) poll(() => void loadHistory());
     } catch (error) {
+      if (read !== historyRead) return;
       setChildren(historySlot, errorState("Could not load experiments", toError(error), () => void loadHistory()));
     }
   };
   const load = async (): Promise<void> => {
+    const read = ++catalogRead;
+    const history = loadHistory();
     setChildren(builderSlot, loadingState("Loading missions…"));
     try {
-      catalog = await getCatalog(ctx().client);
-      setChildren(builderSlot, builder(ctx, catalog));
+      const catalog = await getCatalog(ctx().client);
+      if (read === catalogRead) setChildren(builderSlot, builder(ctx, catalog));
     } catch (error) {
-      setChildren(builderSlot, errorState("Could not load lab missions", toError(error), () => void load()));
+      if (read === catalogRead) setChildren(builderSlot, errorState("Could not load lab missions", toError(error), () => void load()));
     }
-    await loadHistory();
+    await history;
   };
   refresh.addEventListener("click", () => void load());
   void load();
@@ -151,11 +160,14 @@ function builder(ctx: () => GlassContext, catalog: LabCatalog): HTMLElement {
   const renderSummary = (): void => {
     const picked = catalog.missions.filter((m) => selected.has(m.id));
     const { runs, minutes } = estimate(picked, variants.length, repetitions);
-    summary.textContent = `${picked.length} missions × ${variants.length} variant${variants.length === 1 ? "" : "s"} × ${repetitions} = ${runs} runs · about ${minutes} minutes`;
+    summary.textContent = catalog.missions.length
+      ? `${picked.length} missions × ${variants.length} variant${variants.length === 1 ? "" : "s"} × ${repetitions} = ${runs} runs · about ${minutes} minutes`
+      : "No missions available";
     const device = ctx().device;
     const ready = device ? deviceReadiness(device) : null;
     start.disabled = !picked.length || !device || !ready?.ready;
-    if (!device) message.textContent = "Connect a phone in Devices to run the lab.";
+    if (!catalog.missions.length) message.textContent = "";
+    else if (!device) message.textContent = "Connect a phone in Devices to run the lab.";
     else if (!ready?.ready) message.textContent = "The selected phone is not ready. Open Devices to reconnect it.";
     else message.textContent = "Keep the phone unlocked and awake. The lab changes a few settings for its missions and puts them back.";
   };
@@ -351,7 +363,7 @@ function historyList(experiments: LabExperiment[], ctx: () => GlassContext): HTM
   const box = el("div", "lab-history-list");
   box.append(el("h2", "section-title", "Experiments"));
   if (!experiments.length) {
-    box.append(emptyState({ icon: "flask", title: "No experiments yet", body: "Start with the smoke suite: eight quick missions that show whether the basics work on this phone." }));
+    box.append(emptyState({ icon: "flask", title: "No experiments yet" }));
     return box;
   }
   for (const experiment of experiments) {
@@ -455,7 +467,7 @@ function renderDetail(ctx: () => GlassContext, detail: LabDetail, deps: LabPageD
   }
 
   out.push(matrixCard(detail));
-  out.push(failuresCard(detail.trials));
+  out.push(failuresCard(detail.trials, detail.experiment.deviceId));
   return out;
 }
 
@@ -525,7 +537,7 @@ function matrixCard(detail: LabDetail): HTMLElement {
   return box;
 }
 
-function failuresCard(trials: LabTrial[]): HTMLElement {
+function failuresCard(trials: LabTrial[], deviceId: string): HTMLElement {
   const box = card("lab-failures");
   const failed = trials.filter((t) => t.verdict !== "pass");
   box.append(el("h2", "card-title", failed.length ? `Runs to look at (${failed.length})` : "Runs to look at"));
@@ -548,18 +560,18 @@ function failuresCard(trials: LabTrial[]): HTMLElement {
     for (const t of items) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
     for (const [category, count] of counts) summary.append(chip(`${categoryLabel(category)} ${count}`, categoryTone(category)));
     group.append(summary);
-    for (const trial of items.slice(0, 12)) group.append(failureRow(trial));
+    for (const trial of items.slice(0, 12)) group.append(failureRow(trial, deviceId));
     box.append(group);
   }
   return box;
 }
 
-function failureRow(trial: LabTrial): HTMLElement {
+function failureRow(trial: LabTrial, deviceId: string): HTMLElement {
   const row = el("div", "lab-failure");
   const head = el("div", "lab-failure-head");
   head.append(chip(categoryLabel(trial.category), categoryTone(trial.category)), el("span", "lab-failure-run", `variant ${trial.variant} · run ${trial.rep + 1}`),
     el("span", "lab-failure-cause", trial.cause || trial.error || ""));
-  if (trial.phone?.traceId) head.append(link("Open run", routeHref({ name: "run", runId: trial.phone.traceId }), "lab-open-run"));
+  if (trial.phone?.traceId && deviceId) head.append(link("Open run", routeHref({ name: "run", runId: trial.phone.traceId, deviceId }), "lab-open-run"));
   row.append(head);
   const failedChecks = trial.checks.filter((c) => c.ok !== true).map((c) => `${c.check}: ${c.detail}`);
   if (failedChecks.length) row.append(el("p", "lab-hint", `Phone check — ${failedChecks.join(" · ")}`));

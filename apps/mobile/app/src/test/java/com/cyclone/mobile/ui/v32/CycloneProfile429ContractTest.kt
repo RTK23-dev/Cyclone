@@ -12,17 +12,20 @@ class CycloneProfile429ContractTest {
         File("apps/mobile/app/src/main/java/com/cyclone/mobile/$path"),
     ).first { it.isFile }.readText()
 
-    @Test fun profilesHomeIsOneGridOfFacesWithWorkingNowAndNoTabs() {
-        val source = source("ui/v32/CycloneProfilesPage.kt")
-        // The redesign: one home (a grid of profiles, a New tile last), pages for the rest, no tab strip.
-        assertTrue(source.contains("private enum class ProfilesScreen { HOME, DETAIL, DETAILS, SHARED_APPS, SHARED_APP, DELETED, ESSENTIALS }"))
-        assertTrue(source.contains("mutableStateOf(ProfilesScreen.HOME)"))
-        assertTrue(source.contains("val tiles: List<ProfileCluster?> = allProfiles + listOf(null)"))
-        assertTrue(source.contains("tiles.chunked(3)"))
-        assertTrue(source.contains("ProfileSectionLabel(\"Working now\")"))
-        assertFalse(source.contains("CycloneSegmentedControl("))
-        // Plan 40 P1: Recently deleted is offered only when something is in it.
-        assertTrue(source.contains("if (trash.isNotEmpty() || backups.isNotEmpty())"))
+    @Test fun profilesHomeLeadsWithVerifiedIdentityAndKeepsWorkingNowWithoutTabs() {
+        val page = source("ui/v32/CycloneProfilesPage.kt")
+        assertTrue(page.contains("private enum class ProfilesScreen { HOME, DETAIL, DETAILS, SHARED_APPS, SHARED_APP, DELETED, ESSENTIALS }"))
+        assertTrue(page.contains("mutableStateOf(ProfilesScreen.HOME)"))
+        assertTrue(page.contains("val currentProfile = allProfiles.firstOrNull { it.current }"))
+        assertTrue(page.contains("val otherProfiles = allProfiles.filter { it.key != currentProfile?.key }"))
+        assertTrue(page.contains("otherProfiles.chunked(profileColumns)"))
+        val activeHeading = page.indexOf("ProfileSectionLabel(\"Active profile\")")
+        val otherHeading = page.indexOf("ProfileSectionLabel(\"Other profiles\")")
+        val workingHeading = page.indexOf("ProfileSectionLabel(\"Working now\")")
+        assertTrue(activeHeading >= 0 && otherHeading > activeHeading && workingHeading > otherHeading)
+        assertTrue(page.contains("if (showDiagnostics) {"))
+        assertFalse(page.contains("CycloneSegmentedControl("))
+        assertTrue(page.contains("if (trash.isNotEmpty() || backups.isNotEmpty())"))
     }
 
     @Test fun profilesAggregateWorkspacesByAndroidIdentityNotByApp() {

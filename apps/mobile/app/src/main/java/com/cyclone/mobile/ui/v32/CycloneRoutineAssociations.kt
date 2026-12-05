@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +32,7 @@ fun CycloneRoutineAssociations(routine: AutomationDefinition, onSaved: () -> Uni
                 TextButton(onClick = { packages = if (app.packageName in packages) packages - app.packageName else packages + app.packageName }, modifier = Modifier.fillMaxWidth()) {
                     CycloneAppIcon(app.packageName)
                     Text(app.label, modifier = Modifier.weight(1f).padding(8.dp))
-                    if (app.packageName in packages) Text("✓")
+                    if (app.packageName in packages) Icon(CycloneIcons.Check, "Selected", Modifier.size(16.dp))
                 }
             } }
         }

@@ -19,6 +19,8 @@ export function createAiSettings(ctx: GlassContext): GlassPage {
   const element = el("div", "page ws-db ai-settings");
   let status: AiStatus | null = null;
   let models: AiModel[] = [];
+  let modelsState: "loading" | "ready" | "unavailable" = "ready";
+  let catalogReadId = 0;
   let everything = false;
   let query = "";
   let freeOnly = false;
@@ -39,6 +41,21 @@ export function createAiSettings(ctx: GlassContext): GlassPage {
     } catch (err) {
       say((err as Error).message, "warn");
     }
+  }
+
+  async function readModels(options?: Parameters<typeof aiApi.models>[1]): Promise<boolean> {
+    const readId = ++catalogReadId;
+    try {
+      const result = await aiApi.models(ctx.client, options);
+      if (destroyed || catalogReadId !== readId) return false;
+      models = result.models;
+      modelsState = "ready";
+    } catch {
+      if (destroyed || catalogReadId !== readId) return false;
+      models = [];
+      modelsState = "unavailable";
+    }
+    return true;
   }
 
   function section(title: string, hint: string, ...children: Array<Node | null>): HTMLElement {
@@ -69,7 +86,7 @@ export function createAiSettings(ctx: GlassContext): GlassPage {
       if (!value) return;
       void run(async () => {
         const saved = await aiApi.saveKey(ctx.client, value);
-        models = (await aiApi.models(ctx.client, { all: everything, refresh: true }).catch(() => ({ models: [] as AiModel[] }))).models;
+        await readModels({ all: everything, refresh: true });
         return saved;
       }, "The key works and is saved on this PC.").then(() => {
         const c = status?.check;
@@ -103,6 +120,11 @@ export function createAiSettings(ctx: GlassContext): GlassPage {
 
   function modelSection(s: AiStatus): HTMLElement {
     if (!s.keySaved) return section("Model", "Save a key first; then pick from every model it can use.");
+    if (modelsState === "loading") {
+      const pending = el("p", "ai-muted", "Loading models…");
+      pending.setAttribute("role", "status");
+      return section("Model", "", pending);
+    }
     const tools = el("div", "ai-row");
     const search = el("input", "ai-search");
     search.type = "search";
@@ -125,12 +147,12 @@ export function createAiSettings(ctx: GlassContext): GlassPage {
     allBox.checked = everything;
     allBox.addEventListener("change", () => {
       everything = Boolean(allBox.checked);
-      void aiApi.models(ctx.client, { all: everything }).then((r) => { models = r.models; drawList(); }).catch((err: Error) => say(err.message, "warn"));
+      void aiApi.models(ctx.client, { all: everything }).then((r) => { models = r.models; modelsState = "ready"; drawList(); }).catch((err: Error) => say(err.message, "warn"));
     });
     all.append(allBox, el("span", undefined, "Show models without tools"));
     const refresh = el("button", "btn btn-ghost btn-small", "Refresh list");
     refresh.type = "button";
-    refresh.addEventListener("click", () => void aiApi.models(ctx.client, { all: everything, refresh: true }).then((r) => { models = r.models; drawList(); })
+    refresh.addEventListener("click", () => void aiApi.models(ctx.client, { all: everything, refresh: true }).then((r) => { models = r.models; modelsState = "ready"; drawList(); })
       .catch((err: Error) => say(err.message, "warn")));
     tools.append(search, free, all, refresh);
     const listBox = el("div", "ai-models");
@@ -158,7 +180,7 @@ export function createAiSettings(ctx: GlassContext): GlassPage {
         row.append(radio, text, meta);
         return row;
       });
-      setChildren(listBox, ...(rows.length ? rows : [el("p", "ai-muted", models.length ? "No model matches." : "The model list could not be loaded yet.")]),
+      setChildren(listBox, ...(rows.length ? rows : [el("p", "ai-muted", models.length ? "No model matches." : modelsState === "unavailable" ? "The model list is unavailable." : "No models available.")]),
         shown.length > 200 ? el("p", "ai-muted", `Showing 200 of ${shown.length}. Search to narrow it down.`) : null);
     }
     drawList();
@@ -267,22 +289,39 @@ export function createAiSettings(ctx: GlassContext): GlassPage {
     const s = status;
     const header = el("div", "ws-db-head");
     const title = el("div");
-    title.append(el("h1", "ws-db-title", "✨ AI"), el("p", "ws-db-sub", "Your project manager: it reads the workspace, plans, writes pages and proposes tasks."));
+    title.append(el("p", "v3-kicker", "Workspace settings"), el("h1", "ws-db-title", "AI setup"),
+      el("p", "ws-db-sub", !s.keySaved ? "Add a provider key to use workspace AI."
+        : !s.model ? "Choose a default model to start."
+        : "The provider key and a default model are set. Each conversation can choose a different model."));
     const ask = el("button", "btn btn-primary", "Ask AI");
     ask.type = "button";
     ask.disabled = !s.keySaved || !s.model;
     ask.addEventListener("click", () => workspaceBus.askAi(null));
     header.append(title, ask);
+    const provider = keySection(s);
+    const modelContent = el("div", "v4-ai-model-content");
+    modelContent.append(modelSection(s));
+    const setup = el("div", "v4-ai-setup");
+    setup.append(...(s.keySaved ? [modelContent, provider] : [provider, modelContent]));
     setChildren(element, header,
       message ? el("p", `ai-message ai-message-${tone}`, message) : null,
-      keySection(s), modelSection(s), spendingSection(s), choicesSection(s), instructionsSection(s), toolsSection(s));
+      setup, spendingSection(s), choicesSection(s), instructionsSection(s), toolsSection(s));
   }
 
   void (async () => {
     try {
       status = await aiApi.status(ctx.client);
-      if (status.keySaved) models = (await aiApi.models(ctx.client).catch(() => ({ models: [] as AiModel[] }))).models;
+      if (destroyed) return;
+      if (!status.keySaved) {
+        draw();
+        return;
+      }
+      modelsState = "loading";
       draw();
+      const accepted = await readModels();
+      if (accepted && !destroyed && status?.keySaved) {
+        element.querySelector(".v4-ai-model-content")?.replaceChildren(modelSection(status));
+      }
     } catch (err) {
       if (!destroyed) setChildren(element, emptyState({ icon: "alert", tone: "danger", title: "AI settings could not load", body: (err as Error).message }));
     }

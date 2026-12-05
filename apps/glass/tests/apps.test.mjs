@@ -66,7 +66,10 @@ test("Apps page lists the phone's apps with status, versions and links into each
   assert.match(rows[0].textContent, /Open/);
   assert.match(rows[1].textContent, /Web · https:\/\/www\.facebook\.com/);
   assert.match(page.element.querySelector(".stats").textContent, /Needs attention/);
-  assert.match(page.element.querySelector('a.app-row[data-place-id="package:com.example.clock"]').textContent, /Start mapping/);
+  const unmapped = page.element.querySelector('a.app-row[data-place-id="package:com.example.clock"]');
+  assert.match(unmapped.textContent, /Open map/);
+  assert.doesNotMatch(unmapped.textContent, /Start mapping/);
+  assert.equal(unmapped.getAttribute("href") ?? unmapped.href, "#/apps/package%3Acom.example.clock/map");
   assert.equal(gateway.calls[0].auth, "Bearer t");
 
   const segments = page.element.querySelectorAll(".segment");

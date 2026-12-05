@@ -91,7 +91,7 @@ test("Home: an older phone without runs or knowledge still shows its apps", asyn
   const page = createHomePage({ client: new GatewayClient({ token: "t", fetch: gateway.fetch }), version: "x", devices, device: devices[0], devicesError: null, navigate() {}, selectDevice() {}, refreshDevices: async () => {} });
   await flush();
   const text = page.element.textContent;
-  assert.match(text, /Nothing needs you/);
+  assert.match(text, /No app issues reported. Runs could not be checked/);
   assert.match(text, /Runs are not available/);
   assert.match(text, /Update Cyclone on the phone/);
   page.destroy();
@@ -215,5 +215,23 @@ test("Home: profiles health on demand, and the redacted debug file downloads as 
   assert.equal(saved.length, 1);
   assert.match(saved[0].name, /^cyclone-profiles-debug-.*\.json$/);
   assert.deepEqual(JSON.parse(saved[0].text).report, debug.report);
+  page.destroy();
+});
+
+test("the companion's four Home shortcuts use the existing routes even without a phone", () => {
+  installMiniDom();
+  let requests = 0;
+  const gateway = fakeGateway({});
+  const page = createHomePage({
+    client: new GatewayClient({ token: "t", fetch: (...args) => { requests++; return gateway.fetch(...args); } }),
+    version: "x", devices: [], device: null, devicesError: null,
+    navigate() {}, selectDevice() {}, refreshDevices: async () => {},
+  });
+  const links = [...page.element.querySelectorAll(".companion-shortcut")];
+  assert.deepEqual(links.map((a) => [a.textContent, a.href]), [
+    ["Phone", "#/phone"], ["Apps", "#/apps"], ["Runs", "#/runs"], ["Devices", "#/devices"],
+  ]);
+  assert.equal(page.element.querySelector(".companion-shortcuts").getAttribute("aria-label"), "Home shortcuts");
+  assert.equal(requests, 0);
   page.destroy();
 });

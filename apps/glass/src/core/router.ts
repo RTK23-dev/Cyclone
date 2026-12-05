@@ -8,13 +8,24 @@ const COMMAND_TABS: CommandTab[] = ["approvals", "tasks", "routines", "results",
 export type WorkspaceTab = "home" | "page" | "trash" | "ai" | "ports";
 const PAGE_ID = /^pg_[A-Za-z0-9_-]{8,40}$/;
 
+export const APPS_FILTERS = ["all", "ready", "attention", "partial", "unmapped", "web", "failing"] as const;
+export const APPS_SORTS = ["activity", "least", "name"] as const;
+export const APPS_QUERY_LIMIT = 120;
+export type AppsFilter = typeof APPS_FILTERS[number];
+export type AppsSort = typeof APPS_SORTS[number];
+export type AppsRoute = { name: "apps"; filter?: AppsFilter; sort?: AppsSort; query?: string };
+
+function boundedAppsQuery(query: string): string {
+  return query.slice(0, APPS_QUERY_LIMIT).replace(/[\uD800-\uDBFF]$/, "");
+}
+
 export type Route =
   | { name: "home" }
   | { name: "command"; tab: CommandTab | WorkspaceTab; pageId?: string; view?: "map" | "activity" | "install" }
-  | { name: "apps" }
-  | { name: "app"; placeId: string; tab: AppTab; route?: string[]; runId?: string; skill?: string }
+  | AppsRoute
+  | { name: "app"; placeId: string; tab: AppTab; route?: string[]; runId?: string; runDeviceId?: string; skill?: string }
   | { name: "runs" }
-  | { name: "run"; runId: string }
+  | { name: "run"; runId: string; deviceId?: string }
   | { name: "phone" }
   | { name: "devices" }
   | { name: "knowledge" }
@@ -30,6 +41,7 @@ export const DEFAULT_ROUTE: Route = { name: "home" };
 
 /** Mapper rooms (`screen:purpose:digest`) and learned screens of the Taught map (`page:<id>`). */
 const ROOM_ID = /^(?:screen:[a-z_]{1,40}:[0-9a-f]{8,64}|page:[A-Za-z0-9_-]{1,160})$/;
+const DEVICE_ID = /^[A-Za-z0-9_:.~-]{1,160}$/;
 const SKILL_ID = /^you\.[a-f0-9]{12}$/;
 
 export function parseRoute(hash: string): Route {
@@ -42,6 +54,7 @@ export function parseRoute(hash: string): Route {
     if (!placeId) return { name: "apps" };
     const route = (query.get("route") ?? "").split(",").filter((id) => ROOM_ID.test(id)).slice(0, 60);
     const runId = query.get("run") ?? "";
+    const runDeviceId = query.get("runDevice") ?? "";
     const skill = query.get("skill") ?? "";
     const tab = APP_TABS.includes(parts[2] as AppTab) ? (parts[2] as AppTab) : "map";
     return {
@@ -49,13 +62,16 @@ export function parseRoute(hash: string): Route {
       placeId,
       tab,
       ...(route.length ? { route } : {}),
-      ...(/^[A-Za-z0-9_-]{4,120}$/.test(runId) ? { runId } : {}),
+      ...(/^[A-Za-z0-9_-]{4,120}$/.test(runId) ? { runId, ...(DEVICE_ID.test(runDeviceId) ? { runDeviceId } : {}) } : {}),
       ...(SKILL_ID.test(skill) ? { skill } : {}),
     };
   }
   if (parts[0] === "runs" && parts.length >= 2) {
     const runId = safeDecode(parts[1] ?? "");
-    return /^[A-Za-z0-9_-]{4,120}$/.test(runId) ? { name: "run", runId } : { name: "runs" };
+    const deviceId = query.get("device") ?? "";
+    return /^[A-Za-z0-9_-]{4,120}$/.test(runId)
+      ? { name: "run", runId, ...(DEVICE_ID.test(deviceId) ? { deviceId } : {}) }
+      : { name: "runs" };
   }
   if (parts[0] === "lab") {
     const id = safeDecode(parts[1] ?? "");
@@ -75,7 +91,17 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "market") return { name: "market" };
   if (parts[0] === "remote") return { name: "remote" };
   if (parts[0] === "attach") return { name: "attach" };
-  if (parts[0] === "apps") return { name: "apps" };
+  if (parts[0] === "apps") {
+    const filter = query.get("filter") as AppsFilter | null;
+    const sort = query.get("sort") as AppsSort | null;
+    const text = boundedAppsQuery(query.get("q") ?? "");
+    return {
+      name: "apps",
+      ...(filter && filter !== "all" && APPS_FILTERS.includes(filter) ? { filter } : {}),
+      ...(sort && sort !== "activity" && APPS_SORTS.includes(sort) ? { sort } : {}),
+      ...(text ? { query: text } : {}),
+    };
+  }
   if (parts[0] === "runs") return { name: "runs" };
   if (parts[0] === "phone") return { name: "phone" };
   if (parts[0] === "settings") return { name: "settings" };
@@ -92,13 +118,23 @@ export function routeHref(route: Route): string {
     case "command":
       if (route.tab === "ports" && route.view) return `#/command/ports/${route.view}`;
       return route.tab === "page" && route.pageId ? `#/command/page/${encodeURIComponent(route.pageId)}` : `#/command/${route.tab}`;
-    case "apps":
-      return "#/apps";
+    case "apps": {
+      const params = new URLSearchParams();
+      if (route.filter && route.filter !== "all") params.set("filter", route.filter);
+      if (route.sort && route.sort !== "activity") params.set("sort", route.sort);
+      const query = boundedAppsQuery(route.query ?? "");
+      if (query) params.set("q", query);
+      const text = params.toString();
+      return text ? `#/apps?${text}` : "#/apps";
+    }
     case "app": {
       const base = `#/apps/${encodeURIComponent(route.placeId)}/${route.tab}`;
       const query = new URLSearchParams();
       if (route.route?.length) query.set("route", route.route.join(","));
-      if (route.runId) query.set("run", route.runId);
+      if (route.runId) {
+        query.set("run", route.runId);
+        if (route.runDeviceId) query.set("runDevice", route.runDeviceId);
+      }
       if (route.skill) query.set("skill", route.skill);
       const text = query.toString();
       return text ? `${base}?${text}` : base;
@@ -106,7 +142,7 @@ export function routeHref(route: Route): string {
     case "runs":
       return "#/runs";
     case "run":
-      return `#/runs/${encodeURIComponent(route.runId)}`;
+      return `#/runs/${encodeURIComponent(route.runId)}${route.deviceId ? `?device=${encodeURIComponent(route.deviceId)}` : ""}`;
     case "phone":
       return "#/phone";
     case "devices":

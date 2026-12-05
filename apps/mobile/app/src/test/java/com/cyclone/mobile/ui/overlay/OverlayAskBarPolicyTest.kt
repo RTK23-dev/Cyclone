@@ -72,9 +72,9 @@ class OverlayAskBarPolicyTest {
     fun overlayExtrasRestorePhotosAndQuickSelectorHasNoAutonomy() {
         val composer = source("ui/overlay/OverlayAppleLiquidComposer.kt")
         val controls = source("ui/v32/CycloneIntelligenceControls.kt")
-        assertTrue(composer.contains("OverlayAppleToolTile(Icons.Rounded.PhotoLibrary, \"Photos\""))
-        assertTrue(composer.contains("OverlayAppleToolTile(Icons.Rounded.CameraAlt, \"Camera\""))
-        assertTrue(composer.contains("OverlayAppleMenuRow(Icons.Rounded.AttachFile, \"Files\""))
+        assertTrue(composer.contains("OverlayAppleToolTile(CycloneIcons.PhotoLibrary, \"Photos\""))
+        assertTrue(composer.contains("OverlayAppleToolTile(CycloneIcons.CameraAlt, \"Camera\""))
+        assertTrue(composer.contains("OverlayAppleMenuRow(CycloneIcons.AttachFile, \"Files\""))
         assertFalse(composer.contains("\"Files & photos\""))
         assertFalse(composer.contains("modelLabel"))
         assertTrue(composer.contains("\"Model & intelligence\""))

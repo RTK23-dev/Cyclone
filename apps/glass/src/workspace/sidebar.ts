@@ -7,7 +7,7 @@ import type { Route } from "../core/router.js";
 import { command } from "../services/command.js";
 import { buildTree, pagesApi, type PageMeta, type TreeNode } from "../services/pages.js";
 import { el, setChildren } from "../ui/dom.js";
-import { icon, type IconName } from "../ui/icons.js";
+import { icon, iconSlot, identitySlot, type IconName } from "../ui/icons.js";
 import { workspaceBus } from "./directory.js";
 import { openQuickFind } from "./quickFind.js";
 import { follow } from "../services/live.js";
@@ -55,7 +55,7 @@ export function createWorkspaceSidebar(context: () => GlassContext, brand: HTMLE
   search.addEventListener("click", find);
   const askAi = el("button", "ws-search ws-ask-ai");
   askAi.type = "button";
-  askAi.append(el("span", "ws-spark", "✨"), el("span", "ws-search-label", "Ask AI"), el("kbd", "ws-kbd", "Ctrl J"));
+  askAi.append(iconSlot("span", "ws-spark", "chat"), el("span", "ws-search-label", "Ask AI"), el("kbd", "ws-kbd", "Ctrl J"));
   askAi.addEventListener("click", () => workspaceBus.askAi(route.name === "command" && route.tab === "page" ? route.pageId ?? null : null));
 
   const item = (label: string, name: IconName, target: Route, key: string, badge?: number): HTMLAnchorElement => {
@@ -122,18 +122,31 @@ export function createWorkspaceSidebar(context: () => GlassContext, brand: HTMLE
     wrap.setAttribute("data-mgr-target", `page:${page.id}`);
     wrap.style.setProperty("--depth", String(depth));
     wrap.draggable = true;
-    const caret = el("button", "ws-caret");
-    caret.type = "button";
     const expanded = open.has(page.id);
-    caret.textContent = node.children.length ? (expanded ? "▾" : "▸") : "•";
-    caret.setAttribute("aria-label", expanded ? `Close ${page.title}` : `Open ${page.title}`);
-    if (node.children.length) wrap.setAttribute("aria-expanded", String(expanded));
-    caret.addEventListener("click", () => {
-      if (open.has(page.id)) open.delete(page.id);
-      else open.add(page.id);
-      drawTree();
-    });
-    wrap.append(caret);
+    if (node.children.length) {
+      const caret = el("button", "ws-caret");
+      caret.type = "button";
+      caret.append(icon(expanded ? "down" : "chevron", "icon pack-slot-icon"));
+      caret.setAttribute("aria-label", expanded ? `Close ${page.title}` : `Open ${page.title}`);
+      caret.setAttribute("aria-expanded", String(expanded));
+      wrap.setAttribute("aria-expanded", String(expanded));
+      caret.addEventListener("click", () => {
+        const hadFocus = globalThis.document?.activeElement === caret;
+        if (open.has(page.id)) open.delete(page.id);
+        else open.add(page.id);
+        drawTree();
+        if (hadFocus) {
+          Array.from(tree.querySelectorAll<HTMLElement>(".ws-page[data-page-id]"))
+            .find((item) => item.dataset.pageId === page.id)
+            ?.querySelector<HTMLButtonElement>("button.ws-caret")?.focus({ preventScroll: true });
+        }
+      });
+      wrap.append(caret);
+    } else {
+      const dot = el("span", "ws-caret ws-caret-placeholder", "•");
+      dot.setAttribute("aria-hidden", "true");
+      wrap.append(dot);
+    }
     if (renaming === page.id) {
       const input = el("input", "ws-rename");
       input.value = page.title;
@@ -157,7 +170,7 @@ export function createWorkspaceSidebar(context: () => GlassContext, brand: HTMLE
     } else {
       const link = el("a", "ws-page-link");
       link.href = routeHrefOf({ name: "command", tab: "page", pageId: page.id });
-      link.append(el("span", "ws-page-icon", page.icon || "📄"), el("span", "ws-page-title", page.title || "Untitled"));
+      link.append(identitySlot("span", "ws-page-icon", page.icon), el("span", "ws-page-title", page.title || "Untitled"));
       link.addEventListener("dblclick", () => {
         renaming = page.id;
         drawTree();

@@ -107,10 +107,10 @@ class AppLearnerOverlayController(private val service: CycloneAccessibilityServi
     private fun update() {
         val p = AppLearnerRuntime.progress()
         bubble?.text = when (p.state) {
-            LearnerSessionState.COMPLETE -> "✓\nDONE"
-            LearnerSessionState.PAUSED -> "Ⅱ\nPAUSE"
-            LearnerSessionState.WAITING_FOR_HUMAN -> "✋\nYOU"
-            LearnerSessionState.FAILED -> "!\nLEARN"
+            LearnerSessionState.COMPLETE -> "DONE"
+            LearnerSessionState.PAUSED -> "PAUSE"
+            LearnerSessionState.WAITING_FOR_HUMAN -> "YOU"
+            LearnerSessionState.FAILED -> "LEARN"
             else -> "${p.screens}\nLEARN"
         }
         status?.text = buildString {

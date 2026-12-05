@@ -85,12 +85,25 @@ fun AskGlassWorld(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    AskGlassWorldSurface(aiStage, modifier, previewQuality = null, content = content)
+}
+
+@Composable
+internal fun AskGlassWorldSurface(
+    aiStage: Boolean,
+    modifier: Modifier = Modifier,
+    previewQuality: GlassQuality?,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val context = LocalContext.current
-    LaunchedEffect(context) {
-        VisualQuality.load(context)
-        AskBackground.load(context)
+    if (previewQuality == null) {
+        LaunchedEffect(context) {
+            VisualQuality.load(context)
+            AskBackground.load(context)
+        }
     }
-    val quality by VisualQuality.resolved.collectAsState()
+    val resolved by VisualQuality.resolved.collectAsState()
+    val quality = previewQuality ?: resolved
     val lite = quality == GlassQuality.LITE
     val backdrop = rememberLayerBackdrop()
     val shared = rememberLayerBackdrop()
@@ -101,15 +114,15 @@ fun AskGlassWorld(
         label = "Glass world shine phase",
     )
     val video by AskBackground.video.collectAsState()
-    val scrollHold = remember {
+    val scrollHold = remember(previewQuality) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (consumed != Offset.Zero) AskMotion.scrolled(SystemClock.uptimeMillis())
+                if (previewQuality == null && consumed != Offset.Zero) AskMotion.scrolled(SystemClock.uptimeMillis())
                 return Offset.Zero
             }
         }
     }
-    AskFrameWatch(quality)
+    if (previewQuality == null) AskFrameWatch(quality)
     CompositionLocalProvider(
         LocalAskWorld provides true,
         LocalAskBackdrop provides backdrop,

@@ -1,12 +1,9 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -113,7 +110,7 @@ private fun CycloneCheckpointMarker(state: SemanticStepState) {
             shadowElevation = 0.dp,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Check, null, Modifier.size(12.dp))
+                Icon(CycloneIcons.Check, null, Modifier.size(12.dp))
             }
         }
         SemanticStepState.ACTION_NEEDED -> Surface(
@@ -125,7 +122,7 @@ private fun CycloneCheckpointMarker(state: SemanticStepState) {
             shadowElevation = 0.dp,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.PriorityHigh, null, Modifier.size(12.dp))
+                Icon(CycloneIcons.PriorityHigh, null, Modifier.size(12.dp))
             }
         }
         SemanticStepState.FAILED -> Surface(
@@ -137,7 +134,7 @@ private fun CycloneCheckpointMarker(state: SemanticStepState) {
             shadowElevation = 0.dp,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(12.dp))
+                Icon(CycloneIcons.ErrorOutline, null, Modifier.size(12.dp))
             }
         }
         SemanticStepState.PENDING -> Canvas(

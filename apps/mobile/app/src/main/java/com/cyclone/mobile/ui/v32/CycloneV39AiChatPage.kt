@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -43,21 +45,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -146,6 +137,7 @@ internal object V39AiChatSessionRuntime {
     var pendingRequest by mutableStateOf("")
     /** R6: a run picked in the smart search; the page opens its menu on that run. */
     var pendingOpenRun by mutableStateOf<String?>(null)
+    var pendingRecentTaskId by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
     var status by mutableStateOf("")
 
@@ -224,6 +216,7 @@ internal fun V39AiChatPage(
     var menuOpen by remember { mutableStateOf(false) }
     var logoOpen by remember { mutableStateOf(false) }
     var openRun by remember { mutableStateOf<String?>(null) }
+    var openedFromRecent by remember { mutableStateOf(false) }
     var drawerCollapsed by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val catalogRevision by com.cyclone.mobile.ai.OpenRouterCatalogStore.revision.collectAsState()
@@ -400,7 +393,17 @@ internal fun V39AiChatPage(
     LaunchedEffect(session.pendingOpenRun) {
         session.pendingOpenRun?.let {
             session.pendingOpenRun = null
+            openedFromRecent = false
             openRun = it
+            menuOpen = true
+        }
+    }
+
+    LaunchedEffect(session.pendingRecentTaskId) {
+        session.pendingRecentTaskId?.let { taskId ->
+            session.pendingRecentTaskId = null
+            openedFromRecent = true
+            openRun = HomeResultLink.missionFromTaskId(taskId)
             menuOpen = true
         }
     }
@@ -457,6 +460,11 @@ internal fun V39AiChatPage(
             else AskRainField(Modifier.matchParentSize().layerBackdrop(backdrop))
             AskScrim(Modifier.matchParentSize(), greeting = homeCanvas)
         }
+        // Treat the cinematic field as ambience, never as the reading surface.
+        // An explicitly selected owner video stays visible in the empty state.
+        Box(Modifier.matchParentSize().background(
+            Color(0xFF111722).copy(alpha = if (homeCanvas && backgroundVideo != null) 0.64f else 0.88f),
+        ))
         com.cyclone.mobile.ui.overlay.glass.FollowPhoneLight()
 
         Column(
@@ -472,6 +480,7 @@ internal fun V39AiChatPage(
                 onMenu = {
                     modelMenuOpen = false
                     logoOpen = false
+                    openedFromRecent = false
                     openRun = null
                     menuOpen = true
                 },
@@ -492,10 +501,12 @@ internal fun V39AiChatPage(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     onSuggestion = { composer = it },
                     onSeeAll = {
+                        openedFromRecent = false
                         openRun = null
                         menuOpen = true
                     },
                     onRun = {
+                        openedFromRecent = false
                         openRun = it
                         menuOpen = true
                     },
@@ -617,20 +628,17 @@ internal fun V39AiChatPage(
                 ) {
             if (!hasKey) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .90f),
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    shape = ContinuousRoundedRectangle(16.dp),
+                    color = Color(0xFF202C3C),
+                    contentColor = Color(0xFFF2F6FC),
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.Key, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text("OpenRouter key required for chat", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = onSettings) { Text("Settings") }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 7.dp)) {
+                        Text("Chat isn’t set up", style = MaterialTheme.typography.titleSmall)
+                        Text("Add an OpenRouter key to get chat replies.",
+                            style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D2DF))
+                        TextButton(onClick = { onSettingsSection("Model & API") }) { Text("Open Model & API") }
                     }
                 }
             }
@@ -716,8 +724,8 @@ internal fun V39AiChatPage(
                             onShareScreen = { shareScreen() },
                             filesLabel = "Files",
                             extras = listOf(
-                                Icons.Rounded.Bolt to "Create a routine",
-                                Icons.Rounded.Tune to "Model & intelligence",
+                                CycloneIcons.Bolt to "Create a routine",
+                                CycloneIcons.Tune to "Model & intelligence",
                             ),
                             onExtra = { label ->
                                 toolsOpen = false
@@ -759,6 +767,7 @@ internal fun V39AiChatPage(
                 AskDim { menuOpen = false }
                 AskMenuDrawer(
                     openRun = openRun,
+                    openedFromRecent = openedFromRecent,
                     newChatEnabled = !session.busy && (session.messages.isNotEmpty() || session.status.isNotBlank()),
                     onNewChat = {
                         session.messages.clear()
@@ -857,12 +866,12 @@ private fun AskCycloneVoiceMode(onClose: () -> Unit) {
                 shadowElevation = 0.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Stop, "Stop listening", Modifier.size(28.dp))
+                    Icon(CycloneIcons.Stop, "Stop listening", Modifier.size(28.dp))
                 }
             }
         }
         Icon(
-            Icons.Rounded.Close,
+            CycloneIcons.Close,
             "Close voice",
             Modifier
                 .align(Alignment.TopStart)

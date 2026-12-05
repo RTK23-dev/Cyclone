@@ -1,5 +1,6 @@
 package com.cyclone.mobile.guided
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,16 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -95,7 +86,7 @@ private fun TeachingHistoryScreen(initialSessionId: String?, onClose: () -> Unit
                 },
                 navigationIcon = {
                     OutlinedButton(onClick = { if (selected != null) selectedId = null else onClose() }) {
-                        Icon(Icons.Rounded.ArrowBack, null); Text(if (selected != null) "History" else "Cyclone")
+                        Icon(CycloneIcons.ArrowBack, null); Text(if (selected != null) "History" else "Cyclone")
                     }
                 },
             )
@@ -112,7 +103,7 @@ private fun TeachingSessionList(sessions: List<RoutineTeachingSession>, modifier
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(26.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(Icons.Rounded.History, null, modifier = Modifier.size(34.dp))
+                    Icon(CycloneIcons.History, null, modifier = Modifier.size(34.dp))
                     Text("Everything you taught Cyclone", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("2.9.2 keeps the demonstration as evidence, consolidates reusable knowledge into the existing Brain, and can turn ordinary Follow Me actions into a disabled-for-review automation instead of leaving them as a dead report.")
                 }
@@ -130,7 +121,7 @@ private fun TeachingSessionList(sessions: List<RoutineTeachingSession>, modifier
             Card(onClick = { onOpen(session.id) }, shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Smartphone, null); Spacer(Modifier.size(8.dp))
+                        Icon(CycloneIcons.Smartphone, null); Spacer(Modifier.size(8.dp))
                         Text(session.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text(session.status.lowercase(), style = MaterialTheme.typography.labelSmall)
                     }
@@ -153,7 +144,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.CheckCircle, null, modifier = Modifier.size(34.dp)); Spacer(Modifier.size(9.dp))
+                        Icon(CycloneIcons.CheckCircle, null, modifier = Modifier.size(34.dp)); Spacer(Modifier.size(9.dp))
                         Column {
                             Text("Learning report", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Text(formatTime(session.startedAt), style = MaterialTheme.typography.bodySmall)
@@ -174,7 +165,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
         if (gestures.isNotEmpty()) item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.size(6.dp)); Text("Directional gestures Cyclone can reuse", fontWeight = FontWeight.Bold) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(CycloneIcons.PlayArrow, null); Spacer(Modifier.size(6.dp)); Text("Directional gestures Cyclone can reuse", fontWeight = FontWeight.Bold) }
                     gestures.take(14).forEach { g -> Text("• Swipe ${g.direction}: ${g.fromTitle.ifBlank { "page" }} → ${g.toTitle.ifBlank { "page" }}", style = MaterialTheme.typography.bodySmall) }
                 }
             }
@@ -182,7 +173,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
         if (session.aiAnalysis.isNotBlank()) item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.AutoAwesome, null); Spacer(Modifier.size(6.dp)); Text("Cyclone consolidation", fontWeight = FontWeight.Bold) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(CycloneIcons.AutoAwesome, null); Spacer(Modifier.size(6.dp)); Text("Cyclone consolidation", fontWeight = FontWeight.Bold) }
                     Text(session.aiAnalysis)
                 }
             }
@@ -190,7 +181,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
         if (session.copiedAutomationId != null || session.optimizedAutomationId != null) item {
             Card(shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.size(6.dp)); Text("Workflow output", fontWeight = FontWeight.Bold) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(CycloneIcons.PlayArrow, null); Spacer(Modifier.size(6.dp)); Text("Workflow output", fontWeight = FontWeight.Bold) }
                     session.copiedAutomationId?.let { Text("Deterministic copy: $it", style = MaterialTheme.typography.bodySmall) }
                     session.optimizedAutomationId?.let { Text("Model-optimized proposal: $it", style = MaterialTheme.typography.bodySmall) }
                 }
@@ -198,7 +189,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Memory, null); Spacer(Modifier.size(7.dp))
+                Icon(CycloneIcons.Memory, null); Spacer(Modifier.size(7.dp))
                 Column {
                     Text("Teaching timeline", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("Corrections now become context-aware AI notes. Cyclone checks this step, nearby steps and the saved App Graph, then tells you exactly what semantic Brain updates it applied.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -245,7 +236,7 @@ private fun TeachingStepCard(sessionId: String, modelId: String, step: RoutineTe
                 minLines = 2,
                 maxLines = 5,
                 label = { Text("Correction / what Cyclone should understand") },
-                leadingIcon = { Icon(Icons.Rounded.EditNote, null) },
+                leadingIcon = { Icon(CycloneIcons.EditNote, null) },
                 placeholder = { Text("Example: This swipe opens the next menu page; use it before tapping Orders.") },
             )
             Button(
@@ -261,13 +252,13 @@ private fun TeachingStepCard(sessionId: String, modelId: String, step: RoutineTe
                 },
                 enabled = note.isNotBlank() && note.trim() != step.note.trim() && aiState?.startsWith("Reviewing") != true,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Icon(Icons.Rounded.Save, null); Spacer(Modifier.size(5.dp)); Text("Save correction & update Brain") }
+            ) { Icon(CycloneIcons.Save, null); Spacer(Modifier.size(5.dp)); Text("Save correction & update Brain") }
 
             aiState?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
             aiResult?.let { ai ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.AutoAwesome, null); Spacer(Modifier.size(5.dp)); Text("AI note", fontWeight = FontWeight.Bold) }
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(CycloneIcons.AutoAwesome, null); Spacer(Modifier.size(5.dp)); Text("AI note", fontWeight = FontWeight.Bold) }
                         Text(ai.aiNote, style = MaterialTheme.typography.bodySmall)
                         if (ai.updates.isNotEmpty()) {
                             Text("Updates applied", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)

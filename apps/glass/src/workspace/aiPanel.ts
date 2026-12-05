@@ -1,9 +1,11 @@
+import { icon, iconSlot, paintLabeledIcon, type IconName } from "../ui/icons.js";
 /**
  * Cyber's panel (plan 33 §7 "Ask AI", on every Glass page since plan 55 R4): a panel beside the page, like Notion's. The owner writes; the runtime's AI reads the
  * workspace and answers, and every change it wants to make arrives as a card to apply or discard (tasks and routines
  * always; page edits unless the owner let it edit directly). Glass only shows and sends: the runtime holds the key and
  * calls the model.
  */
+import { composerGlyphLabel, createGlassComposer } from "../ui/glassComposer.js";
 import type { GlassContext } from "../app.js";
 import {
   aiApi, formatUsd, parseAnswer, priceLabel, proposalVerb, suggestions, type AiModel, type AiStatus, type AnswerLine,
@@ -32,6 +34,7 @@ export interface AiPanelDeps {
   onListening?(on: boolean): void;
   /** Something changed the dock should show (a proposal applied or discarded). */
   onChange?(): void;
+  onOpenChange?(open: boolean, wasFocused: boolean): void;
   /** The key that toggles the panel, shown in its close button ("Ctrl+." or "⌘."). */
   panelKey?: string;
 }
@@ -109,8 +112,8 @@ export function renderLines(lines: AnswerLine[], onMention: (m: { kind: string; 
       default: {
         const tag = line.type === "h1" ? "h3" : line.type === "h2" ? "h4" : line.type === "h3" ? "h5" : line.type === "quote" ? "blockquote" : "p";
         const node = el(tag, `ai-line ai-${line.type}`);
-        if (line.type === "todo" || line.type === "done") node.append(el("span", "ai-check", line.type === "done" ? "☑ " : "☐ "));
-        if (line.type === "callout") node.append(el("span", "ai-check", "💡 "));
+        if (line.type === "todo" || line.type === "done") node.append(iconSlot("span", "ai-check pack-leading", line.type === "done" ? "squareCheck" : "square"));
+        if (line.type === "callout") node.append(iconSlot("span", "ai-check pack-leading", "lightbulb"));
         spans(node, line);
         box.append(node);
       }
@@ -160,9 +163,28 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
   let sending = false;
   const openActivity = new Set<number>();
   const input = el("textarea", "ai-input");
-  input.rows = 2;
+  input.rows = 1;
   input.placeholder = "Ask anything, or tell it what to plan…";
   input.setAttribute("aria-label", "Message to the AI");
+  const modelRow = el("div", "ai-foot-row");
+  const modelHeading = el("p", "cyclone-compose-heading", "Conversation settings");
+  const modelSelect = el("select", "ai-model");
+  modelSelect.setAttribute("aria-label", "Model for this conversation");
+  const modelSpend = el("span", "ai-spend");
+  const composeSend = el("button", "btn btn-primary btn-small");
+  composeSend.type = "button";
+  const compose = createGlassComposer(input, composeSend, "Conversation settings");
+  modelRow.append(modelSelect, modelSpend);
+  compose.setTools(modelHeading, modelRow);
+  composeSend.addEventListener("click", () => {
+    if (conversation?.state === "working") void aiApi.stop(ctx.client, conversation.id).then((c) => { conversation = c; live = null; drawAll(); });
+    else void send(String(input.value ?? ""));
+  });
+  modelSelect.addEventListener("change", () => {
+    const value = String(modelSelect.value || "") || null;
+    if (conversation) void aiApi.update(ctx.client, conversation.id, { model: value }).then((c) => { conversation = c; }).catch((err: Error) => { problem = err.message; drawBody(); });
+    else chosenModel = value;
+  });
 
   const mention = (m: { kind: string; id: string; label: string }) => {
     ctx.navigate(routeOfRef({ kind: m.kind as never, id: m.id, label: m.label }));
@@ -170,7 +192,10 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
 
   function drawHead(): void {
     const title = el("div", "ai-title");
-    title.append(face.element, el("span", undefined, "Cyber"));
+    const names = el("div", "v3-cyber-title");
+    names.append(el("strong", undefined, "Cyber"));
+    if (!pageId) names.append(el("span", "muted", "Workspace context"));
+    title.append(face.element, names);
     if (pageId) {
       const about = el("button", "ai-about", `About: ${pageTitle || "this page"}`);
       about.type = "button";
@@ -183,8 +208,9 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
       title.append(about);
     }
     const tools = el("div", "ai-head-tools");
-    const mk = (label: string, aria: string, fn: () => void) => {
-      const b = el("button", "ai-head-btn", label);
+    const mk = (name: IconName, aria: string, fn: () => void) => {
+      const b = el("button", "ai-head-btn");
+      b.append(icon(name, "icon pack-slot-icon"));
       b.type = "button";
       b.setAttribute("aria-label", aria);
       b.title = aria;
@@ -192,10 +218,10 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
       return b;
     };
     tools.append(
-      mk("🕘", "Earlier conversations", () => void showHistory()),
-      mk("＋", "New conversation", () => { conversation = null; live = null; history = null; problem = ""; drawAll(); input.focus?.(); }),
-      mk("⚙", "AI settings", () => { close(); ctx.navigate({ name: "command", tab: "ai" }); }),
-      mk("✕", deps.panelKey ? `Close (${deps.panelKey})` : "Close", () => close()),
+      mk("history", "Earlier conversations", () => void showHistory()),
+      mk("plus", "New conversation", () => { conversation = null; live = null; history = null; problem = ""; drawAll(); input.focus?.(); }),
+      mk("settings", "AI settings", () => { close(); ctx.navigate({ name: "command", tab: "ai" }); }),
+      mk("close", deps.panelKey ? `Close (${deps.panelKey})` : "Close", () => close()),
     );
     setChildren(head, title, tools);
   }
@@ -203,7 +229,7 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
   function setupCard(): HTMLElement {
     const box = el("div", "ai-setup");
     const name = status?.provider.name ?? "your AI provider";
-    box.append(el("div", "ai-setup-icon", "✨"), el("h3", undefined, "Connect your AI"),
+    box.append(iconSlot("div", "ai-setup-icon", "chat"), el("h3", undefined, "Connect your AI"),
       el("p", undefined, status?.keySaved
         ? "Pick the model it should use. You can change it any time, per conversation too."
         : `Add your ${name} key and pick a model. The key stays on this PC; Glass never sees it again.`));
@@ -218,7 +244,7 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
     const card = el("div", `ai-prop ai-prop-${p.state}`);
     card.dataset.proposalId = p.id;
     const top = el("div", "ai-prop-head");
-    top.append(el("span", "ai-prop-icon", p.kind === "phone" ? "📱" : "📄"), el("span", "ai-prop-summary", p.summary));
+    top.append(iconSlot("span", "ai-prop-icon", p.kind === "phone" ? "phone" : "document"), el("span", "ai-prop-summary", p.summary));
     card.append(top);
     if (p.preview) card.append(renderLines(parseAnswer(p.preview), mention));
     if (p.kind === "phone" && p.state === "open") card.append(el("p", "ai-prop-note", "The phone still asks you before it sends, pays, deletes or signs in."));
@@ -249,8 +275,10 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
       no.addEventListener("click", () => void decide(false));
       row.append(yes, no);
     } else {
-      const label = p.state === "applied" ? "✓ Applied" : p.state === "discarded" ? "Discarded" : `Could not apply: ${String(p.result?.error ?? "")}`;
-      row.append(el("span", "ai-prop-state", label));
+      const label = p.state === "applied" ? "Applied" : p.state === "discarded" ? "Discarded" : `Could not apply: ${String(p.result?.error ?? "")}`;
+      const state = el("span", "ai-prop-state", label);
+      if (p.state === "applied") paintLabeledIcon(state, "check", label);
+      row.append(state);
       const result = p.result ?? {};
       if (p.state === "applied" && typeof result.pageId === "string") {
         const a = el("a", "ai-prop-link", "Open the page");
@@ -300,7 +328,8 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
       }
       const answer = el("div", "ai-msg ai-answer");
       if (m.activity.length) {
-        const steps = el("button", "ai-steps", `${openActivity.has(m.seq) ? "▾" : "▸"} ${m.activity.length} step${m.activity.length === 1 ? "" : "s"}`);
+        const steps = el("button", "ai-steps");
+        paintLabeledIcon(steps, openActivity.has(m.seq) ? "down" : "chevron", `${m.activity.length} step${m.activity.length === 1 ? "" : "s"}`);
         steps.type = "button";
         steps.setAttribute("aria-expanded", String(openActivity.has(m.seq)));
         steps.addEventListener("click", () => {
@@ -313,7 +342,7 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
           const listing = el("ul", "ai-activity");
           for (const a of m.activity) {
             const li = el("li", `ai-act ai-act-${a.outcome}`);
-            li.append(el("span", "ai-act-mark", a.outcome === "error" ? "⚠" : a.outcome === "proposed" ? "✋" : "✓"), el("span", undefined, a.label));
+            li.append(iconSlot("span", "ai-act-mark", a.outcome === "error" ? "alert" : a.outcome === "proposed" ? "hand" : "check"), el("span", undefined, a.label));
             if (a.error) li.append(el("span", "ai-act-error", a.error));
             listing.append(li);
           }
@@ -333,7 +362,7 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
         const listing = el("ul", "ai-activity ai-live-steps");
         for (const step of live.steps) {
           const li = el("li", `ai-act ai-act-${step.state === "running" ? "running" : step.state}`);
-          li.append(el("span", "ai-act-mark", step.state === "running" ? "◌" : step.state === "error" ? "⚠" : step.state === "proposed" ? "✋" : "✓"),
+          li.append(iconSlot("span", "ai-act-mark", step.state === "running" ? "loader" : step.state === "error" ? "alert" : step.state === "proposed" ? "hand" : "check"),
             el("span", undefined, step.label));
           listing.append(li);
         }
@@ -364,7 +393,8 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
       open.append(el("span", "ai-history-title", c.title), el("span", "ai-muted", relativeTime(c.updatedAt)));
       if (c.openProposals) open.append(el("span", "ws-badge", String(c.openProposals)));
       open.addEventListener("click", () => void load(c.id));
-      const remove = el("button", "ai-head-btn", "🗑");
+      const remove = el("button", "ai-head-btn");
+        remove.append(icon("trash", "icon pack-slot-icon"));
       remove.type = "button";
       remove.setAttribute("aria-label", `Delete ${c.title}`);
       remove.addEventListener("click", () => void aiApi.remove(ctx.client, c.id).then(showHistory).catch((err: Error) => { problem = err.message; drawBody(); }));
@@ -384,39 +414,28 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
   }
 
   function drawFoot(): void {
-    if (!status || !status.keySaved || !status.model) return setChildren(foot);
-    const row = el("div", "ai-foot-row");
-    const select = el("select", "ai-model");
-    select.setAttribute("aria-label", "Model for this conversation");
+    if (!status || !status.keySaved || !status.model) {
+      compose.setOpen(false);
+      return setChildren(foot);
+    }
     const current = conversation?.model ?? chosenModel;
     const def = models.find((m) => m.id === status!.model);
     const first = el("option", undefined, `Default · ${def?.name ?? status.model}`);
     first.value = "";
-    select.append(first);
-    for (const m of models) {
-      const o = el("option", undefined, `${m.name} — ${priceLabel(m)}`);
-      o.value = m.id;
-      if (m.id === current) o.selected = true;
-      select.append(o);
-    }
-    select.addEventListener("change", () => {
-      const value = String(select.value || "") || null;
-      if (conversation) void aiApi.update(ctx.client, conversation.id, { model: value }).then((c) => { conversation = c; }).catch((err: Error) => { problem = err.message; drawBody(); });
-      else chosenModel = value;
+    const options = models.map((m) => {
+      const option = el("option", undefined, `${m.name} — ${priceLabel(m)}`);
+      option.value = m.id;
+      if (m.id === current) option.selected = true;
+      return option;
     });
-    const spend = el("span", "ai-spend",
-      `${conversation ? `This chat ${formatUsd(conversation.costUsd)} · ` : ""}Today ${formatUsd(status.spentTodayUsd)} of ${formatUsd(status.dailyCapUsd)}`);
+    if (globalThis.document?.activeElement !== modelSelect) setChildren(modelSelect, first, ...options);
+    modelSpend.textContent = `${conversation ? `This chat ${formatUsd(conversation.costUsd)} · ` : ""}Today ${formatUsd(status.spentTodayUsd)} of ${formatUsd(status.dailyCapUsd)}`;
     const working = conversation?.state === "working";
-    const action = el("button", working ? "btn btn-ghost btn-small" : "btn btn-primary btn-small", working ? "Stop" : "Send");
-    action.type = "button";
-    action.addEventListener("click", () => {
-      if (conversation?.state === "working") void aiApi.stop(ctx.client, conversation.id).then((c) => { conversation = c; live = null; drawAll(); });
-      else void send(String(input.value ?? ""));
-    });
-    row.append(select, spend, action);
-    // Plan 55 R2: while Cyber answers, Enter (or this button) queues the message for the next turn.
-    input.placeholder = working ? "Write the next message; it is answered after this one…" : "Ask anything, or tell it what to plan…";
-    setChildren(foot, input, row);
+    composerGlyphLabel(composeSend, working ? "Stop" : "Send", working ? "stop" : "send");
+    composeSend.classList.toggle("cyclone-compose-stop", Boolean(working));
+    // The existing Enter-to-queue behavior remains available while Cyber works.
+    input.placeholder = working ? "Write the next message…" : "Ask Cyber…";
+    if (compose.element.parentNode !== foot) setChildren(foot, compose.element);
   }
 
   function drawAll(): void {
@@ -630,6 +649,7 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
     element.hidden = false;
     element.classList.add("ai-open");
     element.parentElement?.classList.add("ai-docked");
+    deps.onOpenChange?.(true, false);
     if (!samePlace) {
       pageId = target;
       conversation = null; live = null;
@@ -651,9 +671,12 @@ export function createAiPanel(context: () => GlassContext, deps: AiPanelDeps = {
   }
 
   function close(): void {
+    const hadFocus = element.contains?.(globalThis.document?.activeElement ?? null) ?? false;
+    compose.setOpen(false);
     element.hidden = true;
     element.classList.remove("ai-open");
     element.parentElement?.classList.remove("ai-docked");
+    deps.onOpenChange?.(false, hadFocus);
     if (poll) clearTimeout(poll);
     poll = null;
     stopStream();

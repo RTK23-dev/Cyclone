@@ -62,7 +62,7 @@ test("pressing a row's button starts it, opens its link and shows the run", asyn
   const v = createTableBlock(ctx, { id: "btab00001", type: "table", tableId: T, viewId: null }, () => {});
   mounted.push(v);
   await flush();
-  const press = v.element.querySelectorAll("button").find((b) => b.textContent === "Check WhatsApp");
+  const press = v.element.querySelectorAll("button").find((b) => b.textContent === "Check WhatsApp" && b.classList.contains("tb-button-blue"));
   assert.ok(press, "the row shows its button");
   assert.match(press.className, /tb-button-blue/);
   press.click();
@@ -70,7 +70,7 @@ test("pressing a row's button starts it, opens its link and shows the run", asyn
   assert.equal(pressed.length, 1);
   assert.deepEqual(opened, ["https://wa.me"], "only http(s) links open");
   assert.match(v.element.textContent, /Queued/);
-  const again = v.element.querySelectorAll("button").find((b) => b.textContent === "Check WhatsApp");
+  const again = v.element.querySelectorAll("button").find((b) => b.textContent === "Check WhatsApp" && b.classList.contains("tb-button-blue"));
   assert.equal(again.disabled, true, "a running button can't be pressed twice");
   delete globalThis.open;
 });

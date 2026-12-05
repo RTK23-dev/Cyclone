@@ -1,0 +1,223 @@
+/* A quiet Phone workspace: one display, one command surface, and honest connection states. */
+.workbench-app:is([data-workbench-route="phone"], [data-workbench-route="runs"], [data-workbench-route="run"]) {
+  /* Fixed enclosure shapes; closely inset controls resolve a concentric radius below. */
+  --phone-enclosure-r: 24px;
+  --phone-frame-r: 22px;
+  --phone-state-r: 18px;
+  --phone-tray-r: 22px;
+  --phone-tray-pad: 8px;
+  --phone-tray-edge: 1px;
+  --phone-field: color-mix(in srgb, var(--bg) 92%, var(--text));
+  --phone-stage: color-mix(in srgb, var(--workbench-chrome) 88%, var(--text));
+  --phone-inset: color-mix(in srgb, var(--workbench-chrome) 76%, var(--bg));
+  background: var(--phone-field);
+}
+:root:not([data-theme="light"]) .workbench-app:is([data-workbench-route="phone"], [data-workbench-route="runs"], [data-workbench-route="run"]) {
+  --phone-field: #111520;
+  --phone-stage: #191f2c;
+  --phone-inset: #10141e;
+  --workbench-chrome: #131824;
+  --surface: #1b2230;
+  --surface-muted: #222b3b;
+  --surface-hover: #2a354a;
+  --border: #343e51;
+  --border-strong: #515e75;
+  --text-muted: #bac3d4;
+  --text-faint: #a6b0c4;
+  --r11-rim: #546683;
+}
+.workbench-app[data-workbench-route="phone"] .workbench-path { display: none; }
+.workbench-toolbar .picker-label { display: none; }
+.workbench-toolbar .workbench-path { white-space: nowrap; overflow: hidden; min-width: 3.25rem; }
+.workbench-toolbar .workbench-current { overflow: hidden; text-overflow: ellipsis; }
+
+.workbench-app .page-phone .phone-layout {
+  grid-template-columns: minmax(0, 1.22fr) minmax(280px, 1fr);
+  gap: clamp(20px, 3.2vw, 48px);
+  align-items: start;
+  max-width: 1120px;
+}
+.page-phone .phone-stage {
+  display: grid;
+  min-width: 0;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--phone-enclosure-r);
+  background: var(--phone-stage);
+}
+.page-phone .phone-bar {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.phone-bar .btn { min-height: 44px; border-radius: var(--radius-pill); }
+.phone-viewport-stage {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--phone-inset);
+}
+.workbench-app .page-phone .live-view {
+  width: min(96%, calc(clamp(300px, 57svh, 590px) * var(--frame-ratio)));
+  height: auto;
+  margin: 0;
+  border-width: 3px;
+  border-radius: var(--phone-frame-r);
+  box-shadow: none;
+  border-color: var(--border-strong);
+}
+.workbench-app .page-phone .live-view.interactive[data-state="live"] { border-color: var(--border-strong); }
+.workbench-app .page-phone .live-view[data-state="unavailable"] {
+  width: min(100%, 400px);
+  min-height: 172px;
+  aspect-ratio: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--phone-state-r);
+  background: var(--phone-stage);
+  cursor: default;
+  touch-action: auto;
+}
+.page-phone .live-view[data-state="unavailable"] :is(.live-canvas, .live-fallback) { visibility: hidden; }
+.page-phone .live-view[data-state="unavailable"] .live-overlay {
+  background: transparent;
+  color: var(--text);
+  line-height: 1.55;
+}
+.phone-controls-dock {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+.phone-controls-dock .phone-keys { justify-content: center; flex-wrap: wrap; gap: 8px; }
+.phone-keys-group { display: flex; align-items: center; gap: 2px; }
+.phone-keys-group + .phone-keys-group { border-inline-start: 1px solid var(--border); padding-inline-start: 8px; }
+.phone-controls-dock .control-note:empty { display: none; }
+.phone-keys .btn {
+  flex: 0 0 auto;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0 8px;
+  justify-content: center;
+  color: var(--text);
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+}
+.phone-keys .btn:disabled { opacity: .58; }
+.page-phone .phone-location {
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.page-phone .phone-location[hidden] { display: none; }
+.phone-location :is(.here-facts, .muted) { overflow-wrap: anywhere; margin: 0; }
+.phone-location .btn { margin-inline-start: auto; min-height: 44px; border-radius: var(--radius-pill); }
+.workbench-app .page-phone .phone-side {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+.workbench-app .page-phone .phone-side > .ask-panel {
+  background: transparent;
+  border: 0;
+  padding: 12px 0 0;
+  gap: 8px;
+}
+.workbench-app .page-phone .ask-panel .card-title { font-size: 20px; }
+.workbench-app .page-phone .ask-panel > .muted { margin: 0; max-width: 44ch; }
+.workbench-app .page-phone .ask-panel .ask-form { margin-top: 133px; }
+/* The opening layer shares the rail, never the heading, phone view, or status output. */
+.page-phone .ask-panel .cyclone-compose-tray {
+  max-height: 124px;
+  padding: var(--phone-tray-pad);
+  border-width: var(--phone-tray-edge);
+  border-radius: var(--phone-tray-r);
+  gap: 4px;
+  overscroll-behavior: contain;
+}
+.page-phone .cyclone-compose .ask-recent-goal {
+  min-height: 40px;
+  border-radius: calc(var(--phone-tray-r) - var(--phone-tray-pad) - var(--phone-tray-edge));
+}
+.page-phone .ask-panel .ask-hud:empty { display: none; }
+.phone-utilities { border-bottom: 1px solid var(--border); }
+.phone-utilities-summary {
+  cursor: pointer;
+  min-block-size: 44px;
+  padding: 12px 4px;
+  color: var(--text-muted);
+}
+.phone-utilities-summary:hover { color: var(--text); }
+.phone-utilities-body { display: grid; gap: 16px; padding: 0 12px 14px; }
+.phone-utilities-body .background-card { display: grid; gap: 6px; background: transparent; padding: 0; border: 0; }
+.phone-utilities-body .background-card .btn { justify-self: start; white-space: normal; height: auto; min-height: 40px; }
+.phone-connection-state { max-width: 660px; }
+.phone-connection-state .empty-state {
+  align-items: flex-start;
+  text-align: start;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: var(--phone-enclosure-r);
+  background: var(--phone-stage);
+}
+.phone-connection-state .empty-title, .phone-connection-state .empty-body { margin: 0; }
+.phone-connection-state .empty-state .btn { min-height: 44px; margin-top: 8px; border-radius: var(--radius-pill); }
+@media (max-width: 1140px) {
+  .phone-keys .btn { width: 44px; height: 44px; border-radius: 50%; }
+  .phone-keys .btn-label { display: none; }
+}
+@media (max-width: 860px) {
+  .workbench-app .page-phone .phone-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .workbench-app .page-phone .live-view:not([data-state="unavailable"]) {
+    width: min(96%, calc(clamp(224px, 37svh, 440px) * var(--frame-ratio)));
+  }
+}
+@media (max-width: 485px) {
+  .page-phone .phone-bar { padding: 8px 10px; }
+  .phone-viewport-stage { padding: 10px; }
+  .page-phone .phone-location { padding: 8px 12px; }
+  .workbench-app .page-phone .phone-side > .ask-panel { padding: 4px 0 0; }
+  .workbench-toolbar .workbench-areas { padding: 2px; }
+}
+/* One-line utility chrome in a very narrow browser; names remain on the actual buttons. */
+@media (max-width: 485px) {
+  .workbench-app[data-workbench-route="phone"] .workbench-toolbar { padding-inline: 8px; gap: 5px; }
+  .workbench-app[data-workbench-route="phone"] :is(.workbench-leading, .workbench-trailing) { gap: 3px; flex-wrap: nowrap; }
+  .workbench-app[data-workbench-route="phone"] .workbench-tool { min-inline-size: 34px; padding-inline: 7px; }
+  .workbench-app[data-workbench-route="phone"] .workbench-tool-label { display: none; }
+  .workbench-app[data-workbench-route="phone"] .workbench-tool .icon { display: block; }
+  .workbench-app[data-workbench-route="phone"] .picker-select { max-width: 108px; }
+  .workbench-app .page-phone .live-view:not([data-state="unavailable"]) {
+    width: min(96%, calc(clamp(224px, 31svh, 380px) * var(--frame-ratio)));
+  }
+}
+@media (max-width: 485px) {
+  /* The headings and controls explain themselves at this size. Remove redundant introductions. */
+  .page-phone > .page-header .page-subtitle,
+  .page-phone .ask-panel > .muted { display: none; }
+}
+
+/* CSS Borders 4: native continuous profile where supported. The same geometry
+   keeps a rounded fallback without clipping content or changing the focus order.
+   Circular glyph buttons and the capsule never take this rectangle profile. */
+@supports (corner-shape: squircle) {
+  .workbench-app .page-phone :is(
+    .phone-stage, .live-view, .phone-connection-state .empty-state,
+    .cyclone-compose-tray, .ask-recent-goal
+  ) { corner-shape: squircle; }
+}
+@media (min-width: 940px) and (max-width: 1180px) {
+  /* Normal desktop retains the explicit connection state; compact chrome uses its labelled marker. */
+  .workbench-app[data-workbench-route="phone"] .workbench-picker .picker-status > span + span { display: inline; }
+}

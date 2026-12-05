@@ -20,16 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.PeopleAlt
-import androidx.compose.material.icons.rounded.PriorityHigh
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.SdStorage
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -126,7 +116,7 @@ internal fun ProfileProblemPanel(issue: ProfileSetupFailure, onRetry: (() -> Uni
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(ProfileGlass.Destructive), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.PriorityHigh, null, Modifier.size(20.dp), tint = Color.White)
+                Icon(CycloneIcons.PriorityHigh, null, Modifier.size(20.dp), tint = Color.White)
             }
             Text(issue.headline, Modifier.weight(1f), color = AskGlass.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -168,7 +158,7 @@ internal fun ProfileProblemPanel(issue: ProfileSetupFailure, onRetry: (() -> Uni
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("Details", color = AskGlass.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Icon(if (details) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = AskGlass.Muted)
+            Icon(if (details) CycloneIcons.KeyboardArrowUp else CycloneIcons.KeyboardArrowDown, null, Modifier.size(18.dp), tint = AskGlass.Muted)
             Box(Modifier.weight(1f))
             Text("Debug report", Modifier.clip(ContinuousRoundedRectangle(12.dp)).clickable(role = Role.Button) { confirm = "debug" }
                 .padding(horizontal = 6.dp, vertical = 8.dp), color = AskGlass.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -177,7 +167,7 @@ internal fun ProfileProblemPanel(issue: ProfileSetupFailure, onRetry: (() -> Uni
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProfileProblem.checks(issue.kind, room, status?.manager?.name?.let(ProfileProblem::managerName)).forEach { (ok, line) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(if (ok) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(16.dp),
+                        Icon(if (ok) CycloneIcons.Check else CycloneIcons.Close, null, Modifier.size(16.dp),
                             tint = if (ok) AskGlass.Done else ProfileGlass.Destructive)
                         Text(line, color = AskGlass.Ink, fontSize = 13.sp)
                     }
@@ -270,7 +260,7 @@ private fun RoomSheet(room: ProfileCapacity.Room, initial: ProfileRoom.Status?, 
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(72.dp).clip(CircleShape).background(if (finished.second) AskGlass.Waiting else AskGlass.Done),
                     contentAlignment = Alignment.Center) {
-                    Icon(if (finished.second) Icons.Rounded.RestartAlt else Icons.Rounded.Check, null, Modifier.size(38.dp), tint = Color.White)
+                    Icon(if (finished.second) CycloneIcons.RestartAlt else CycloneIcons.Check, null, Modifier.size(38.dp), tint = Color.White)
                 }
             }
             Text(
@@ -326,15 +316,15 @@ private fun RoomSheet(room: ProfileCapacity.Room, initial: ProfileRoom.Status?, 
             ProfileGroup {
                 ProfileRow("Storage", null, value = freeGb?.let { "$it GB free" } ?: "—",
                     subtitle = if (freeGb != null && freeGb < 3) "Low: new profiles may not fit" else "Each profile uses some",
-                    leading = { ProfileIconTile(Icons.Rounded.SdStorage, Color(0xFF8E8E93)) })
+                    leading = { ProfileIconTile(CycloneIcons.SdStorage, Color(0xFF8E8E93)) })
                 if (unlock) {
                     ProfileRowDivider()
                     ProfileRow("One restart", null, subtitle = "Turns on Android's debug flag until you undo",
-                        leading = { ProfileIconTile(Icons.Rounded.RestartAlt, Color(0xFFFF9F0A)) })
+                        leading = { ProfileIconTile(CycloneIcons.RestartAlt, Color(0xFFFF9F0A)) })
                 }
                 ProfileRowDivider()
                 ProfileRow("Undo anytime", null, subtitle = "A small $manager module · Restore default",
-                    leading = { ProfileIconTile(Icons.Rounded.Undo, Color(0xFF30B85A)) })
+                    leading = { ProfileIconTile(CycloneIcons.Undo, Color(0xFF30B85A)) })
             }
             ProfileButton(pick?.let { "Allow $it profiles" } ?: "Allow", {
                 val limit = pick ?: return@ProfileButton
@@ -367,7 +357,7 @@ private fun RoomSheet(room: ProfileCapacity.Room, initial: ProfileRoom.Status?, 
                 "Android's switcher",
                 onClick = null,
                 subtitle = "Your way back if Cyclone can't switch",
-                leading = { ProfileIconTile(Icons.Rounded.PeopleAlt, Color(0xFF32ADE6)) },
+                leading = { ProfileIconTile(CycloneIcons.PeopleAlt, Color(0xFF32ADE6)) },
                 value = if (switcher == true) "On" else null,
                 trailing = {
                     if (switcher == false) {

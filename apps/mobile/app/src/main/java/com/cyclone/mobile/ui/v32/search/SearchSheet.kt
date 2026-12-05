@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32.search
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,16 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +40,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -90,6 +84,7 @@ fun CycloneSearchSheet(
     val groups = remember(query, only, items) { CycloneSearch.search(query, items, only) }
     val counts = remember(query, items) { CycloneSearch.counts(query, items) }
     val focus = remember { FocusRequester() }
+    val titleLines = v4SearchTitleLines(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     androidx.activity.compose.BackHandler { onDismiss() }
 
@@ -112,7 +107,7 @@ fun CycloneSearchSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = AskGlass.Muted)
+                Icon(CycloneIcons.Search, null, Modifier.size(20.dp), tint = AskGlass.Muted)
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text("Search settings, runs, routines, apps…", color = AskGlass.Faint, fontSize = 16.sp, maxLines = 1)
                     BasicTextField(
@@ -130,9 +125,10 @@ fun CycloneSearchSheet(
                 }
                 if (query.isNotEmpty()) {
                     Box(
-                        Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Clear") { query = "" },
+                        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Clear") { query = "" }
+                            .semantics { contentDescription = "Clear" },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Rounded.Close, "Clear", Modifier.size(18.dp), tint = AskGlass.Muted) }
+                    ) { Icon(CycloneIcons.Close, null, Modifier.size(18.dp), tint = AskGlass.Muted) }
                 }
             }
 
@@ -154,15 +150,15 @@ fun CycloneSearchSheet(
                         val recent = items.filter { it.category == SearchCategory.RUNS }.sortedByDescending { it.recency }.take(3)
                         if (recent.isNotEmpty()) {
                             item { SearchLabel("Recent runs") }
-                            items(recent, key = { "recent-${it.target}" }) { SearchRow(it, "", onResult) }
+                            items(recent, key = { "recent-${it.target}" }) { SearchRow(it, "", titleLines, onResult) }
                         }
                         item { SearchLabel("Settings") }
-                        items(SettingsIndex.items.filter { it.target in SUGGESTED }, key = { "suggest-${it.target}" }) { SearchRow(it, "", onResult) }
+                        items(SettingsIndex.items.filter { it.target in SUGGESTED }, key = { "suggest-${it.target}" }) { SearchRow(it, "", titleLines, onResult) }
                     }
                     groups.isEmpty() -> item {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Nothing in Cyclone matches “${query.trim()}”.", color = AskGlass.Muted, fontSize = 14.sp)
-                            AskRow(query.trim(), onAsk)
+                            AskRow(query.trim(), titleLines, onAsk, showQuery = false)
                         }
                     }
                     else -> {
@@ -170,9 +166,9 @@ fun CycloneSearchSheet(
                             item(key = "label-${group.category}") {
                                 SearchLabel(group.category.label, if (group.more > 0) "All ${group.hits.size + group.more}" else null) { only = group.category }
                             }
-                            items(group.hits, key = { "${group.category}-${it.item.target}" }) { SearchRow(it.item, query, onResult) }
+                            items(group.hits, key = { "${group.category}-${it.item.target}" }) { SearchRow(it.item, query, titleLines, onResult) }
                         }
-                        item(key = "ask") { Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { AskRow(query.trim(), onAsk) } }
+                        item(key = "ask") { Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { AskRow(query.trim(), titleLines, onAsk) } }
                     }
                 }
             }
@@ -185,18 +181,23 @@ private val SUGGESTED = setOf("Model & API", "Visual quality", "Phone control", 
 
 @Composable
 private fun SearchChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.heightIn(min = 36.dp).clip(ContinuousCapsule)
-            .then(if (selected) Modifier.background(Color.White.copy(alpha = 0.22f)).border(0.7.dp, Color.White.copy(alpha = 0.4f), ContinuousCapsule)
-                else Modifier.background(AskGlass.Veil))
+    Box(
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(ContinuousCapsule)
             .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { stateDescription = if (selected) "Selected" else "Not selected" }
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .semantics { stateDescription = if (selected) "Selected" else "Not selected" },
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (selected) AskGlass.Ink else AskGlass.Muted, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-        Text("$count", color = AskGlass.Faint, fontSize = 12.5.sp)
+        Row(
+            Modifier.heightIn(min = 36.dp).clip(ContinuousCapsule)
+                .then(if (selected) Modifier.background(Color.White.copy(alpha = 0.22f)).border(0.7.dp, Color.White.copy(alpha = 0.4f), ContinuousCapsule)
+                    else Modifier.background(AskGlass.Veil))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(label, color = if (selected) AskGlass.Ink else AskGlass.Muted, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+            Text("$count", color = AskGlass.Faint, fontSize = 12.5.sp)
+        }
     }
 }
 
@@ -205,14 +206,19 @@ private fun SearchLabel(text: String, action: String? = null, onAction: () -> Un
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), color = AskGlass.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
         if (action != null) {
-            Text(action, Modifier.clip(ContinuousCapsule).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 8.dp, vertical = 6.dp),
-                color = AskGlass.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Box(
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(ContinuousCapsule)
+                    .clickable(role = Role.Button, onClick = onAction),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(action, Modifier.padding(horizontal = 8.dp), color = AskGlass.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
 
 @Composable
-private fun SearchRow(item: SearchItem, query: String, onResult: (SearchItem) -> Unit) {
+private fun SearchRow(item: SearchItem, query: String, titleLines: Int, onResult: (SearchItem) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(ContinuousRoundedRectangle(16.dp))
             .clickable(role = Role.Button, onClick = { onResult(item) })
@@ -229,24 +235,31 @@ private fun SearchRow(item: SearchItem, query: String, onResult: (SearchItem) ->
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(highlight(item.title, query), color = AskGlass.Ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(highlight(item.title, query), color = AskGlass.Ink, fontSize = 15.sp, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
             if (item.subtitle.isNotBlank()) Text(item.subtitle, color = AskGlass.Muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = AskGlass.Faint)
+        Icon(CycloneIcons.ChevronRight, null, Modifier.size(18.dp), tint = AskGlass.Faint)
     }
 }
 
 @Composable
-private fun AskRow(query: String, onAsk: (String) -> Unit) {
+private fun AskRow(query: String, titleLines: Int, onAsk: (String) -> Unit, showQuery: Boolean = true) {
     Row(
         Modifier.fillMaxWidth().clip(ContinuousCapsule).background(Color.White.copy(alpha = 0.12f))
-            .clickable(role = Role.Button, onClick = { onAsk(query) }).heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            .clickable(role = Role.Button, onClick = { onAsk(query) }).heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = if (showQuery && titleLines > 1) 7.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp), tint = AskGlass.Ink)
-        Text("Ask Cyclone: “$query”", color = AskGlass.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(CycloneIcons.AutoAwesome, null, Modifier.size(18.dp), tint = AskGlass.Ink)
+        Text(if (showQuery) "Ask Cyclone: “$query”" else "Ask Cyclone", color = AskGlass.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = if (titleLines > 1) titleLines + 1 else 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+internal fun v4SearchTitleLines(widthDp: Int, fontScale: Float): Int = when {
+    fontScale >= 1.75f -> 3
+    fontScale >= 1.2f || widthDp in 1..360 -> 2
+    else -> 1
 }
 
 /** The part of the title that matched, in semibold. */
@@ -265,12 +278,12 @@ private fun highlight(title: String, query: String): AnnotatedString {
 }
 
 private fun icon(category: SearchCategory): ImageVector = when (category) {
-    SearchCategory.SETTINGS -> Icons.Rounded.Settings
-    SearchCategory.RUNS -> Icons.Rounded.History
-    SearchCategory.ROUTINES -> Icons.Rounded.Bolt
-    SearchCategory.SKILLS -> Icons.Rounded.AutoAwesome
-    SearchCategory.APPS -> Icons.Rounded.Apps
-    SearchCategory.PROFILES -> Icons.Rounded.Person
+    SearchCategory.SETTINGS -> CycloneIcons.Settings
+    SearchCategory.RUNS -> CycloneIcons.History
+    SearchCategory.ROUTINES -> CycloneIcons.Bolt
+    SearchCategory.SKILLS -> CycloneIcons.AutoAwesome
+    SearchCategory.APPS -> CycloneIcons.Apps
+    SearchCategory.PROFILES -> CycloneIcons.Person
 }
 
 /** Each kind has its own tile colour, so a result's kind is seen before it is read (as Settings' groups are). */

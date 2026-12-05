@@ -19,6 +19,13 @@ import "./styles/tables.css";
 import "./styles/ai.css";
 import "./styles/ports.css";
 import "./styles/fleet.css";
+import "./styles/companion.css";
+import "./styles/workbench.css";
+import "./styles/calm.css";
+import "./styles/phone-workbench.css";
+import "./styles/run-outcomes.css";
+import "./styles/v3-web.css";
+import "./styles/v4-web.css";
 import { GlassApp } from "./app.js";
 import { establishSession, forgetSession } from "./core/session.js";
 import type { SocketLike } from "./services/aiStream.js";
@@ -43,11 +50,13 @@ async function boot(): Promise<void> {
     const code = el("code", "launch-command", "cyclone");
     const body =
       session.reason === "code-rejected"
-        ? "That launch link was already used or has expired. Open Glass again from the launcher."
+        ? "Open Glass again from the Cyclone launcher."
         : session.reason === "gateway-unreachable"
-          ? "Cyclone's local gateway is not running on this PC."
-          : "Open Glass from the launcher so this tab gets a private session with Cyclone on this PC.";
-    const box = emptyState({ icon: "plug", tone: "accent", title: "Open Cyclone Glass", body, action: code });
+          ? "Check Cyclone is running, then open Glass again."
+          : "Use the Cyclone launcher on this PC.";
+    const title = session.reason === "code-rejected" ? "This launch link no longer works"
+      : session.reason === "gateway-unreachable" ? "Couldn’t reach Cyclone on this PC" : "Open Glass from Cyclone";
+    const box = emptyState({ icon: "plug", tone: "accent", title, body, action: code });
     setChildren(root, box);
     return;
   }
@@ -64,6 +73,7 @@ async function boot(): Promise<void> {
     setHash: (hash) => {
       location.hash = hash;
     },
+    replaceHash: (hash) => window.history.replaceState(window.history.state, "", hash),
     onHashChange: (listener) => {
       window.addEventListener("hashchange", listener);
       return () => window.removeEventListener("hashchange", listener);

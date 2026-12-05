@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import com.cyclone.mobile.ui.overlay.glass.GlassToolRow
 import com.cyclone.mobile.ui.overlay.glass.GlassToolTile
 import com.cyclone.mobile.ui.overlay.glass.LocalTiltGlass
@@ -21,19 +23,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.ScreenShare
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,20 +51,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cyclone.mobile.ui.v32.ask.askWhorls
 import com.cyclone.mobile.ui.v32.ask.GlassTier
 import com.cyclone.mobile.ui.v32.ask.askGlass
 
 @Composable
-fun CycloneHomeComposer(seed: Pair<Int, String> = 0 to "", onSubmit: (String) -> Unit) {
+fun CycloneHomeComposer(
+    seed: Pair<Int, String> = 0 to "",
+    presentationOnly: Boolean = false,
+    onSubmit: (String) -> Unit,
+) {
     val context = LocalContext.current
     var text by rememberSaveable { mutableStateOf("") }
     var tools by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    val voice = if (presentationOnly) null else rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
                 text = listOf(text, it).filter(String::isNotBlank).joinToString(" ")
@@ -116,7 +113,7 @@ fun CycloneHomeComposer(seed: Pair<Int, String> = 0 to "", onSubmit: (String) ->
             }
         }
         // The + drawer rises above the Ask bar (never under it), on the same glass as the bar's sheets.
-        androidx.activity.compose.BackHandler(tools) { tools = false }
+        if (!presentationOnly) androidx.activity.compose.BackHandler(tools) { tools = false }
         androidx.compose.animation.AnimatedVisibility(
             visible = tools,
             enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Bottom) + androidx.compose.animation.fadeIn(),
@@ -132,25 +129,25 @@ fun CycloneHomeComposer(seed: Pair<Int, String> = 0 to "", onSubmit: (String) ->
                 CycloneAttachmentTools(
                     onCamera = {
                         tools = false
-                        context.startActivity(
+                        if (!presentationOnly) context.startActivity(
                             Intent(context, com.cyclone.mobile.ui.overlay.OverlayAttachmentActivity::class.java)
                                 .putExtra("camera", true),
                         )
                     },
                     onFiles = {
                         tools = false
-                        context.startActivity(Intent(context, com.cyclone.mobile.ui.overlay.OverlayAttachmentActivity::class.java))
+                        if (!presentationOnly) context.startActivity(Intent(context, com.cyclone.mobile.ui.overlay.OverlayAttachmentActivity::class.java))
                     },
                     onPhotos = {
                         tools = false
-                        context.startActivity(
+                        if (!presentationOnly) context.startActivity(
                             Intent(context, com.cyclone.mobile.ui.overlay.OverlayAttachmentActivity::class.java)
                                 .putExtra("photos", true),
                         )
                     },
                     onShareScreen = {
                         tools = false
-                        com.cyclone.mobile.capture.LiveScreenShare.start(context)
+                        if (!presentationOnly) com.cyclone.mobile.capture.LiveScreenShare.start(context)
                     },
                 )
             }
@@ -189,6 +186,8 @@ fun CycloneHomeComposer(seed: Pair<Int, String> = 0 to "", onSubmit: (String) ->
                                     "Ask Cyclone…",
                                     color = if (askBackdrop != null) com.cyclone.mobile.ui.v32.ask.AskGlass.Muted else SignatureMuted,
                                     style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             field()
@@ -202,7 +201,7 @@ fun CycloneHomeComposer(seed: Pair<Int, String> = 0 to "", onSubmit: (String) ->
                         "Dictate request",
                         onClick = {
                             runCatching {
-                                voice.launch(
+                                voice?.launch(
                                     Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM),
                                 )
@@ -252,13 +251,13 @@ internal fun CycloneAttachmentTools(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CyclonePlusTile(
-                Icons.Rounded.PhotoLibrary,
+                CycloneIcons.PhotoLibrary,
                 "Photos",
                 Modifier.weight(1f),
                 onPhotos ?: onFiles,
             )
             CyclonePlusTile(
-                Icons.Rounded.CameraAlt,
+                CycloneIcons.CameraAlt,
                 "Camera",
                 Modifier.weight(1f),
                 onCamera,
@@ -273,8 +272,8 @@ internal fun CycloneAttachmentTools(
             }
         }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            CycloneAttachmentToolRow(Icons.Rounded.AttachFile, filesLabel, onFiles)
-            CycloneAttachmentToolRow(Icons.Rounded.ScreenShare, "Share screen", onShareScreen)
+            CycloneAttachmentToolRow(CycloneIcons.AttachFile, filesLabel, onFiles)
+            CycloneAttachmentToolRow(CycloneIcons.ScreenShare, "Share screen", onShareScreen)
             extras.forEach { (icon, label) ->
                 CycloneAttachmentToolRow(icon, label) { onExtra(label) }
             }
@@ -293,11 +292,13 @@ private fun CyclonePlusTile(
         GlassToolTile(icon, label, onClick, modifier, minHeight = 104.dp)
         return
     }
+    val tileShape = ContinuousRoundedRectangle(24.dp)
     Surface(
         modifier = modifier
             .heightIn(min = 104.dp)
+            .clip(tileShape)
             .clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
+        shape = tileShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .78f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
@@ -343,7 +344,7 @@ private fun CycloneAttachmentToolRow(
         }
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         Icon(
-            Icons.Rounded.ChevronRight,
+            CycloneIcons.ChevronRight,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,

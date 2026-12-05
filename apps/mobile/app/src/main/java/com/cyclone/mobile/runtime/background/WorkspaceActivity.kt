@@ -1,5 +1,6 @@
 package com.cyclone.mobile.runtime.background
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -10,9 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,7 +76,7 @@ class WorkspaceActivity : ComponentActivity() {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { finish() }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                            Icon(CycloneIcons.ArrowLeftRTL, "Back")
                         }
                         Text("Background task", style = MaterialTheme.typography.titleMedium)
                     }
@@ -121,7 +119,7 @@ class WorkspaceActivity : ComponentActivity() {
                                         apps.getOrNull(selected)?.loadLabel(packageManager)?.toString() ?: "No apps available",
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Icon(Icons.Rounded.ArrowDropDown, null)
+                                    Icon(CycloneIcons.ArrowDropDown, null)
                                 }
                                 DropdownMenu(
                                     expanded = menu,

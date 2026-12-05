@@ -9,18 +9,28 @@ class CycloneVisual42ContractTest {
     @Test fun homeReadsRealReadinessRoutinesAndTaskState() {
         val home = source("CycloneV32App.kt")
         // R6: the profile slider leads Home; readiness is a glass status chip under it.
-        assertTrue(home.contains("ProfileSlider(profiles) { p ->"))
+        val adapter = home.substringAfter("private fun V32HomePage(").substringBefore("internal fun V32HomeContent(")
+        val layout = home.substringAfter("internal fun V32HomeContent(").substringBefore("private fun openSearchResult(")
+        assertTrue(adapter.contains("V32HomeContent("))
+        assertTrue(adapter.contains("onProfile = { p ->"))
+        assertTrue(layout.contains("ProfileSlider(profiles, onProfile)"))
         // Plan 51 K3: a connector entry opens the connector's own screen; everything else opens Profiles.
-        assertTrue(home.contains("else if (!com.cyclone.mobile.connector.ConnectorLauncher.open(context, entry)) onProfiles()"))
-        assertTrue(home.contains("com.cyclone.mobile.ui.v32.ask.AskStatusChip(readinessLabel, positive = false, onClick = onSettings)"))
+        assertTrue(adapter.contains("else if (!com.cyclone.mobile.connector.ConnectorLauncher.open(context, entry)) onProfiles()"))
+        assertTrue(home.contains("com.cyclone.mobile.ui.v32.ask.AskStatusChip(readinessLabel, positive = false, onClick = onReadiness)"))
         assertTrue(home.contains("CyclonePermissionSetup.phoneControlSnapshot(context)"))
         assertTrue(home.contains("AutomationRuntime.store.listAutomations()"))
         assertTrue(home.contains("WorkspaceTasks.state.collectAsState()"))
-        assertTrue(home.contains("takeIf { it.phase != TaskPhase.STOPPED }"))
+        assertTrue(adapter.contains("task?.takeIf { it.phase != TaskPhase.STOPPED }"))
+        val cards = source("InAppGlass.kt")
+        assertTrue(cards.contains("InAppTaskStack(task, homePresentation = true)"))
+        assertFalse(cards.contains("HomeTaskStatusHeader"))
+        assertFalse(cards.contains("Show task controls"))
+        assertTrue(source("CycloneRecentActivity.kt").contains("if (task.phase == TaskPhase.STOPPED) return rest"))
         assertTrue(home.contains("V39AiChatSessionRuntime.pendingRequest = request"))
-        assertTrue(home.contains("InAppTaskStack(current)"))
+        assertTrue(layout.contains("HomeCurrentTaskCard(current)"))
         assertTrue(home.contains("cyclonePageInsets()"))
-        assertTrue(home.contains("AskStatusChip(readinessLabel, positive = false, onClick = onSettings)"))
+        assertTrue(home.contains("setupOnly = com.cyclone.mobile.setup.SetupCard.PHONE_CONTROL.id"))
+        assertTrue(home.contains("HomePhoneControlCopy.action(ready)"))
         assertTrue(home.contains("ProfileRescueBar()"))
         assertFalse(home.contains("Your phone, simplified"))
         assertFalse(home.contains("Button(onClick = onAi"))
@@ -33,7 +43,7 @@ class CycloneVisual42ContractTest {
         assertTrue(home.contains("private fun HomeRoutineRow"))
         assertTrue(home.contains("CycloneAppIcon(routine.appPackages.firstOrNull()"))
         assertTrue(home.contains("routine.v32TriggerSummary()"))
-        assertTrue(home.contains("Icons.Rounded.ChevronRight"))
+        assertTrue(home.contains("CycloneIcons.ChevronRight"))
     }
 
     @Test fun taskCardIsOnePhysicalObjectWithExactTaskProjection() {
@@ -45,7 +55,7 @@ class CycloneVisual42ContractTest {
         assertTrue(panel.contains("TaskFollowUpAction.TAKE_OVER"))
         assertTrue(panel.contains("TaskFollowUpAction.CONTINUE"))
         assertTrue(panel.contains("TaskFollowUpAction.RUN_AGAIN"))
-        assertTrue(panel.contains(".border(.8.dp, outline, RoundedCornerShape(CycloneConversationTokens.taskRadius))"))
+        assertTrue(panel.contains(".border(.8.dp, outline, ContinuousRoundedRectangle(CycloneConversationTokens.taskRadius))"))
         assertTrue(panel.contains("CycloneSignatureCard("))
         assertTrue(panel.contains("progressExpanded"))
         assertTrue(panel.contains("CycloneConversationTokens.taskRadius"))
@@ -63,7 +73,7 @@ class CycloneVisual42ContractTest {
         assertTrue(nav.contains("horizontalInset = 4.dp"))
         assertFalse(nav.contains("NavigationBar("))
         assertFalse(nav.contains("Modifier.height(74.dp)"))
-        assertTrue(nav.contains("ic_cyclone_ai_42"))
+        assertTrue(nav.contains("CycloneIcons.MessageCircle"))
     }
 
     @Test fun segmentedControlUsesOneCompactTrayAndInsetMovingLens() {

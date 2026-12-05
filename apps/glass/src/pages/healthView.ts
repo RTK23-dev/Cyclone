@@ -64,7 +64,10 @@ export function createHealthView(ctx: GlassContext, say: (text: string, tone?: "
   const phonesBox = el("div", "hl-phones");
   const notifyBox = card("cc-card hl-notify");
   const weekBox = el("div", "hl-week");
-  element.append(summary, alertsBox, phonesBox, notifyBox, weekBox);
+  const freshness = el("p", "muted v4-health-stale");
+  freshness.setAttribute("role", "status");
+  freshness.hidden = true;
+  element.append(freshness, alertsBox, phonesBox, summary, notifyBox, weekBox);
   let data: FleetHealth | null = null;
   let error: { code?: string; message: string } | null = null;
   let destroyed = false;
@@ -98,6 +101,8 @@ export function createHealthView(ctx: GlassContext, say: (text: string, tone?: "
   }
 
   function render(): void {
+    freshness.hidden = !(data && error);
+    freshness.textContent = data && error ? "Showing last known health. Refresh didn’t finish." : "";
     if (!data && !error) {
       setChildren(phonesBox, loadingState("Reading your phones' health…"));
       return;
@@ -123,7 +128,8 @@ export function createHealthView(ctx: GlassContext, say: (text: string, tone?: "
     const quarantined = d.phones.filter((p) => p.quarantined).length;
     const behind = d.phones.filter((p) => p.behind).length;
     setChildren(summary,
-      statTile("Phones online", `${online} of ${d.phones.length}`, d.phones.length && online < d.phones.length ? "warning" : "success"),
+      statTile(error ? "Last reported online" : "Phones online", d.phones.length ? `${online} of ${d.phones.length}` : "—",
+        !d.phones.length || error ? "neutral" : online < d.phones.length ? "warning" : "success"),
       statTile("Alerts", String(needs), needs ? "danger" : "neutral"),
       statTile("In quarantine", String(quarantined), quarantined ? "danger" : "neutral"),
       statTile("Behind on updates", String(behind), behind ? "warning" : "neutral"),
@@ -132,7 +138,7 @@ export function createHealthView(ctx: GlassContext, say: (text: string, tone?: "
 
   function renderAlerts(d: FleetHealth): void {
     if (!d.alerts.length) {
-      setChildren(alertsBox, el("p", "nm-muted hl-calm", "No alerts. Every phone the Command Center knows looks fit to work."));
+      setChildren(alertsBox, d.phones.length ? el("p", "nm-muted hl-calm", error ? "No alerts in the last report." : "No alerts reported.") : null);
       return;
     }
     const box = card("cc-card hl-alert-card");
@@ -177,7 +183,7 @@ export function createHealthView(ctx: GlassContext, say: (text: string, tone?: "
     head.append(el("strong", undefined, p.name));
     if (p.quarantined) head.append(chip("Quarantine", "danger"));
     else if (!p.online) head.append(chip("Offline", "warning"));
-    else head.append(chip("Online", "success"));
+    else head.append(chip(error ? "Last known online" : "Online", error ? "neutral" : "success"));
     if (p.behind) head.append(chip("Update", "warning"));
     box.append(head);
     const f = p.facts;
@@ -194,7 +200,7 @@ export function createHealthView(ctx: GlassContext, say: (text: string, tone?: "
     if (f.batteryUnrestricted === false) fact("Battery use", "Android may stop Cyclone (battery optimised)", true);
     if (f.notifications === false) fact("Notifications", "Off: this phone can't show alerts", true);
     fact("This week", rateLabel(p.week.runs, p.week.succeeded) + (p.week.infrastructure ? ` · ${p.week.infrastructure} phone trouble` : ""));
-    fact("Last seen", p.online ? "Now" : p.lastSeenMs ? relativeTime(p.lastSeenMs) : "—");
+    fact("Last seen", p.online && !error ? "Now" : p.lastSeenMs ? relativeTime(p.lastSeenMs) : "—");
     box.append(facts);
     if (p.quarantined && p.quarantineReason) box.append(el("p", "nm-warn", p.quarantineReason));
     else if (p.infraStreak > 0) {

@@ -1,54 +1,83 @@
 /** Settings: connection facts. Connecting and disconnecting phones lives in Devices. */
 import type { GlassContext } from "../app.js";
 import { deviceReadiness } from "../services/devices.js";
-import { el } from "../ui/dom.js";
+import { el, setChildren } from "../ui/dom.js";
 import { actionButton, card, chip, keyValue, pageHeader } from "../ui/components.js";
 import type { GlassPage } from "./page.js";
 
 export function createSettingsPage(ctx: GlassContext): GlassPage {
   const element = el("div", "page page-settings");
+  let current = ctx;
+  let refreshing = false;
   const refresh = actionButton("Refresh", { icon: "refresh" });
-  refresh.addEventListener("click", () => void ctx.refreshDevices());
-  element.append(pageHeader("Settings", "How Glass is connected to Cyclone on this PC.", [refresh]));
+  refresh.addEventListener("click", async () => {
+    if (refreshing) return;
+    refreshing = true;
+    const label = refresh.querySelector(".btn-label");
+    if (label) label.textContent = "Refreshing…";
+    refresh.setAttribute("aria-busy", "true");
+    try {
+      await current.refreshDevices();
+    } finally {
+      refreshing = false;
+      if (label) label.textContent = "Refresh";
+      refresh.removeAttribute("aria-busy");
+    }
+  });
+  element.append(pageHeader("Settings", undefined, [refresh]));
 
   const connection = card();
-  connection.append(el("h2", "card-title", "Connection"));
-  connection.append(
-    keyValue([
-      ["Glass", ctx.version],
-      ["Gateway", ctx.devicesError ? chip(ctx.devicesError.code === "SESSION_EXPIRED" ? "Session ended" : "Not answering", "danger") : chip("Connected", "success")],
-      ["Served from", ctx.client.baseUrl || "this PC (127.0.0.1)"],
-      ["Intelligence", "None in Glass. Cyclone Mobile runs every decision."],
-    ]),
-  );
+  const connectionValues = el("div", "settings-connection-values");
+  connection.append(el("h2", "card-title", "This PC"), connectionValues);
+
+  const tech = el("details", "v3-settings-technical");
+  const techValues = el("div", "settings-diagnostics-values");
+  tech.append(el("summary", "v3-disclosure-label", "Build and diagnostics"), techValues);
 
   const phones = card();
-  phones.append(el("h2", "card-title", "Phones"));
-  if (!ctx.devices.length) {
-    phones.append(el("p", "muted", ctx.devicesError ? "Unavailable while the gateway is not answering." : "No phone connected."));
-  } else {
+  const phoneFacts = el("div", "settings-phone-facts");
+  const open = actionButton("Open Devices", { icon: "plug" });
+  open.addEventListener("click", () => current.navigate({ name: "devices" }));
+  phones.append(el("h2", "card-title", "Phones"), phoneFacts, open);
+
+  let lastRead = "";
+  function renderConnection(): void {
+    const assessed = current.devices.map((device) => ({ device, readiness: deviceReadiness(device) }));
+    const signature = JSON.stringify([current.devicesError?.code, current.version, current.client.baseUrl,
+      assessed.map(({ device, readiness }) => [device.id, device.name, device.model, device.connectionLabel, device.mobileVersion, device.state, device.sessionReady, readiness.ready, readiness.ready ? "" : readiness.reason])]);
+    if (signature === lastRead) return;
+    lastRead = signature;
+    setChildren(connectionValues, keyValue([
+      ["Gateway", current.devicesError ? chip(current.devicesError.code === "SESSION_EXPIRED" ? "Session ended" : "Not answering", "danger") : chip("Connected", "success")],
+      ["Intelligence", "None in Glass. Cyclone Mobile runs every decision."],
+    ]));
+    setChildren(techValues, keyValue([
+      ["Glass", current.version],
+      ["Served from", current.client.baseUrl || "this PC (127.0.0.1)"],
+      ...current.devices.map((device): [string, string] => [device.name, device.mobileVersion ? `Cyclone ${device.mobileVersion}` : "Version unknown"]),
+    ]));
+    if (!assessed.length) {
+      setChildren(phoneFacts, el("p", "muted", current.devicesError ? "Unavailable while the gateway is not answering." : "No phone connected."));
+      return;
+    }
     const list = el("ul", "device-list");
-    for (const device of ctx.devices) {
-      const readiness = deviceReadiness(device);
+    for (const { device, readiness } of assessed) {
       const row = el("li", "device-row");
       const names = el("div", "device-names");
       names.append(el("span", "device-name", device.name), el("span", "muted", device.connectionLabel || device.model));
       row.append(
         names,
-        chip(device.mobileVersion ? `Cyclone ${device.mobileVersion}` : "Version unknown", "neutral"),
-        chip(readiness.ready ? "Ready" : readiness.reason.replace("-", " "), readiness.ready ? "success" : "warning"),
+        chip(readiness.ready ? (device.sessionReady ? "Ready" : "Paired · session unconfirmed")
+          : device.state === "UNAUTHORIZED" ? "Confirm on the phone"
+          : ({ disconnected: "Phone offline", "needs-update": "Update required", connecting: "Reconnecting",
+               unpaired: "Not connected", "version-unknown": "Waiting for Cyclone" } as const)[readiness.reason],
+          readiness.ready && device.sessionReady ? "success" : "warning"),
       );
       list.append(row);
     }
-    phones.append(list);
+    setChildren(phoneFacts, list);
   }
-
-  const pairing = card();
-  pairing.append(el("h2", "card-title", "Connecting phones"));
-  pairing.append(el("p", "muted", "Connect and disconnect phones in Devices: Glass shows a code, you tap Allow on the phone."));
-  const open = actionButton("Open Devices", { icon: "plug" });
-  open.addEventListener("click", () => ctx.navigate({ name: "devices" }));
-  pairing.append(open);
+  renderConnection();
 
   const safety = card("safety-card");
   safety.append(el("h2", "card-title", "Safety"));
@@ -60,11 +89,11 @@ export function createSettingsPage(ctx: GlassContext): GlassPage {
     ]),
   );
   const guarded = actionButton("See what Cyclone never presses", { icon: "shield" });
-  guarded.addEventListener("click", () => ctx.navigate({ name: "knowledge" }));
+  guarded.addEventListener("click", () => current.navigate({ name: "knowledge" }));
   safety.append(guarded);
 
-  const keys = card("keys-card");
-  keys.append(el("h2", "card-title", "Keyboard"));
+  const keys = el("details", "keys-card v4-settings-disclosure");
+  keys.append(el("summary", "v3-disclosure-label", "Keyboard shortcuts"));
   keys.append(
     keyValue([
       ["g then h / d / a / r", "Home, Devices, Apps, Runs"],
@@ -73,6 +102,14 @@ export function createSettingsPage(ctx: GlassContext): GlassPage {
     ]),
   );
 
-  element.append(connection, phones, pairing, safety, keys);
-  return { element, destroy() {} };
+  const groups = el("div", "preferences-groups");
+  const group = (title: string, ...cards: HTMLElement[]) => {
+    const section = el("section", "preferences-group");
+    section.setAttribute("aria-label", title);
+    section.append(el("h2", "workbench-section-title", title), ...cards);
+    return section;
+  };
+  groups.append(group("Connections", connection, phones, tech), group("Safety and controls", safety, keys));
+  element.append(groups);
+  return { element, update(next) { current = next; renderConnection(); }, destroy() {} };
 }

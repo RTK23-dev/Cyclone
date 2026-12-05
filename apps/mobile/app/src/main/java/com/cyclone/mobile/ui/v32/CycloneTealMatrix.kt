@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -23,12 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -165,7 +161,7 @@ internal fun CycloneMatrixCard(
     contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = ContinuousRoundedRectangle(cornerRadius)
     CycloneSignatureGlass(
         modifier = modifier
             .clip(shape)
@@ -208,11 +204,11 @@ internal fun CycloneMatrixIconTile(
     Box(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(size * .32f))
+            .clip(ContinuousRoundedRectangle(size * .32f))
             .background(
                 Brush.verticalGradient(listOf(tint.copy(alpha = .20f), TealMatrix.Tile.copy(alpha = .75f))),
             )
-            .border(.7.dp, tint.copy(alpha = .30f), RoundedCornerShape(size * .32f)),
+            .border(.7.dp, tint.copy(alpha = .30f), ContinuousRoundedRectangle(size * .32f)),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -238,7 +234,7 @@ internal fun CycloneMatrixQuickAction(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(ContinuousRoundedRectangle(18.dp))
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick),
         textured = false,
         cornerRadius = 18.dp,
@@ -271,7 +267,7 @@ internal fun CycloneMatrixCheck(modifier: Modifier = Modifier, size: Dp = 24.dp)
         modifier.size(size).clip(CircleShape).background(TealMatrix.Success.copy(alpha = .92f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Check, null, Modifier.size(size * .66f), tint = TealMatrix.Deep)
+        Icon(CycloneIcons.Check, null, Modifier.size(size * .66f), tint = TealMatrix.Deep)
     }
 }
 
@@ -284,7 +280,7 @@ internal fun CycloneMatrixAttention(modifier: Modifier = Modifier, size: Dp = 24
             .border(1.2.dp, TealMatrix.Attention, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.PriorityHigh, null, Modifier.size(size * .6f), tint = TealMatrix.Attention)
+        Icon(CycloneIcons.PriorityHigh, null, Modifier.size(size * .6f), tint = TealMatrix.Attention)
     }
 }
 
@@ -333,7 +329,7 @@ internal fun CycloneMatrixAppBar(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (back) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Menu,
+                if (back) CycloneIcons.ArrowLeftRTL else CycloneIcons.Menu,
                 null,
                 Modifier.size(22.dp),
                 tint = TealMatrix.Ink,
@@ -376,7 +372,7 @@ internal fun CycloneMatrixSectionHeader(title: String, actionLabel: String? = nu
             Text(
                 actionLabel,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(ContinuousRoundedRectangle(10.dp))
                     .clickable(role = Role.Button, onClick = onAction)
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 6.dp, vertical = 13.dp),

@@ -14,13 +14,14 @@ export function tunnelTone(state: TunnelStatus["state"]): "success" | "warning" 
 }
 
 export function tunnelLabel(state: TunnelStatus["state"]): string {
-  return { running: "Running", degraded: "Needs attention", starting: "Starting", stopped: "Off", unknown: "Unknown" }[state];
+  return { running: "Running", degraded: "Needs attention", starting: "Starting", stopped: "Off", unknown: "Status unavailable" }[state];
 }
 
 export function createRemotePage(ctx: GlassContext): GlassPage {
   const element = el("div", "page page-remote");
   const body = el("div", "pc-body");
   const notice = el("p", "pc-notice");
+  notice.setAttribute("role", "status");
   let status: TunnelStatus | null = null;
   let busy = false;
   let destroyed = false;
@@ -57,16 +58,11 @@ export function createRemotePage(ctx: GlassContext): GlassPage {
   function render(): void {
     if (!status) return;
     const s = status;
-    const main = card("pc-card");
-    main.append(el("h2", "card-title", "Tunnel"));
-    main.append(
-      keyValue([
-        ["State", chip(tunnelLabel(s.state), tunnelTone(s.state))],
-        ["MCP address for ChatGPT", s.mcpUrl ?? "Start the tunnel to get one."],
-        ["Token", s.tokenLast4 ? `…${s.tokenLast4}` : "Made when the tunnel first starts"],
-        ["On this PC", s.localMcpUrl],
-      ]),
-    );
+    const main = card("pc-card v4-access-current");
+    const running = s.state === "running" || s.state === "degraded";
+    const access = el("header", "v4-access-head");
+    access.append(el("h2", "card-title", "Connection"), chip(tunnelLabel(s.state), tunnelTone(s.state)));
+    main.append(access);
     const mode = segmented<TunnelMode>(
       [
         { id: "readonly", label: "Read only" },
@@ -78,18 +74,21 @@ export function createRemotePage(ctx: GlassContext): GlassPage {
     main.append(el("p", "muted", "Read only lets the chat look at the phone. Full control lets it act; pay, send and delete still ask you on the phone."), mode.element);
 
     const actions = el("div", "pc-actions");
-    const running = s.state === "running" || s.state === "degraded";
-    const start = actionButton(running ? "Restart" : "Start", { icon: "play", variant: "primary" });
+    const start = actionButton(running ? "Restart" : "Start", { icon: "play", variant: s.state === "stopped" ? "primary" : "ghost" });
     start.addEventListener("click", () => void run(running ? "Restarting" : "Starting", () => tunnel.start(ctx.client, s.mode)));
-    const stop = actionButton("Stop", { icon: "stop" });
+    const stop = actionButton("Stop", { icon: "stop", variant: running ? "primary" : "ghost" });
     stop.disabled = !running;
     stop.addEventListener("click", () => void run("Stopping", () => tunnel.stop(ctx.client)));
     const copyUrl = actionButton("Copy address", { icon: "download" });
     copyUrl.disabled = !s.mcpUrl;
     copyUrl.addEventListener("click", () => void copyText(s.mcpUrl ?? "").then((ok) => say(ok ? "Address copied." : "Your browser blocked copying; select the address instead.", ok ? "ok" : "error")));
     for (const b of [start, stop]) b.disabled = b.disabled || busy;
-    actions.append(start, stop, copyUrl);
-    main.append(actions);
+    actions.append(...(running ? [stop, copyUrl, start] : [start, stop, copyUrl]));
+    main.append(actions, keyValue([["MCP address for ChatGPT", s.mcpUrl ?? (s.state === "stopped" ? "Start the tunnel to get one." : "Address not available.")]]));
+    const specifics = el("details", "v4-settings-disclosure");
+    specifics.append(el("summary", "v3-disclosure-label", "Connection details"),
+      keyValue([["Token ending", s.tokenLast4 ? `…${s.tokenLast4}` : "Not available"], ["On this PC", s.localMcpUrl]]));
+    main.append(specifics);
 
     const secret = card("pc-card");
     secret.append(el("h2", "card-title", "Token"));

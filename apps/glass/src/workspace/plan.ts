@@ -1,3 +1,4 @@
+import { iconSlot, paintLabeledIcon, REFERENCE_ICON } from "../ui/icons.js";
 /**
  * A plan board inside a page (plan 33, C5): cards in To do, Doing and Done, seen as a board, a table or a calendar.
  * Cards link to phones, routines, skills, accounts and other pages, and a card can be sent to a phone as a Command
@@ -6,7 +7,7 @@
 import type { GlassContext } from "../app.js";
 import { command, looksSecret, taskStatusLabel } from "../services/command.js";
 import {
-  KIND_ICON, KIND_LABEL, STATUS_LABEL, itemsByStatus, monthGrid, newId, sameDay, searchDirectory,
+  KIND_LABEL, STATUS_LABEL, itemsByStatus, monthGrid, newId, sameDay, searchDirectory,
   type Block, type DirectoryEntry, type PlanItem, type PlanLayout, type PlanStatus, type Ref,
 } from "../services/pages.js";
 import { el, setChildren } from "../ui/dom.js";
@@ -73,8 +74,8 @@ export function createPlanView(ctx: GlassContext, initial: Board, change: (next:
 
   function chips(item: PlanItem): HTMLElement {
     const wrap = el("span", "ws-chips");
-    for (const ref of item.refs) wrap.append(el("span", "ws-ref-chip", `${KIND_ICON[ref.kind]} ${ref.label}`));
-    if (item.taskId) wrap.append(el("span", "ws-ref-chip ws-task-chip", `▶️ ${taskStates[item.taskId] ?? "Task"}`));
+    for (const ref of item.refs) { const refChip = el("span", "ws-ref-chip"); paintLabeledIcon(refChip, REFERENCE_ICON[ref.kind], ref.label); wrap.append(refChip); }
+    if (item.taskId) { const task = el("span", "ws-ref-chip ws-task-chip"); paintLabeledIcon(task, "play", taskStates[item.taskId] ?? "Task"); wrap.append(task); }
     return wrap;
   }
 
@@ -91,7 +92,7 @@ export function createPlanView(ctx: GlassContext, initial: Board, change: (next:
     node.setAttribute("aria-label", `Open card ${item.title || "Untitled"}`);
     node.append(el("div", "ws-card-title", item.title || "Untitled"));
     const meta = el("div", "ws-card-meta");
-    if (item.due) meta.append(el("span", "ws-due", `📅 ${dueLabel(item.due)}`));
+    if (item.due) { const due = el("span", "ws-due"); paintLabeledIcon(due, "calendar", dueLabel(item.due)); meta.append(due); }
     meta.append(chips(item));
     node.append(meta);
     node.addEventListener("click", () => {
@@ -158,10 +159,12 @@ export function createPlanView(ctx: GlassContext, initial: Board, change: (next:
     const links = el("div", "ws-card-links");
     for (const ref of item.refs) {
       const c = el("span", "ws-ref-chip");
-      const openRef = el("button", "ws-chip-open", `${KIND_ICON[ref.kind]} ${ref.label}`);
+      const openRef = el("button", "ws-chip-open");
+      paintLabeledIcon(openRef, REFERENCE_ICON[ref.kind], ref.label);
       openRef.type = "button";
       openRef.addEventListener("click", () => ctx.navigate(routeOfRef(ref)));
-      const drop = el("button", "ws-chip-x", "×");
+      const drop = el("button", "ws-chip-x");
+      drop.append(iconSlot("span", "", "close"));
       drop.type = "button";
       drop.setAttribute("aria-label", `Unlink ${ref.label}`);
       drop.addEventListener("click", () => setItem(item.id, { refs: item.refs.filter((r) => !(r.kind === ref.kind && r.id === ref.id)) }));
@@ -180,7 +183,7 @@ export function createPlanView(ctx: GlassContext, initial: Board, change: (next:
       setChildren(found, ...hits.map((e) => {
         const b = el("button", "ws-picker-row");
         b.type = "button";
-        b.append(el("span", undefined, KIND_ICON[e.ref.kind]), el("span", "ws-picker-label", e.ref.label), el("span", "ws-picker-kind", KIND_LABEL[e.ref.kind]));
+        b.append(iconSlot("span", "", REFERENCE_ICON[e.ref.kind]), el("span", "ws-picker-label", e.ref.label), el("span", "ws-picker-kind", KIND_LABEL[e.ref.kind]));
         b.addEventListener("click", () => {
           if (item.refs.length >= 10 || item.refs.some((r) => r.kind === e.ref.kind && r.id === e.ref.id)) return;
           setItem(item.id, { refs: [...item.refs, e.ref] });
@@ -196,7 +199,8 @@ export function createPlanView(ctx: GlassContext, initial: Board, change: (next:
     linkBox.append(link, found);
     const actions = el("div", "ws-card-actions");
     if (item.taskId) {
-      const openTask = el("button", "ws-new", `▶️ Task: ${taskStates[item.taskId] ?? "open it"}`);
+      const openTask = el("button", "ws-new");
+      paintLabeledIcon(openTask, "play", `Task: ${taskStates[item.taskId] ?? "open it"}`);
       openTask.type = "button";
       openTask.addEventListener("click", () => ctx.navigate({ name: "command", tab: "tasks" }));
       actions.append(openTask);

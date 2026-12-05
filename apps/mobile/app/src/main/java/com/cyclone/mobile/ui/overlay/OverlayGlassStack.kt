@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.overlay
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.shrinkVertically
@@ -19,6 +20,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,10 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -207,19 +206,19 @@ internal fun GlassSpinner(size: Int = 14, color: Color = GlassTeal) {
 }
 
 @Composable
-private fun StatusChip(state: CycloneTaskVisualState) {
+private fun StatusChip(state: CycloneTaskVisualState, label: String? = null) {
     Row(
         Modifier.height(30.dp).background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(15.dp)).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        val color = if (state == CycloneTaskVisualState.ACTION_NEEDED || state == CycloneTaskVisualState.FAILED) GlassWarm else GlassTeal
+        val color = if (label != null || state == CycloneTaskVisualState.ACTION_NEEDED || state == CycloneTaskVisualState.FAILED) GlassWarm else GlassTeal
         when (state) {
-            CycloneTaskVisualState.WORKING -> GlassSpinner()
-            CycloneTaskVisualState.DONE -> Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = color)
+            CycloneTaskVisualState.WORKING -> if (label == null) GlassSpinner() else Unit
+            CycloneTaskVisualState.DONE -> Icon(CycloneIcons.Check, null, Modifier.size(16.dp), tint = color)
             else -> Unit
         }
-        Text(OverlayGlassCopy.chip(state), color = color, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(label ?: OverlayGlassCopy.chip(state), color = color, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -287,7 +286,10 @@ private fun OverlayQuestion(moment: OwnerMoment) {
 
 /** A capsule button on the glass: teal when primary, soft dark otherwise; lit edge and press glow like the rest. */
 @Composable
-internal fun GlassCapsuleButton(label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun GlassCapsuleButton(
+    label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, wrapLabel: Boolean = false,
+) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier.heightIn(min = 44.dp)
@@ -296,11 +298,12 @@ internal fun GlassCapsuleButton(label: String, primary: Boolean, onClick: () -> 
             .background(if (primary) GlassTeal.copy(alpha = if (enabled) 1f else 0.45f) else Color.White.copy(alpha = 0.08f))
             .litRim(cornerRadius = 22.dp)
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 20.dp, vertical = if (wrapLabel) 6.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (primary) Color(0xFF052528) else GlassInk, fontSize = 15.sp,
-            fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+            fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold,
+            textAlign = TextAlign.Center, maxLines = if (wrapLabel) Int.MAX_VALUE else 1)
     }
 }
 
@@ -409,7 +412,7 @@ private fun AppTrailStrip(apps: List<String>, modifier: Modifier = Modifier, onC
 @Composable
 private fun CollapseButton(onMinimize: () -> Unit) {
     GlassRoundButton("Make smaller", onMinimize, size = 40.dp) {
-        Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(22.dp), tint = GlassInk)
+        Icon(CycloneIcons.KeyboardArrowDown, null, Modifier.size(22.dp), tint = GlassInk)
     }
 }
 
@@ -435,12 +438,17 @@ internal fun GlassCard(content: @Composable () -> Unit) {
  */
 @Composable
 internal fun OverlayWorkCard(task: WorkspaceTaskUi, diversion: PlanDiversion? = null, thinking: Boolean = false, onMinimize: () -> Unit) =
-    WorkCard(task, diversion, appsOpen = false, onMinimize = onMinimize, thinking = thinking)
+    OverlayWorkCard(task, diversion, thinking, statusLabel = null, onMinimize = onMinimize)
+
+@Composable
+internal fun OverlayWorkCard(task: WorkspaceTaskUi, diversion: PlanDiversion? = null, thinking: Boolean = false, statusLabel: String?, onMinimize: () -> Unit) =
+    WorkCard(task, diversion, appsOpen = false, onMinimize = onMinimize, thinking = thinking, statusLabel = statusLabel)
 
 /** The working card itself; [appsOpen] starts it with the app strip fanned out (previews). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WorkCard(task: WorkspaceTaskUi, diversion: PlanDiversion?, appsOpen: Boolean, onMinimize: () -> Unit, historyOpen: Boolean = false,
-                      thinking: Boolean = false) {
+                      thinking: Boolean = false, statusLabel: String? = null) {
     val context = LocalContext.current
     val snapshot = remember(task) { TaskPresentationProjector.project(task) }
     // The app it is in now: the main screen's app when the task works on the screen, its own app when it works in the
@@ -455,7 +463,7 @@ internal fun WorkCard(task: WorkspaceTaskUi, diversion: PlanDiversion?, appsOpen
         // The apps it works in, stacked with depth at the top right, say what the card is about: no title line.
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = snapshot.title },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatusChip(state)
+            StatusChip(state, statusLabel)
             Spacer(Modifier.weight(1f))
             AnimatedVisibility(!trailOpen, enter = fadeIn(), exit = fadeOut()) {
                 DepthAppStack(apps, onClick = if (apps.size > 1) ({ trailOpen = true }) else null)
@@ -492,10 +500,17 @@ internal fun WorkCard(task: WorkspaceTaskUi, diversion: PlanDiversion?, appsOpen
                 val takeOver = TaskFollowUpAction.TAKE_OVER in snapshot.followUps
                 val done = TaskFollowUpAction.CONTINUE in snapshot.followUps
                 val autofill = TaskFollowUpAction.AUTOFILL in snapshot.followUps
-                if (takeOver || done || autofill) Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (autofill) GlassCapsuleButton("Autofill", true, { TaskCommands.send(context, task.taskId, TaskCommand.Autofill) })
-                    if (done) GlassCapsuleButton("I'm done", !autofill, { TaskCommands.send(context, task.taskId, TaskCommand.Done) })
-                    if (takeOver) GlassCapsuleButton("Take over", false, { TaskCommands.send(context, task.taskId, TaskCommand.TakeOver) })
+                if (takeOver || done || autofill) FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (autofill) GlassCapsuleButton("Autofill", true,
+                        { TaskCommands.send(context, task.taskId, TaskCommand.Autofill) }, wrapLabel = true)
+                    if (done) GlassCapsuleButton("I'm done", !autofill,
+                        { TaskCommands.send(context, task.taskId, TaskCommand.Done) }, wrapLabel = true)
+                    if (takeOver) GlassCapsuleButton("Take over", false,
+                        { TaskCommands.send(context, task.taskId, TaskCommand.TakeOver) }, wrapLabel = true)
                 }
             }
             else -> {
@@ -563,7 +578,7 @@ internal const val CY_CARD_DP = 34
 private fun StepRow(label: String, current: Boolean) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-            if (current) GlassSpinner(12) else Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = GlassTeal)
+            if (current) GlassSpinner(12) else Icon(CycloneIcons.Check, null, Modifier.size(16.dp), tint = GlassTeal)
         }
         Text(OverlayGlassCopy.label(label), color = if (current) GlassInk else GlassMuted, fontSize = 14.5.sp,
             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -588,7 +603,7 @@ private fun OutcomeHistory(outcome: String, milestones: List<TaskPresentationMil
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(outcome, Modifier.weight(1f, fill = false), color = GlassInk, fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp)
-        if (steps.isNotEmpty()) Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(20.dp).graphicsLayer { rotationZ = turn }, tint = GlassMuted)
+        if (steps.isNotEmpty()) Icon(CycloneIcons.KeyboardArrowDown, null, Modifier.size(20.dp).graphicsLayer { rotationZ = turn }, tint = GlassMuted)
     }
     AnimatedVisibility(open && steps.isNotEmpty(), enter = OverlayMotion.unfold(), exit = OverlayMotion.fold()) {
         Column(
@@ -604,8 +619,8 @@ private fun OutcomeHistory(outcome: String, milestones: List<TaskPresentationMil
                 Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(18.dp).clip(CircleShape).background(Color(0xFF15171A)), contentAlignment = Alignment.Center) {
-                        if (stopped) Icon(Icons.Rounded.Close, null, Modifier.size(12.dp), tint = GlassWarm)
-                        else Icon(Icons.Rounded.Check, null, Modifier.size(12.dp), tint = GlassTeal)
+                        if (stopped) Icon(CycloneIcons.Close, null, Modifier.size(12.dp), tint = GlassWarm)
+                        else Icon(CycloneIcons.Check, null, Modifier.size(12.dp), tint = GlassTeal)
                     }
                     Text(step.label, color = if (stopped) GlassInk else GlassMuted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -811,7 +826,7 @@ internal fun WhisperCapsule(
  * the message itself large and bright, then Send / Change / Not now. Other moments keep the owner card's own bodies.
  */
 @Composable
-internal fun OverlayOwnerCard(moment: OwnerMoment) {
+internal fun OverlayOwnerCard(moment: OwnerMoment, statusLabel: String? = null) {
     val context = LocalContext.current
     val apps = remember(moment.taskId) { TaskAppTrail.of(moment.taskId) }
     GlassCard {
@@ -820,12 +835,12 @@ internal fun OverlayOwnerCard(moment: OwnerMoment) {
             // Alpha.139: Cy looks up at you beside "Needs you" (waving: it waits for your answer).
             val cy by com.cyclone.mobile.ui.overlay.cy.CyLook.enabled.collectAsState()
             if (cy) com.cyclone.mobile.ui.overlay.cy.Cy(com.cyclone.mobile.ui.overlay.cy.CyMood.ASK, 26.dp)
-            StatusChip(CycloneTaskVisualState.ACTION_NEEDED)
+            StatusChip(CycloneTaskVisualState.ACTION_NEEDED, statusLabel)
             Spacer(Modifier.weight(1f))
             DepthAppStack(apps, onClick = null)
             moment.dismissal?.let { dismissal ->
                 GlassRoundButton(dismissal.label, { TaskCommands.send(context, moment.taskId, dismissal.command) }, size = 40.dp) {
-                    Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = GlassInk)
+                    Icon(CycloneIcons.Close, null, Modifier.size(20.dp), tint = GlassInk)
                 }
             }
         }

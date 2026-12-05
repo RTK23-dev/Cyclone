@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { installMiniDom } from "./helpers/mini-dom.mjs";
 import { GlassApp } from "../.test-dist/app.js";
 import { GatewayClient } from "../.test-dist/services/gateway.js";
+import { flush } from "./helpers/fakeGateway.mjs";
 
 const READY = { deviceId: "d1", name: "Pixel 8", state: "READY", paired: true, planes: { aiTrust: "TRUSTED" }, mobileVersion: "5.0.0-alpha.7.dev1" };
 
-function start({ devices = [READY], hash = "#/apps", fail = null } = {}) {
+function start({ devices = [READY], hash = "#/apps", fail = null, catalog = [], replaceMode = "normal" } = {}) {
   installMiniDom();
   const root = document.createElement("div");
   const location = { hash };
@@ -17,7 +18,7 @@ function start({ devices = [READY], hash = "#/apps", fail = null } = {}) {
     fetch: async (url) => {
       if (fail) return new Response(JSON.stringify(fail.body ?? {}), { status: fail.status });
       if (url === "/v1/fleet") return new Response(JSON.stringify({ devices }), { status: 200 });
-      if (/^\/v1\/devices\/d[12]\/apps$/.test(url)) return new Response(JSON.stringify({ apps: [], truncated: false }), { status: 200 });
+      if (/^\/v1\/devices\/d[12]\/apps$/.test(url)) return new Response(JSON.stringify({ apps: catalog, truncated: false }), { status: 200 });
       return new Response(JSON.stringify({ detail: { code: "NOT_FOUND", message: url } }), { status: 404 });
     },
   });
@@ -30,6 +31,10 @@ function start({ devices = [READY], hash = "#/apps", fail = null } = {}) {
     setHash: (h) => {
       location.hash = h;
       listeners.forEach((fn) => fn());
+    },
+    replaceHash: (h) => {
+      if (replaceMode === "throws") throw new DOMException("Too many updates", "SecurityError");
+      if (replaceMode !== "ignored") location.hash = h;
     },
     onHashChange: (fn) => {
       listeners.push(fn);
@@ -46,7 +51,8 @@ test("shell renders brand, phone picker and nav, and marks the active section", 
   await app.start();
   assert.match(root.textContent, /Cyclone Glass/);
   assert.match(root.textContent, /1\.0\.0-alpha\.1/);
-  assert.match(root.querySelector(".device-picker").textContent, /Cyclone 5\.0\.0-alpha\.7\.dev1/);
+  assert.match(root.querySelector(".device-picker").textContent, /Connected/);
+  assert.doesNotMatch(root.querySelector(".device-picker").textContent, /alpha/);
   const active = root.querySelector(".nav-item.active");
   assert.equal(active.dataset.section, "apps");
   assert.match(root.querySelector(".page-title").textContent, /Apps/);
@@ -108,3 +114,73 @@ test("like WhatsApp Web: with no connected phone, Glass opens on Devices; with o
   assert.match(s.root.textContent, /Connect this phone/);
   s.app.stop();
 });
+
+test("workbench modes keep their last route and the sidebar is independently collapsible", async () => {
+  const { app, root, location } = start({ hash: "#/runs" });
+  await app.start();
+  const toolbar = root.querySelector(".workbench-toolbar");
+  const byName = (name) => [...toolbar.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === name);
+  const toggle = byName("Toggle sidebar");
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  toggle.click();
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.ok(root.classList.contains("workbench-sidebar-hidden"));
+  toggle.click();
+  assert.ok(!root.classList.contains("workbench-sidebar-hidden"));
+  byName("Workspace").click();
+  assert.equal(location.hash, "#/command/home");
+  assert.equal(byName("Workspace").getAttribute("aria-pressed"), "true");
+  byName("Monitor").click();
+  assert.equal(location.hash, "#/runs");
+  assert.equal(byName("Monitor").getAttribute("aria-pressed"), "true");
+  app.stop();
+});
+
+
+test("catalog deep-link restores controls, writes in place, and restores after returning", async () => {
+  const { app, location, root } = start({ hash: "#/apps?filter=web&sort=name&q=old+search" });
+  await app.start();
+  const search = () => root.querySelector(".search-input");
+  const chip = (id) => root.querySelectorAll(".segment").find((node) => node.dataset.id === id);
+  const initial = search();
+  assert.equal(initial.value, "old search");
+  assert.equal(chip("web").getAttribute("aria-selected"), "true");
+  assert.equal(chip("name").getAttribute("aria-selected"), "true");
+  initial.value = "Clock & café";
+  initial.dispatchEvent({ type: "input" });
+  chip("unmapped").click();
+  assert.equal(search(), initial, "typing and filters leave the original search mounted");
+  const edited = location.hash;
+  assert.equal(edited, "#/apps?filter=unmapped&sort=name&q=Clock+%26+caf%C3%A9");
+  location.hash = "#/settings";
+  app["onHashChange"]();
+  location.hash = edited;
+  app["onHashChange"]();
+  assert.equal(search().value, "Clock & café");
+  assert.equal(chip("unmapped").getAttribute("aria-selected"), "true");
+  app.stop();
+});
+
+
+for (const replaceMode of ["throws", "ignored"]) {
+  test(`App search still updates locally when history ${replaceMode}`, async () => {
+    const { app, location, root } = start({ replaceMode, hash: "#/apps?q=clock", catalog: [{ placeId: "package:com.example.clock", label: "Clock" }] });
+    await app.start();
+    await flush();
+    try {
+      const selector = ".page-apps .search-input";
+      const search = root.querySelector(selector);
+      assert.equal(search.value, "clock");
+      assert.equal(root.querySelectorAll(".page-apps a.app-row").length, 1);
+      search.value = "not a match";
+      assert.doesNotThrow(() => search.dispatchEvent({ type: "input" }));
+      assert.match(root.querySelector(".page-apps").textContent, /No apps match/);
+      assert.equal(location.hash, "#/apps?q=clock");
+      app["onHashChange"]();
+      assert.equal(root.querySelector(selector), search, "same actual hash must not remount the catalog");
+      search.value = "clock";
+      search.dispatchEvent({ type: "input" });
+      assert.equal(root.querySelectorAll(".page-apps a.app-row").length, 1);
+    } finally { app.stop(); }
+  });
+}

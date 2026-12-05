@@ -76,7 +76,9 @@ export function createAccountsView(ctx: GlassContext, accounts: () => CcAccount[
     renderList();
   }), results);
   layout.append(list, detail);
-  element.append(starterHost, phones, profileBar.element, note, layout);
+  const startersDetails = el("details", "v3-account-starters");
+  startersDetails.append(el("summary", "v3-disclosure-label", "Account creation starters"), starterHost);
+  element.append(phones, profileBar.element, note, layout, startersDetails);
 
   function renderStarters(): void {
     starterHost.replaceChildren();

@@ -116,7 +116,7 @@ test("an experiment shows live progress, the A/B verdict, the mission matrix and
   assert.equal(page.element.querySelector(".lab-cell-mixed").textContent, "1/2");
   assert.match(text, /Said done, wasn't/);
   assert.match(text, /accelerometer_rotation = 0/);
-  assert.equal(page.element.querySelector(".lab-open-run").href, "#/runs/ai-run-9");
+  assert.equal(page.element.querySelector(".lab-open-run").href, `#/runs/ai-run-9?device=${encodeURIComponent(EXP.deviceId)}`);
   assert.equal(timers.length, 1, "a running experiment keeps refreshing");
 
   page.element.querySelectorAll("button").find((b) => b.textContent === "Stop").click();

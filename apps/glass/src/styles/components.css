@@ -413,3 +413,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Tabler glyphs use their surrounding text size and current foreground. */
+.icon.pack-slot-icon { inline-size: 1em; block-size: 1em; flex: none; vertical-align: -.125em; }
+.pack-leading { display: inline-block; margin-inline-end: .38em; }
+.pack-trailing { display: inline-block; margin-inline-start: .45em; }
+.market-glyph .icon.pack-slot-icon { inline-size: 1.15em; block-size: 1.15em; }

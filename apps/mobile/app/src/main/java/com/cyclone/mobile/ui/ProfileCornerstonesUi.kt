@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,7 +100,7 @@ internal fun ProfileEssentialsPage(onBack: () -> Unit) {
                     if (index > 0) ProfileRowDivider()
                     ProfileRow(appLabel(context, app.packageName), null,
                         leading = { AskTile { CycloneAppIcon(app.packageName, Modifier.size(26.dp)) } },
-                        trailing = { Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = AskGlass.Done) })
+                        trailing = { Icon(CycloneIcons.Check, null, Modifier.size(20.dp), tint = AskGlass.Done) })
                 }
                 if (builtIn.isEmpty()) ProfileRow("Cyclone, your root manager and Shizuku", null)
             }
@@ -168,7 +165,7 @@ private fun CornerstonePicker(apps: List<ProfileApp>, marked: Set<String>, onTog
     var query by remember { mutableStateOf("") }
     ProfileSheet(onDone, "Add to every profile") {
         Text("Up to ${ProfileCornerstones.MAX_MARKED} apps", Modifier, color = AskGlass.Muted, fontSize = 14.sp)
-        ProfileTextField(query, { query = it }, "Search apps", leading = Icons.Rounded.Search)
+        ProfileTextField(query, { query = it }, "Search apps", leading = CycloneIcons.Search)
         val shown = apps.filter { !it.automatic && (it.label.contains(query, true) || it.packageName.contains(query, true)) }
         ProfileGroup(Modifier.heightIn(max = 420.dp)) {
             LazyColumn {
@@ -199,6 +196,6 @@ internal fun RoundTick(on: Boolean) {
             .semantics { stateDescription = if (on) "Selected" else "Not selected" },
         contentAlignment = Alignment.Center,
     ) {
-        if (on) Icon(Icons.Rounded.Check, null, Modifier.size(17.dp), tint = Color(0xFF0B1040))
+        if (on) Icon(CycloneIcons.Check, null, Modifier.size(17.dp), tint = Color(0xFF0B1040))
     }
 }

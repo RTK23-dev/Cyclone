@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32.ask
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,26 +26,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.cyclone.mobile.ui.v32.HomeResultLink
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Grain
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -151,7 +139,7 @@ internal fun AskModelSheet(
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (model.vision) "Sees the screen" else "Text only", color = AskGlass.Muted, fontSize = 12.5.sp)
                     }
-                    if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = AskGlass.Ink)
+                    if (selected) Icon(CycloneIcons.Check, null, Modifier.size(20.dp), tint = AskGlass.Ink)
                 }
             }
         }
@@ -218,19 +206,40 @@ internal fun AskMenuDrawer(
     onBrain: () -> Unit,
     onSettings: () -> Unit,
     onDismiss: () -> Unit,
+    openedFromRecent: Boolean = false,
 ) {
     val context = LocalContext.current
     val history by MindMissions.history.collectAsState()
     val live by MindMissions.live.collectAsState()
     val behind by MindMissions.behind.collectAsState()
-    LaunchedEffect(Unit) { MindMissions.refresh(context) }
+    var historyReady by remember { mutableStateOf(false) }
+    var historyFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        historyFailed = runCatching { MindMissions.refresh(context) }.isFailure
+        historyReady = true
+    }
     var query by remember { mutableStateOf("") }
     var expanded by remember(openRun) { mutableStateOf(openRun) }
     val running = behind.map { it.id }.toSet() + listOfNotNull(live?.id)
     val now = remember(history) { System.currentTimeMillis() }
     val runs = history.filter { it.id !in running && AskCopy.matches(query, it.goal, it.summary) }
+    val selectedResult = HomeResultLink.existingOutcome(openRun, runs, Mission::id)
+        ?.takeIf { openedFromRecent && query.isBlank() }
+    val historyRows = if (selectedResult == null) runs else runs.filter { it.id != selectedResult.id }
     val groups = AskCopy.DAY_GROUPS.mapNotNull { group ->
-        runs.filter { AskCopy.dayGroup(it.updatedAtMs, now) == group }.takeIf { it.isNotEmpty() }?.let { group to it }
+        historyRows.filter { AskCopy.dayGroup(it.updatedAtMs, now) == group }.takeIf { it.isNotEmpty() }?.let { group to it }
+    }
+    val missingRecent = openedFromRecent && historyReady && query.isBlank() && selectedResult == null
+    val listState = rememberLazyListState()
+    var didReveal by remember(openRun) { mutableStateOf(false) }
+    val exactIndex = if (query.isBlank()) {
+        HomeResultLink.historyRowIndex(openRun, groups.map { (_, missions) -> missions.map { it.id } })
+    } else null
+    LaunchedEffect(openRun, exactIndex) {
+        if (!didReveal && exactIndex != null) {
+            listState.scrollToItem(exactIndex)
+            didReveal = true
+        }
     }
     val shape = ContinuousRoundedRectangle(topStart = 0.dp, topEnd = 32.dp, bottomEnd = 32.dp, bottomStart = 0.dp)
 
@@ -250,7 +259,7 @@ internal fun AskMenuDrawer(
                     .clickable(enabled = newChatEnabled, role = Role.Button, onClick = onNewChat)
                     .semantics { contentDescription = "New chat" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Edit, null, Modifier.size(20.dp), tint = AskGlass.Ink.copy(alpha = if (newChatEnabled) 1f else 0.45f)) }
+            ) { Icon(CycloneIcons.Edit, null, Modifier.size(20.dp), tint = AskGlass.Ink.copy(alpha = if (newChatEnabled) 1f else 0.45f)) }
         }
         Row(
             Modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth().heightIn(min = 44.dp)
@@ -258,7 +267,7 @@ internal fun AskMenuDrawer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = AskGlass.Muted)
+            Icon(CycloneIcons.Search, null, Modifier.size(18.dp), tint = AskGlass.Muted)
             BasicTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -274,10 +283,35 @@ internal fun AskMenuDrawer(
                 },
             )
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            if (groups.isEmpty()) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
+            selectedResult?.let { mission ->
+                item(key = "selected-result-${mission.id}") {
+                    V3SelectedRunOutcome(
+                        mission = mission,
+                        canResume = live == null,
+                        onResume = {
+                            MindMissions.resume(context, mission.id)
+                            onDismiss()
+                        },
+                        onRemove = {
+                            MindMissions.delete(context, mission.id)
+                            expanded = null
+                        },
+                    )
+                }
+            }
+            if (missingRecent) item(key = "missing-recent") {
+                val message = when {
+                    openRun != null && openRun in running -> "This activity is still running. Check Current task or background work."
+                    historyFailed -> "Could not load run history. Close this menu and try again."
+                    else -> "This activity has no available run record."
+                }
+                Text(message, Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    color = AskGlass.Muted, fontSize = 14.sp)
+            }
+            if (groups.isEmpty() && !missingRecent && selectedResult == null) {
                 item {
-                    Text(if (query.isBlank()) AskCopy.NO_RUNS else AskCopy.NO_MATCH, Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    Text(if (historyFailed) "Could not load run history." else if (query.isBlank()) AskCopy.NO_RUNS else AskCopy.NO_MATCH, Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         color = AskGlass.Muted, fontSize = 14.sp)
                 }
             }
@@ -306,9 +340,40 @@ internal fun AskMenuDrawer(
             }
         }
         AskDivider(Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
-        AskMenuLink(Icons.Rounded.Bolt, "Skills", onRoutines)
-        AskMenuLink(Icons.Rounded.Psychology, "Brain", onBrain)
-        AskMenuLink(Icons.Rounded.Settings, "Settings", onSettings)
+        AskMenuLink(CycloneIcons.Bolt, "Skills", onRoutines)
+        AskMenuLink(CycloneIcons.Psychology, "Brain", onBrain)
+        AskMenuLink(CycloneIcons.Settings, "Settings", onSettings)
+    }
+}
+
+@Composable
+internal fun V3SelectedRunOutcome(
+    mission: Mission,
+    canResume: Boolean,
+    onResume: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var details by remember(mission.id) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(ContinuousRoundedRectangle(20.dp)).background(Color(0xFF202C3C)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Text(mission.goal, Modifier.semantics { heading() }, color = AskGlass.Ink,
+            fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
+        val outcome = AskCopy.runLine(mission.status.name, mission.updatedAtMs, System.currentTimeMillis())
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            AskRunTile(mission.status.name, size = 28.dp)
+            Text(outcome, color = AskGlass.Ink, fontSize = 14.sp)
+        }
+        Text(mission.summary.takeIf { it.isNotBlank() } ?: "There’s no saved summary for this activity.",
+            color = AskGlass.Muted, fontSize = 14.sp, lineHeight = 21.sp)
+        if (mission.status.resumable) {
+            AskPillButton("Resume", enabled = canResume, primary = true, minimumHeight = 48, onClick = onResume)
+            if (!canResume) Text("Another task is active.", color = AskGlass.Muted, fontSize = 13.sp)
+        }
+        AskPillButton(if (details) "Hide options" else "Options", minimumHeight = 48, onClick = { details = !details })
+        if (details) AskPillButton("Remove", minimumHeight = 48, onClick = onRemove)
     }
 }
 
@@ -328,7 +393,7 @@ private fun AskDrawerRun(
             .then(if (open) Modifier.background(Color.White.copy(alpha = 0.10f)) else Modifier),
     ) {
         AskRunRow(mission, nowMs, trailing = {
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(20.dp), tint = AskGlass.Faint)
+            Icon(if (open) CycloneIcons.ExpandLess else CycloneIcons.ExpandMore, null, Modifier.size(20.dp), tint = AskGlass.Faint)
         }, onClick = onToggle)
         if (open) {
             Column(Modifier.fillMaxWidth().padding(start = 62.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -345,9 +410,9 @@ private fun AskDrawerRun(
 }
 
 @Composable
-private fun AskPillButton(label: String, enabled: Boolean = true, primary: Boolean = false, onClick: () -> Unit) {
+private fun AskPillButton(label: String, enabled: Boolean = true, primary: Boolean = false, minimumHeight: Int = 40, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 40.dp).clip(ContinuousCapsule)
+        Modifier.heightIn(min = minimumHeight.dp).clip(ContinuousCapsule)
             .background(Color.White.copy(alpha = if (primary) 0.22f else 0.10f))
             .border(0.7.dp, Color.White.copy(alpha = if (primary) 0.4f else 0.2f), ContinuousCapsule)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -402,38 +467,38 @@ internal fun AskLogoPanel(modifier: Modifier = Modifier, onSettings: (section: S
                 Text(AskCopy.phoneLine(phone.ready, phone.needsRepair), color = AskGlass.Muted, fontSize = 13.sp)
             }
         }
-        AskPanelRow(Icons.Rounded.Smartphone, "Phone control", onClick = { onSettings("Phone control") }) {
+        AskPanelRow(CycloneIcons.Smartphone, "Phone control", onClick = { onSettings("Phone control") }) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (phone.ready) AskGlass.Done else AskGlass.Waiting))
             Text(AskCopy.phoneValue(phone.ready, phone.needsRepair), color = AskGlass.Muted, fontSize = 14.sp)
         }
-        AskPanelRow(Icons.Rounded.DirectionsCar, "Live voice in the car", onClick = null) {
+        AskPanelRow(CycloneIcons.DirectionsCar, "Live voice in the car", onClick = null) {
             AskSwitch(drive.enabled, "Live voice in the car") { on ->
                 DriverMode.setEnabled(context, on)
                 // Turning it on plays the short Drive film, which asks for the microphone at its end if needed.
                 if (on) com.cyclone.mobile.ui.overlay.DriveIntroActivity.start(context)
             }
         }
-        AskPanelRow(Icons.Rounded.Person, "User notes", onClick = null) {
+        AskPanelRow(CycloneIcons.Person, "User notes", onClick = null) {
             AskSwitch(notes, "User notes") { on ->
                 com.cyclone.mobile.brain.UserMdRuntime.setEnabled(context, on)
                 notes = on
             }
         }
         // The AI screen's background: the rain, or a video the owner picks from their phone (never copied).
-        AskPanelRow(Icons.Rounded.Movie, "Background video", onClick = { pickVideo.launch(arrayOf("video/*")) }) {
+        AskPanelRow(CycloneIcons.Movie, "Background video", onClick = { pickVideo.launch(arrayOf("video/*")) }) {
             Text(if (video != null) "On" else "Off", color = AskGlass.Muted, fontSize = 14.sp)
         }
         if (video != null) {
-            AskPanelRow(Icons.Rounded.Grain, "Use the rain", onClick = { AskBackground.useRain(context) }) {
-                Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
+            AskPanelRow(CycloneIcons.Grain, "Use the rain", onClick = { AskBackground.useRain(context) }) {
+                Icon(CycloneIcons.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
             }
         }
         AskDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        AskPanelRow(Icons.Rounded.Key, "Model & API", onClick = { onSettings("Model & API") }) {
-            Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
+        AskPanelRow(CycloneIcons.Key, "Model & API", onClick = { onSettings("Model & API") }) {
+            Icon(CycloneIcons.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
         }
-        AskPanelRow(Icons.Rounded.Settings, "Settings", onClick = { onSettings("") }) {
-            Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
+        AskPanelRow(CycloneIcons.Settings, "Settings", onClick = { onSettings("") }) {
+            Icon(CycloneIcons.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
         }
     }
 }

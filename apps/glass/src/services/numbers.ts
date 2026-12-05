@@ -144,6 +144,9 @@ export function formatNumber(number: string): string {
   const plus = number.startsWith("+");
   const digits = number.replace(/\D/g, "");
   if (digits.length < 7) return number;
+  if (plus && /^1\d{10}$/.test(digits)) {
+    return `+1 ${digits.slice(1, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
   const head = plus ? digits.slice(0, 2) : "";
   const rest = plus ? digits.slice(2) : digits;
   const groups = rest.match(/\d{1,3}/g) ?? [];

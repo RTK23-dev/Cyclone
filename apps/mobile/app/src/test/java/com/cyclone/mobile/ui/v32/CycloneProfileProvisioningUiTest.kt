@@ -19,8 +19,10 @@ class CycloneProfileProvisioningUiTest {
         assertTrue(panel.contains("ProfileDebugButtons(issue)"))
         // Plan 57 W7: + always starts a new plan.
         assertTrue(page.contains("AskRoundChip(\"New profile\", { startNewProfile() }"))
-        assertTrue(page.contains("NewProfileTile { startNewProfile() }"))
-        assertFalse(page.contains("{ setup = true }) {\n                            Icon(Icons.Rounded.Add"))
+        assertFalse(page.contains("NewProfileTile { startNewProfile() }"))
+        assertTrue(page.contains("ProfileSectionLabel(\"Active profile\")"))
+        assertTrue(page.contains("if (showDiagnostics)"))
+        assertFalse(page.contains("{ setup = true }) {\n                            Icon(CycloneIcons.Add"))
     }
 
     @Test fun profileErrorUiDoesNotMisrouteRootFailuresToShizuku() {

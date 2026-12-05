@@ -124,7 +124,10 @@ export function createAppPage(ctx: GlassContext, route: Extract<Route, { name: "
     },
   });
   const inspector = el("aside", "inspector");
+  inspector.setAttribute("aria-label", "Map selection details");
   const boardArea = el("div", "board-area");
+  boardArea.setAttribute("role", "region");
+  boardArea.setAttribute("aria-label", "Map canvas");
   const rail = el("nav", "atlas-rail");
   rail.setAttribute("aria-label", "Scenarios and zones");
   const board = el("section", "board atlas-board");
@@ -142,7 +145,10 @@ export function createAppPage(ctx: GlassContext, route: Extract<Route, { name: "
   };
 
   const missionBox = el("div", "mission-slot");
-  element.append(header, tabs, bar, missionBox, board);
+  const mapStage = el("section", "v3-map-stage");
+  mapStage.setAttribute("aria-label", "App map and paths");
+  mapStage.append(bar, missionBox, board);
+  element.append(header, tabs, mapStage);
 
   // Run inspector v2: "Show on the map" lights up the rooms a run walked through, in order.
   if (route.route?.length) {
@@ -153,13 +159,19 @@ export function createAppPage(ctx: GlassContext, route: Extract<Route, { name: "
       el("span", "route-banner-dot"),
       el("span", undefined, route.skill
         ? `Showing a skill's saved way: ${route.route.length} ${route.route.length === 1 ? "place" : "places"}, numbered in order. The last one is where it works.`
-        : `Showing the route of a run: ${route.route.length} ${route.route.length === 1 ? "room" : "rooms"}, numbered in order.`),
+        : route.runId
+          ? `Recorded run route · ${route.route.length} ${route.route.length === 1 ? "step" : "steps"}`
+          : route.route.length === 1 ? "Selected map room" : "Selected map route"),
     );
     if (route.skill) banner.append(link("Back to Skills", `#/apps/${encodeURIComponent(placeId)}/skills`, "route-banner-link"));
-    if (route.runId) banner.append(link("Back to the run", `#/runs/${encodeURIComponent(route.runId)}`, "route-banner-link"));
+    if (route.runId && route.runDeviceId) {
+      banner.append(link("Back to the run", routeHref({ name: "run", runId: route.runId, deviceId: route.runDeviceId }), "route-banner-link"));
+    } else if (route.runId) {
+      banner.append(link("Browse Runs", routeHref({ name: "runs" }), "route-banner-link"));
+    }
     const clear = link("Hide route", `#/apps/${encodeURIComponent(placeId)}/map`, "route-banner-link");
     banner.append(clear);
-    element.insertBefore(banner, board);
+    mapStage.insertBefore(banner, board);
   }
 
   const watcher: MappingWatcher = createMappingWatcher({
@@ -396,7 +408,7 @@ export function createAppPage(ctx: GlassContext, route: Extract<Route, { name: "
       const ok = used.filter((r) => r.status === "completed").length;
       box.append(el("p", "evidence-summary", `Walked in ${plural(used.length, "run")} · ${ok} finished`));
       for (const run of used.slice(0, 5)) {
-        const row = link("", `#/runs/${encodeURIComponent(run.runId)}`, "evidence-run");
+        const row = link("", routeHref({ name: "run", runId: run.runId, deviceId }), "evidence-run");
         row.append(chip(runStatusLabel(run.status), runStatusTone(run.status)), el("span", "evidence-goal", run.goal), el("span", "muted evidence-when", relativeTime(run.startedAt)));
         box.append(row);
       }

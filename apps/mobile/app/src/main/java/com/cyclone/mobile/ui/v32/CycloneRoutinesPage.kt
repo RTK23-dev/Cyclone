@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -12,12 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -45,11 +41,21 @@ import com.cyclone.mobile.automation.TriggerType
 fun CycloneRoutinesPage(context: Context, refreshTick: Int, onAi: () -> Unit, onMarketplace: () -> Unit = {}, refresh: () -> Unit) {
     val all = remember(refreshTick) { AutomationRuntime.store.listAutomations() }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    // R6: a routine picked in the smart search opens straight to its detail.
-    LaunchedEffect(RoutinesNav.pending) {
-        RoutinesNav.pending?.let { selected = it; RoutinesNav.pending = null }
-    }
     var mode by rememberSaveable { mutableStateOf("") }
+    var staleRoutine by rememberSaveable { mutableStateOf(false) }
+    // Home and search use the exact routine ID; the shelf is a usable fallback.
+    LaunchedEffect(RoutinesNav.pending, selected, all) {
+        val requested = RoutinesNav.pending
+        if (requested != null) {
+            RoutinesNav.pending = null
+            mode = ""
+            selected = HomeResultLink.existingRoutine(requested, all.map { it.id })
+            staleRoutine = selected == null
+        } else if (selected != null && all.none { it.id == selected }) {
+            selected = null
+            staleRoutine = true
+        }
+    }
 
     BackHandler(selected != null || mode.isNotEmpty()) {
         when {
@@ -72,9 +78,9 @@ fun CycloneRoutinesPage(context: Context, refreshTick: Int, onAi: () -> Unit, on
             item { CyclonePageIntro("Optional", "Advanced", "Build or inspect a routine when you need precise control.") }
             item {
                 CycloneSimpleCard(Modifier.fillMaxWidth()) {
-                    RoutineCreateRow(Icons.Rounded.Tune, "Routine builder", "Build triggers and steps manually") { mode = "builder" }
+                    RoutineCreateRow(CycloneIcons.Tune, "Routine builder", "Build triggers and steps manually") { mode = "builder" }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
-                    RoutineCreateRow(Icons.Rounded.School, "Manual teacher", "Inspect teaching history and low-level captures") { mode = "manual" }
+                    RoutineCreateRow(CycloneIcons.School, "Manual teacher", "Inspect teaching history and low-level captures") { mode = "manual" }
                 }
             }
         }
@@ -92,8 +98,9 @@ fun CycloneRoutinesPage(context: Context, refreshTick: Int, onAi: () -> Unit, on
             V32RoutineDetail(context, all.first { it.id == selected }, { selected = null }, refresh)
         }
         else -> CycloneSkillsLibraryPage(context, refreshTick, all,
-            onRoutine = { selected = it }, onAi = onAi,
-            onTeach = { mode = "teach" }, onAdvanced = { mode = "advanced" }, onMarketplace = onMarketplace)
+            onRoutine = { staleRoutine = false; selected = it }, onAi = onAi,
+            onTeach = { mode = "teach" }, onAdvanced = { mode = "advanced" }, onMarketplace = onMarketplace,
+            showMissingRoutine = staleRoutine)
     }
 }
 
@@ -106,7 +113,7 @@ internal fun RoutineListCard(
     Card(
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = ContinuousRoundedRectangle(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
@@ -115,7 +122,7 @@ internal fun RoutineListCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+            Surface(shape = ContinuousRoundedRectangle(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 CycloneAppIcon(routine.appPackages.firstOrNull(), Modifier.padding(7.dp).size(29.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -138,12 +145,12 @@ internal fun RoutineListCard(
             }
             if (routine.enabled) {
                 TextButton(onClick = onRun) {
-                    Icon(Icons.Rounded.PlayArrow, null, Modifier.size(17.dp))
+                    Icon(CycloneIcons.PlayArrow, null, Modifier.size(17.dp))
                     Spacer(Modifier.size(3.dp))
                     Text("Run", style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f))
+            Icon(CycloneIcons.ChevronRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f))
         }
     }
 }
@@ -167,7 +174,7 @@ private fun RoutineCreateRow(
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.Rounded.ChevronRight, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f))
+        Icon(CycloneIcons.ChevronRight, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f))
     }
 }
 

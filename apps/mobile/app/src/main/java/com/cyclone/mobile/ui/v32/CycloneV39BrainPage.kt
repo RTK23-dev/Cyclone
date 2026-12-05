@@ -1,5 +1,8 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousCapsule
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -12,13 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -27,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -76,17 +73,16 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
     val visibleRuns = runs.filter { it.session.endedAt == null || "run:${it.session.id}" !in cleared }
     val verified = skills.filter { it.successCount > 0 }
     val learnedApps = apps.filter { it.openSuccessCount > 0 }
-    val averageConfidence = if (verified.isEmpty()) 0 else {
-        (verified.map { it.confidence.coerceIn(0.0, 1.0) }.average() * 100).toInt()
-    }
+    val averageConfidence = V4LibraryDensity.confidencePercent(verified.map { it.confidence })
 
     var tab by remember { mutableIntStateOf(0) }
+    var showLearningDetails by remember { androidx.compose.runtime.mutableStateOf(false) }
     LazyColumn(
         contentPadding = cyclonePageInsets(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            CyclonePageHeader("Brain", "What Cyclone knows and trusts")
+            CyclonePageHeader("Brain", "See what Cyclone learned from its work.")
         }
 
         task?.takeIf { UiTask(it).active }?.let { active ->
@@ -103,7 +99,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = ContinuousRoundedRectangle(18.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .72f),
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
@@ -112,39 +108,18 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(Icons.Rounded.SmartToy, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                        Icon(CycloneIcons.SmartToy, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("Learning from current task", style = MaterialTheme.typography.labelMedium)
                             Text(
                                 projected.currentMilestone ?: projected.title,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            Text(consumerState, style = MaterialTheme.typography.labelSmall)
                         }
-                        Text(consumerState, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-            }
-        }
-
-        item {
-            CycloneLiquidTray(height = 74.dp, contentPadding = 6.dp) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BrainMetric("Skills", verified.size.toString(), Modifier.weight(1f))
-                    BrainMetric("Apps", learnedApps.size.toString(), Modifier.weight(1f))
-                    BrainMetric("Confidence", "$averageConfidence%", Modifier.weight(1f))
-                }
-            }
-        }
-
-        if (apps.size > learnedApps.size) {
-            item {
-                Text(
-                    "${apps.size} apps discovered · ${learnedApps.size} with successful learned use",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
 
@@ -159,7 +134,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                 items(verified, key = { it.signature }) { skill ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = ContinuousRoundedRectangle(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     ) {
@@ -168,7 +143,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Surface(shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Surface(shape = ContinuousRoundedRectangle(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                                 CycloneAppIcon(skill.fromPackage, Modifier.padding(7.dp).size(30.dp))
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -180,7 +155,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                                 )
                             }
                             Surface(
-                                shape = RoundedCornerShape(999.dp),
+                                shape = ContinuousCapsule,
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ) {
@@ -197,7 +172,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                 if (paths.isNotEmpty()) {
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Icon(Icons.Rounded.Memory, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(CycloneIcons.Memory, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${paths.size} learned paths ready for reuse", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -212,7 +187,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                 items(learnedApps, key = { it.packageName }) { app ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = ContinuousRoundedRectangle(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     ) {
@@ -221,7 +196,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Surface(shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Surface(shape = ContinuousRoundedRectangle(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                                 CycloneAppIcon(app.packageName, Modifier.padding(7.dp).size(30.dp))
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -232,7 +207,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Icon(Icons.Rounded.CheckCircle, "Learned", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.secondary)
+                            Icon(CycloneIcons.CheckCircle, "Learned", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }
@@ -269,7 +244,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                     items(notes, key = { it.id }) { note ->
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = ContinuousRoundedRectangle(18.dp),
                             color = MaterialTheme.colorScheme.surface,
                             shadowElevation = 0.dp,
                         ) {
@@ -278,13 +253,40 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                                 verticalAlignment = Alignment.Top,
                                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                             ) {
-                                Icon(Icons.Rounded.History, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                Icon(CycloneIcons.History, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                                 Text(note.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
             }
+        }
+        item {
+            TextButton(onClick = { showLearningDetails = !showLearningDetails }) {
+                Text(if (showLearningDetails) "Hide learning details" else "Learning details")
+            }
+        }
+        if (showLearningDetails) {
+            item {
+                CycloneLiquidTray(height = 74.dp, contentPadding = 6.dp) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        BrainMetric("Skills", verified.size.toString(), Modifier.weight(1f))
+                        BrainMetric("Apps", learnedApps.size.toString(), Modifier.weight(1f))
+                        averageConfidence?.let { BrainMetric("Confidence", "$it%", Modifier.weight(1f)) }
+                    }
+                }
+            }
+
+            if (apps.size > learnedApps.size) {
+                item {
+                    Text(
+                        "${apps.size} apps discovered · ${learnedApps.size} with successful learned use",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
         }
     }
 }
@@ -293,7 +295,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
 private fun BrainEmptyState(title: String, body: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = ContinuousRoundedRectangle(22.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 0.dp,
     ) {
@@ -302,9 +304,9 @@ private fun BrainEmptyState(title: String, body: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Surface(shape = ContinuousRoundedRectangle(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Psychology, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(CycloneIcons.Psychology, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -323,14 +325,14 @@ private fun V39RunCard(run: V39RunRow, onOpen: () -> Unit) {
         Card(
             onClick = onOpen,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = ContinuousRoundedRectangle(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(
-                        if (success) Icons.Rounded.CheckCircle else Icons.Rounded.History,
+                        if (success) CycloneIcons.CheckCircle else CycloneIcons.History,
                         null,
                         modifier = Modifier.size(19.dp),
                         tint = if (success) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -354,7 +356,7 @@ private fun V39RunCard(run: V39RunRow, onOpen: () -> Unit) {
                 if (run.session.endedAt != null) CycloneRunLearnActionsForRun(run.session.id)
                 OutlinedButton(
                     onClick = onOpen,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = ContinuousRoundedRectangle(18.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) { Text("View details", fontWeight = FontWeight.SemiBold) }
             }

@@ -8,7 +8,7 @@ import { abilitiesView, tryItGoal } from "../ui/abilitiesView.js";
 import { loadManual, manualFileName } from "../services/manual.js";
 import { editDictionary, loadDictionary, type AppDictionaryView } from "../services/dictionary.js";
 import type { GlassContext } from "../app.js";
-import type { AppTab, Route } from "../core/router.js";
+import { routeHref, type AppTab, type Route } from "../core/router.js";
 import { loadApps, scenarioSummary, statusLabel as appStatusLabel, statusTone as appStatusTone, versionLabel, type PhoneApp } from "../services/apps.js";
 import { GatewayError } from "../services/gateway.js";
 import {
@@ -41,9 +41,21 @@ import { deviceGate } from "./deviceGate.js";
 import type { GlassPage } from "./page.js";
 
 type KnowledgeTab = Exclude<AppTab, "map">;
+const TAB_PURPOSE: Record<KnowledgeTab, [string, string]> = {
+  coverage: ["Map coverage", "See which routes are ready and where Cyclone still needs evidence."],
+  skills: ["Saved skills", "Check whether a learned route is verified or needs another look."],
+  screens: ["Known screens", "Review learned screens and locate them on the map."],
+  scenarios: ["Scenarios", "Compare paths to a destination and review the last recorded outcome."],
+  versions: ["App changes", "Compare installed and recorded versions before relying on an old map."],
+  runs: ["Runs in this app", "Open a recorded run to see its outcome and evidence for this phone."],
+  issues: ["Open issues", "Find what is still broken and review the linked evidence."],
+  dictionary: ["Dictionary", "Find the terms Cyclone recognizes for this app."],
+  abilities: ["Abilities", "Check the scope and evidence before asking Cyclone to use one."],
+};
 
 export function appTabs(placeId: string, active: AppTab): HTMLElement {
   const tabs = el("nav", "tabs");
+  tabs.setAttribute("aria-label", "App views");
   const items: Array<[AppTab, string]> = [["map", "Map"], ["coverage", "Coverage"]];
   if (placeId.startsWith("package:")) items.push(["abilities", "Abilities"], ["skills", "Skills"], ["runs", "Runs"], ["versions", "Changes"], ["scenarios", "Scenarios"], ["screens", "Screens"], ["dictionary", "Dictionary"], ["issues", "Issues"]);
   else items.push(["screens", "Screens"]);
@@ -78,13 +90,22 @@ export function createAppKnowledgePage(
   const controller = new AbortController();
   const header = el("header", "app-header");
   const body = el("div", "knowledge-body");
-  element.append(header, appTabs(placeId, route.tab), body);
+  const [viewTitle, viewPurpose] = TAB_PURPOSE[route.tab];
+  const intro = el("section", "v3-app-view-intro");
+  element.dataset.appTab = route.tab;
+  intro.append(el("h2", "v3-section-title", viewTitle), el("p", "muted", viewPurpose));
+  element.append(header, appTabs(placeId, route.tab), intro, body);
   renderHeader(null);
   setChildren(body, loadingState(`Loading ${route.tab} from the phone…`));
   let scenarioView: "cards" | "board" = "cards";
   let screensPersona: Persona = "mapping";
   let scenariosPersona: Persona = "mapping";
 
+  function supporting(label: string, ...content: HTMLElement[]): HTMLDetailsElement {
+    const details = el("details", "v4-app-supporting");
+    details.append(el("summary", "v3-disclosure-label", label), ...content);
+    return details;
+  }
   function renderHeader(app: PhoneApp | null): void {
     const title = el("div", "app-title-row");
     const label = app?.label ?? placeId.slice(placeId.indexOf(":") + 1);
@@ -110,7 +131,7 @@ export function createAppKnowledgePage(
       .then((catalog) => renderHeader(catalog.apps.find((app) => app.placeId === placeId) ?? null))
       .catch(() => undefined);
     try {
-      if (route.tab === "scenarios") renderScenarios(await getScenarios(ctx.client, deviceId, placeId, scenariosPersona, controller.signal));
+      if (route.tab === "scenarios") await loadScenarios();
       else if (route.tab === "versions") renderVersions(await getVersions(ctx.client, deviceId, placeId, controller.signal));
       else if (route.tab === "screens") await loadScreens();
       else if (route.tab === "coverage") await loadCoverage();
@@ -138,9 +159,18 @@ export function createAppKnowledgePage(
     ]);
     if (signal.aborted) return;
     if (!versions && !scenarios && !runs && !rooms) throw new GatewayError("PHONE_UNAVAILABLE", "The phone did not answer.", 0, true);
+    const unavailable = [
+      versions === null ? "versions" : "",
+      scenarios === null ? "scenarios" : "",
+      runs === null ? "run history" : "",
+      rooms === null ? "map" : "",
+    ].filter(Boolean);
     const issues = appIssues({ placeId, versions, scenarios, runs, rooms });
     if (!issues.length) {
-      setChildren(body, emptyState({ icon: "map", tone: "success", title: "No open issues", body: "The map is current, no scenario is failing and no recent run broke in this app." }));
+      const complete = !!versions && !!scenarios && !!runs && !!rooms;
+      setChildren(body, emptyState({icon: "map", tone: complete ? "success" : "neutral",
+        title: complete ? "No open issues" : "No issues in available data",
+        body: complete ? "The latest checks found no map, scenario or run issues." : "One or more checks did not answer. Refresh the page to try again."}));
       return;
     }
     const counts = { critical: 0, warning: 0, info: 0 };
@@ -150,7 +180,7 @@ export function createAppKnowledgePage(
       statTile("Critical", String(counts.critical), counts.critical ? "danger" : "neutral"),
       statTile("Warnings", String(counts.warning), counts.warning ? "warning" : "neutral"),
       statTile("Notes", String(counts.info)),
-      statTile("Open issues", String(issues.length)),
+      statTile(unavailable.length ? "Reported issues" : "Open issues", String(issues.length)),
     );
     const list = el("div", "issue-list");
     for (const issue of issues) {
@@ -161,14 +191,17 @@ export function createAppKnowledgePage(
       const act = actionButton(issue.action.label, { icon: issue.action.kind === "run" ? "runs" : "map" });
       const action = issue.action;
       act.addEventListener("click", () => {
-        if (action.kind === "run") ctx.navigate({ name: "run", runId: action.runId });
+        if (action.kind === "run") ctx.navigate({ name: "run", runId: action.runId, deviceId });
         else if (action.kind === "map") ctx.navigate({ name: "app", placeId, tab: "map", route: action.rooms });
         else ctx.navigate({ name: "app", placeId, tab: action.tab });
       });
       node.append(top, el("p", "muted", issue.detail), act);
       list.append(node);
     }
-    setChildren(body, stats, list);
+    const partial = unavailable.length
+      ? el("p", "muted v4-issues-partial", `Some checks did not answer: ${unavailable.join(", ")}.`)
+      : null;
+    setChildren(body, partial, list, supporting("Issue totals", stats));
   }
 
   /**
@@ -198,9 +231,23 @@ export function createAppKnowledgePage(
 
   /** Abilities (plan 36 §10): what you can do in the app, the self-quiz, Map deeper, Try it and Export. */
   let abilityQuery = "";
+  let abilityGeneration = 0;
   async function loadAbilitiesTab(note?: string): Promise<void> {
-    const view = await loadManual(ctx.client, deviceId, placeId, abilityQuery, controller.signal);
-    if (controller.signal.aborted) return;
+    const generation = ++abilityGeneration;
+    let view;
+    try {
+      view = await loadManual(ctx.client, deviceId, placeId, abilityQuery, controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted || generation !== abilityGeneration) return;
+      throw error;
+    }
+    if (controller.signal.aborted || generation !== abilityGeneration) return;
+    const searchForm = body.querySelector(".ability-search");
+    const focusBefore = globalThis.document?.activeElement;
+    const oldInput = searchForm?.querySelector("input");
+    const oldSubmit = searchForm?.querySelector("button");
+    const focus = focusBefore && focusBefore === oldInput ? "input" : focusBefore && focusBefore === oldSubmit ? "button" : null;
+    const caret = focus === "input" ? oldInput?.selectionEnd : null;
     setChildren(body, abilitiesView(view, abilityQuery, {
       search: (query) => {
         abilityQuery = query.trim();
@@ -218,6 +265,11 @@ export function createAppKnowledgePage(
       },
       exportManual: () => downloadText(manualFileName(view), view.markdown),
     }, note));
+    if (focus) {
+      const current = body.querySelector<HTMLElement>(`.ability-search ${focus}`);
+      current?.focus({ preventScroll: true });
+      if (focus === "input" && caret != null) (current as HTMLInputElement | null)?.setSelectionRange(caret, caret);
+    }
   }
 
   async function loadSkillsTab(): Promise<void> {
@@ -243,9 +295,10 @@ export function createAppKnowledgePage(
       statTile("Needs re-check", String(counts["needs-recheck"]), counts["needs-recheck"] ? "warning" : "neutral"),
     );
     const cards = el("div", "skill-list");
-    for (const skill of here) cards.append(skillCard(skill));
-    setChildren(body, stats, cards, el("p", "muted table-note",
-      "A skill's way is advice: every run walks it checking each screen, and a finished run moves the skill to where it worked. Needs re-check means the map no longer knows where it works; the next run finds the way again."));
+    const rank = { "needs-recheck": 0, "not-grounded": 1, partial: 2, grounded: 3 };
+    for (const skill of [...here].sort((a, b) => rank[a.ground] - rank[b.ground])) cards.append(skillCard(skill));
+    setChildren(body, cards, supporting("Skill totals and route checks", stats, el("p", "muted table-note",
+      "A saved route is checked on each run. Needs re-check means Cyclone no longer knows where the skill works.")));
   }
 
   function skillCard(skill: SkillView): HTMLElement {
@@ -256,8 +309,13 @@ export function createAppKnowledgePage(
     node.append(head, el("p", "muted skill-detail", skill.detail));
     if (skill.route.length) {
       const way = el("ol", "skill-way");
+      way.setAttribute("role", "list");
       skill.route.forEach((point, i) => {
-        if (i > 0) way.append(el("li", "skill-arrow", "→"));
+        if (i > 0) {
+          const arrow = el("li", "skill-arrow", "→");
+          arrow.setAttribute("aria-hidden", "true");
+          way.append(arrow);
+        }
         const item = el("li", `skill-stop${i === skill.route.length - 1 ? " destination" : ""}${point.screenId ? "" : " unknown"}`);
         item.append(el("span", "skill-stop-index", String(i + 1)), el("span", undefined, point.title));
         way.append(item);
@@ -265,9 +323,9 @@ export function createAppKnowledgePage(
       node.append(way);
     }
     const facts = el("div", "skill-facts muted");
-    facts.append(el("span", undefined, skill.finishSteps ? `About ${skill.finishSteps} step${skill.finishSteps === 1 ? "" : "s"} of work at the destination` : "Work happens where the way ends"));
-    if (skill.savedAt) facts.append(el("span", undefined, `grounded ${relativeTime(skill.savedAt)}`));
-    node.append(facts);
+    if (skill.finishSteps) facts.append(el("span", undefined, `About ${skill.finishSteps} step${skill.finishSteps === 1 ? "" : "s"} of work at the destination`));
+    if (skill.savedAt) facts.append(el("span", undefined, `Saved ${relativeTime(skill.savedAt)}`));
+    if (skill.finishSteps || skill.savedAt) node.append(facts);
     const actions = el("div", "skill-actions");
     const screens = skillScreens(skill);
     if (screens.length) {
@@ -311,7 +369,7 @@ export function createAppKnowledgePage(
     const pct = (value: number | null): string => (value == null ? "—" : `${Math.round(value * 100)}%`);
     const tiles = el("div", "stats stats-4 coverage-stats");
     tiles.append(
-      statTile("Scenarios known", `${report.scenariosKnown} / 3`, report.scenariosKnown === 3 ? "success" : "neutral"),
+      statTile("Screen groups", `${report.scenariosKnown} / 3`, report.scenariosKnown === 3 ? "success" : "neutral"),
       statTile("Zones", String(report.zones)),
       statTile("Places", String(report.places)),
       statTile("Doors", String(report.doors)),
@@ -321,11 +379,11 @@ export function createAppKnowledgePage(
       statTile("Blocked for mapping", String(report.blocked), report.blocked ? "danger" : "neutral"),
     );
     const lanes = card("coverage-lanes");
-    lanes.append(el("h2", "card-title", "Scenarios"));
+    lanes.append(el("h2", "card-title", "Screen groups"));
     for (const lane of zones.lanes) {
       const row = el("div", "coverage-row");
       const known = lane.screenIds.length > 0;
-      row.append(el("span", "coverage-name", lane.label), coverageBar(known ? 1 : 0, known ? "high" : "none"),
+      row.append(el("span", "coverage-name", lane.label),
         el("span", "coverage-num", known ? `${lane.screenIds.length} place${lane.screenIds.length === 1 ? "" : "s"}` : "Not mapped yet"));
       lanes.append(row);
     }
@@ -335,19 +393,25 @@ export function createAppKnowledgePage(
     head.append(el("span", "coverage-name", "Zone"), el("span", undefined, "Confidence"), el("span", "coverage-num", "Places"), el("span", "coverage-num", "Doors"),
       el("span", "coverage-num", "Unconfirmed"), el("span", "coverage-num", "Blocked"));
     table.append(head);
+    function zoneFact(label: string, value: number, tone = ""): HTMLElement {
+      const field = el("span", `coverage-num v4-coverage-fact${tone ? ` ${tone}` : ""}`);
+      field.append(el("span", "v4-coverage-fact-label", label), el("span", undefined, String(value)));
+      return field;
+    }
+
     for (const zone of zones.zones) {
       const row = el("div", "coverage-row coverage-zone");
       const tone = zone.confidence == null ? "none" : zone.confidence >= 0.85 ? "high" : zone.confidence >= 0.6 ? "mid" : "low";
       const bar = el("span", "coverage-conf");
-      bar.append(coverageBar(zone.confidence ?? 0, tone), el("span", "coverage-pct", pct(zone.confidence)));
-      row.append(el("span", "coverage-name", zone.name), bar, el("span", "coverage-num", String(zone.screenIds.length)), el("span", "coverage-num", String(zone.doors)),
-        el("span", `coverage-num${zone.unconfirmed ? " warn" : ""}`, String(zone.unconfirmed)), el("span", `coverage-num${zone.blocked ? " danger" : ""}`, String(zone.blocked)));
+      bar.append(el("span", "v4-coverage-fact-label", "Confidence"), coverageBar(zone.confidence ?? 0, tone), el("span", "coverage-pct", pct(zone.confidence)));
+      row.append(el("span", "coverage-name", zone.name), bar, zoneFact("Places", zone.screenIds.length), zoneFact("Doors", zone.doors),
+        zoneFact("Unconfirmed", zone.unconfirmed, zone.unconfirmed ? "warn" : ""), zoneFact("Blocked", zone.blocked, zone.blocked ? "danger" : ""));
       table.append(row);
     }
     const note = el("p", "muted coverage-note",
       "Confidence, not a percentage of the app: Cyclone cannot know how big an app really is. Unconfirmed = known but not yet confirmed by a walk. " +
       "Blocked = doors the mapper refused because they could pay, send, delete, change a setting or touch security.");
-    setChildren(body, tiles, lanes, table, note);
+    setChildren(body, lanes, table, supporting("Coverage counts and definitions", tiles, note));
   }
 
   function coverageBar(value: number, tone: string): HTMLElement {
@@ -358,29 +422,49 @@ export function createAppKnowledgePage(
     return bar;
   }
 
+  let screensGeneration = 0;
+  let screensQuery = "";
+  let applyScreenFilter: ((value: string) => void) | null = null;
+  const screensResults = el("div", "v4-screens-results");
+  const screensToggle = segmented<Persona>(
+    [{ id: "mapping", label: "Mapping pass" }, { id: "live", label: "Your teaching" }],
+    screensPersona,
+    (id) => {
+      screensPersona = id;
+      screensToggle.set(id);
+      void loadScreens();
+    },
+  );
+  const screensSearch = searchInput("Find a screen", (value) => {
+    screensQuery = value;
+    applyScreenFilter?.(value);
+  });
+  const screensField = screensSearch.querySelector("input")!;
+  const screensTools = el("div", "scenario-toggles");
+  screensTools.append(screensToggle.element, screensSearch);
+
   async function loadScreens(): Promise<void> {
-    const document = await phoneClient(ctx, deviceId, deps.fetch).get(placeId as never, screensPersona);
-    if (controller.signal.aborted) return;
-    renderScreens(toViewModel(toMapsDocument(document)));
+    const generation = ++screensGeneration;
+    if (screensResults.parentElement !== body) setChildren(body, screensTools, screensResults);
+    applyScreenFilter = null;
+    screensField.disabled = true;
+    setChildren(screensResults, loadingState("Loading screens from the phone…"));
+    try {
+      const document = await phoneClient(ctx, deviceId, deps.fetch).get(placeId as never, screensPersona);
+      if (controller.signal.aborted || generation !== screensGeneration) return;
+      renderScreens(toViewModel(toMapsDocument(document)));
+    } catch (error) {
+      if (controller.signal.aborted || generation !== screensGeneration) return;
+      setChildren(screensResults, knowledgeError(error, () => void loadScreens()));
+    }
   }
 
   function renderScreens(model: AtlasViewModel): void {
-    const toggle = segmented<Persona>(
-      [
-        { id: "mapping", label: "Mapping pass" },
-        { id: "live", label: "Your teaching" },
-      ],
-      screensPersona,
-      (id) => {
-        screensPersona = id;
-        setChildren(body, loadingState("Loading screens from the phone…"));
-        void loadScreens().catch((error) => setChildren(body, knowledgeError(error, () => void load())));
-      },
-    );
     if (!model.screens.length) {
-      setChildren(body, toggle.element, emptyState({ icon: "map", title: "No screens known yet", body: "Map the app, or show Cyclone around it with Follow Me on the phone." }));
+      setChildren(screensResults, emptyState({ icon: "map", title: "No screens known yet", body: "Map the app, or show Cyclone around it with Follow Me on the phone." }));
       return;
     }
+    screensField.disabled = false;
     const doorsOut = new Map<string, number>();
     const doorsIn = new Map<string, number>();
     for (const edge of model.edges) {
@@ -401,29 +485,40 @@ export function createAppKnowledgePage(
       name.append(el("span", "run-goal-text", screen.label), el("span", "run-sub", roomLabel(screen.screenId)));
       if (screen.risk.danger) name.append(chip("Guarded", "warning"));
       const confidence = Math.round((Number.isFinite(screen.confidence) ? screen.confidence : 0) * 100);
+      const fact = (label: string, value: string, style?: string): HTMLElement => {
+        const node = el("span", "v4-screen-fact");
+        node.append(el("span", "v4-screen-fact-label", label), el("span", style, value));
+        return node;
+      };
       row.append(
         name,
-        el("span", undefined, screen.purpose || "—"),
-        el("span", undefined, String(doorsOut.get(screen.screenId) ?? 0)),
-        el("span", undefined, String(doorsIn.get(screen.screenId) ?? 0)),
-        el("span", confidence < 50 ? "text-danger" : undefined, `${confidence}%`),
-        el("span", "muted", screen.lastObservedAt ? relativeTime(Date.parse(screen.lastObservedAt)) : "—"),
+        fact("Purpose", screen.purpose || "—"),
+        fact("Doors out", String(doorsOut.get(screen.screenId) ?? 0)),
+        fact("Doors in", String(doorsIn.get(screen.screenId) ?? 0)),
+        fact("Confidence", `${confidence}%`, confidence < 50 ? "text-danger" : undefined),
+        fact("Last seen", screen.lastObservedAt ? relativeTime(Date.parse(screen.lastObservedAt)) : "—", "muted"),
       );
       row.addEventListener("click", () => showMap([screen.screenId]));
       rowFor.set(screen.screenId, row);
       table.append(row);
     }
-    const summary = el("p", "muted knowledge-note", `${model.screens.length} screens · ${model.edges.length} doors. Click a screen to find it on the map.`);
-    const search = searchInput("Find a screen", (value) => {
+    const summary = el("p", "muted knowledge-note");
+    summary.setAttribute("role", "status");
+    const noMatches = emptyState({ icon: "search", title: "No screens match" });
+    applyScreenFilter = (value) => {
       const q = value.trim().toLowerCase();
+      let hits = 0;
       for (const screen of rows) {
         const hit = !q || `${screen.label} ${screen.purpose ?? ""} ${roomLabel(screen.screenId)}`.toLowerCase().includes(q);
         rowFor.get(screen.screenId)!.hidden = !hit;
+        if (hit) hits++;
       }
-    });
-    const tools = el("div", "scenario-toggles");
-    tools.append(toggle.element, search);
-    setChildren(body, tools, summary, table);
+      summary.textContent = q ? `${hits} of ${rows.length} screens` : `${rows.length} screens · ${model.edges.length} doors`;
+      table.hidden = hits === 0;
+      noMatches.hidden = hits !== 0;
+    };
+    setChildren(screensResults, summary, table, noMatches);
+    applyScreenFilter(screensQuery);
   }
 
   async function loadRuns(): Promise<void> {
@@ -457,34 +552,66 @@ export function createAppKnowledgePage(
     );
     const table = el("div", "run-table");
     table.setAttribute("role", "list");
-    table.append(...runs.map(runRow));
-    setChildren(body, stats, table);
+    for (const run of runs) {
+      const item = el("div", "v4-app-run-item");
+      item.setAttribute("role", "listitem");
+      const itemLink = runRow(run, deviceId);
+      itemLink.removeAttribute("role");
+      item.append(itemLink);
+      table.append(item);
+    }
+    setChildren(body, table, supporting("Run totals", stats));
+  }
+
+  let scenariosRead = 0;
+  let displayedScenarios: ScenarioList | null = null;
+  const scenarioResults = el("div", "v4-scenario-results");
+  const scenarioPersonaControl = segmented<Persona>(
+    [{ id: "mapping", label: "Mapping pass" }, { id: "live", label: "Your teaching" }],
+    scenariosPersona,
+    (id) => {
+      scenariosPersona = id;
+      scenarioPersonaControl.set(id);
+      void loadScenarios();
+    },
+  );
+  scenarioPersonaControl.element.classList.add("persona-toggle");
+  const scenarioModeControl = segmented<"cards" | "board">(
+    [{ id: "cards", label: "Cards" }, { id: "board", label: "Board" }],
+    scenarioView,
+    (id) => {
+      scenarioView = id;
+      scenarioModeControl.set(id);
+      if (displayedScenarios) renderScenarios(displayedScenarios);
+    },
+  );
+  const scenarioControls = el("div", "scenario-toggles");
+  scenarioControls.append(scenarioPersonaControl.element, scenarioModeControl.element);
+
+  async function loadScenarios(): Promise<void> {
+    const read = ++scenariosRead;
+    if (scenarioResults.parentElement !== body) setChildren(body, scenarioControls, scenarioResults);
+    displayedScenarios = null;
+    scenarioModeControl.element.hidden = true;
+    setChildren(scenarioResults, loadingState("Loading scenarios from the phone…"));
+    try {
+      const list = await getScenarios(ctx.client, deviceId, placeId, scenariosPersona, controller.signal);
+      if (controller.signal.aborted || read !== scenariosRead) return;
+      renderScenarios(list);
+    } catch (error) {
+      if (controller.signal.aborted || read !== scenariosRead) return;
+      setChildren(scenarioResults, knowledgeError(error, () => void loadScenarios()));
+    }
   }
 
   function renderScenarios(list: ScenarioList): void {
-    const persona = segmented<Persona>(
-      [
-        { id: "mapping", label: "Mapping pass" },
-        { id: "live", label: "Your teaching" },
-      ],
-      scenariosPersona,
-      (id) => {
-        scenariosPersona = id;
-        setChildren(body, loadingState("Loading scenarios from the phone…"));
-        void getScenarios(ctx.client, deviceId, placeId, scenariosPersona, controller.signal)
-          .then(renderScenarios)
-          .catch((error) => {
-            if ((error as { name?: string })?.name !== "AbortError") setChildren(body, knowledgeError(error, () => void load()));
-          });
-      },
-    );
-    persona.element.classList.add("persona-toggle");
+    displayedScenarios = list;
+    scenarioModeControl.element.hidden = !list.scenarios.length;
     if (!list.scenarios.length) {
       const map = actionButton("Open the map", { icon: "map", variant: "primary" });
       map.addEventListener("click", () => ctx.navigate({ name: "app", placeId, tab: "map" }));
       setChildren(
-        body,
-        persona.element,
+        scenarioResults,
         emptyState({
           icon: "map",
           title: "No scenarios yet",
@@ -508,26 +635,13 @@ export function createAppKnowledgePage(
       "muted knowledge-note",
       `Health measures whether Cyclone can get there, from the runs that reached each screen${list.entryScreenId ? `. Every route starts at ${roomLabel(list.entryScreenId)}` : ""}.`,
     );
-    const view = segmented<"cards" | "board">(
-      [
-        { id: "cards", label: "Cards" },
-        { id: "board", label: "Board" },
-      ],
-      scenarioView,
-      (id) => {
-        scenarioView = id;
-        renderScenarios(list);
-      },
-    );
-    const toggles = el("div", "scenario-toggles");
-    toggles.append(persona.element, view.element);
     if (scenarioView === "board") {
-      setChildren(body, stats, toggles, note, scenarioBoard(list));
+      setChildren(scenarioResults, scenarioBoard(list), supporting("Scenario totals and health", stats, note));
       return;
     }
     const grid = el("div", "scenario-grid");
     grid.append(...list.scenarios.map(scenarioCard));
-    setChildren(body, stats, toggles, note, grid);
+    setChildren(scenarioResults, grid, supporting("Scenario totals and health", stats, note));
   }
 
   /** Minitap-style: the entry room on the left, then one column per number of doors away. */
@@ -598,7 +712,7 @@ export function createAppKnowledgePage(
     const show = actionButton("Show on the map", { icon: "map" });
     show.addEventListener("click", () => showMap(scenario.route));
     actions.append(show);
-    node.append(top, meta, rooms);
+    node.append(top, meta);
     if (scenario.kind === "sign-in") {
       node.append(el("p", "muted knowledge-note", "The phone fills the login from its Vault. Glass never sees the password."));
       const vault = el("div", "scenario-vault");
@@ -606,17 +720,19 @@ export function createAppKnowledgePage(
       void vaultState(vault);
     }
     node.append(actions);
+    const evidence = supporting("Route and run evidence", rooms);
     if (scenario.runs.length) {
       const runs = el("ul", "scenario-runs");
       for (const run of scenario.runs) {
         const item = el("li");
-        const open = link("", `#/runs/${encodeURIComponent(run.runId)}`, "scenario-run");
+        const open = link("", routeHref({ name: "run", runId: run.runId, deviceId }), "scenario-run");
         open.append(chip(runStatusLabel(run.status), runStatusTone(run.status)), el("span", "muted", relativeTime(run.startedAt)));
         item.append(open);
         runs.append(item);
       }
-      node.append(el("h3", "inspector-section", "Runs that went here"), runs);
+      evidence.append(el("h3", "inspector-section", "Runs that went here"), runs);
     }
+    node.append(evidence);
     return node;
   }
 
@@ -626,8 +742,8 @@ export function createAppKnowledgePage(
     summary.append(el("h2", "card-title", "Installed now"), el("p", "versions-installed", versionText(info.installedVersion)));
     if (info.needsRemap) {
       summary.classList.add("needs-remap");
-      summary.append(chip("Needs remap", "warning"), el("p", "muted", "No door has been confirmed on the installed version yet. Remap so Cyclone trusts its routes again."));
-      const remap = actionButton("Remap on the phone", { icon: "play", variant: "primary" });
+      summary.append(chip("Needs remap", "warning"), el("p", "muted", "No doors confirmed on this version."));
+      const remap = actionButton("Open map", { icon: "map", variant: "primary" });
       remap.addEventListener("click", () => ctx.navigate({ name: "app", placeId, tab: "map" }));
       summary.append(remap);
     } else if (info.versions.length) {
@@ -648,19 +764,36 @@ export function createAppKnowledgePage(
     }
 
     const table = el("div", "run-table versions-table");
+    table.setAttribute("role", "table");
+    table.setAttribute("aria-label", "Recorded app versions");
     const head = el("div", "run-row run-row-head version-row");
-    ["Version", "Doors", "Rooms", "Failing doors", "Last seen"].forEach((label) => head.append(el("span", undefined, label)));
+    head.setAttribute("role", "row");
+    const versionColumns = ["Version", "Doors", "Rooms", "Failing doors", "Last seen"];
+    for (const label of versionColumns) {
+      const col = el("span", undefined, label);
+      col.setAttribute("role", "columnheader");
+      head.append(col);
+    }
     table.append(head);
+    function versionCell(label: string, value: string, style?: string): HTMLElement {
+      const cell = el("span", "version-cell");
+      cell.setAttribute("role", "cell");
+      cell.append(el("span", "version-inline-label", label), el("span", style, value));
+      return cell;
+    }
     for (const row of info.versions) {
       const line = el("div", "run-row version-row");
-      const name = el("span", "version-name", versionText(row));
+      line.setAttribute("role", "row");
+      const name = el("span", "version-name");
+      name.setAttribute("role", "rowheader");
+      name.append(el("span", "version-build-name", versionText(row)));
       if (row.installed) name.append(chip("Installed", "success"));
       line.append(
         name,
-        el("span", undefined, String(row.doors)),
-        el("span", undefined, String(row.rooms)),
-        el("span", row.failingDoors ? "text-danger" : undefined, String(row.failingDoors)),
-        el("span", "muted", row.lastSeenAt ? relativeTime(row.lastSeenAt) : "—"),
+        versionCell("Doors", String(row.doors)),
+        versionCell("Rooms", String(row.rooms)),
+        versionCell("Failing doors", String(row.failingDoors), row.failingDoors ? "text-danger" : undefined),
+        versionCell("Last seen", row.lastSeenAt ? relativeTime(row.lastSeenAt) : "—", "muted"),
       );
       table.append(line);
     }

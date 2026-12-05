@@ -33,6 +33,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -262,7 +264,7 @@ private fun InstallerScreen(
             ) {
                 when (phase) {
                     InstallPhase.READY -> {
-                        StatusOrb("↓")
+                        StatusOrb(CycloneIcons.Download)
                         Text("Background tasks", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text(
                             "Want Cyclone to work while you keep using your phone? We’ll prepare a separate screen for its tasks.",
@@ -280,7 +282,7 @@ private fun InstallerScreen(
                     }
 
                     InstallPhase.CONFIRM -> {
-                        StatusOrb("?")
+                        StatusOrb(CycloneIcons.Info)
                         Text("Install background tasks?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(
                             "Cyclone will set up the secure workspace and open any Android-owned approvals in order. You can stop before installing.",
@@ -320,7 +322,7 @@ private fun InstallerScreen(
                     }
 
                     InstallPhase.INSTALLED -> {
-                        StatusOrb("✓")
+                        StatusOrb(CycloneIcons.CheckCircle)
                         Text("Installed", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text(
                             "Background tasks are ready. Cyclone can prepare work on its separate screen while your main screen stays yours.",
@@ -337,7 +339,7 @@ private fun InstallerScreen(
                     }
 
                     InstallPhase.BLOCKED -> {
-                        StatusOrb("!")
+                        StatusOrb(CycloneIcons.ErrorOutline)
                         Text("Use Cyclone on this screen", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(
                             "Cyclone works on this Android version. Working on a separate screen needs Android 15 or later. You can still use app profiles and ask Cyclone to work on the screen in front of you.",
@@ -353,15 +355,10 @@ private fun InstallerScreen(
 }
 
 @Composable
-private fun StatusOrb(label: String) {
+private fun StatusOrb(symbol: androidx.compose.ui.graphics.vector.ImageVector) {
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
         Box(Modifier.size(70.dp), contentAlignment = Alignment.Center) {
-            Text(
-                label,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-            )
+            Icon(symbol, contentDescription = null, modifier = Modifier.size(29.dp), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

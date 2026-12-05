@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -16,19 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -190,8 +183,10 @@ private fun ProfileCluster.state(): Pair<String, Color?> = when {
 
 @Composable
 fun CycloneProfilesPage(context: Context, refreshTick: Int, onAsk: () -> Unit) {
+    val profileColumns = V4LibraryDensity.profileColumns(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale)
     val scope = rememberCoroutineScope()
     var screen by rememberSaveable { mutableStateOf(ProfilesScreen.HOME) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var selectedProfileKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedGroupPackage by rememberSaveable { mutableStateOf<String?>(null) }
     var waiting by remember { mutableStateOf(emptySet<String>()) }
@@ -478,10 +473,10 @@ fun CycloneProfilesPage(context: Context, refreshTick: Int, onAsk: () -> Unit) {
                 // R6: the large title, and + for a new profile, the one primary action here.
                 CyclonePageHeader(
                     title = "Profiles",
-                    subtitle = clusters.firstOrNull { it.current }?.let { "You're in ${it.label}" } ?: "One phone, many spaces",
+                    subtitle = "Keep your apps and activity in the right space.",
                     trailing = {
                         AskRoundChip("New profile", { startNewProfile() }, size = 48.dp, shineOffset = 0.2f) {
-                            Icon(Icons.Rounded.Add, null, Modifier.size(24.dp), tint = AskGlass.Ink)
+                            Icon(CycloneIcons.Add, null, Modifier.size(24.dp), tint = AskGlass.Ink)
                         }
                     },
                 )
@@ -497,18 +492,33 @@ fun CycloneProfilesPage(context: Context, refreshTick: Int, onAsk: () -> Unit) {
             if (busy) item { ProfileNotice(switchMessage, ProfileNoticeKind.WORKING) }
             if (error.isNotBlank()) item { ProfileNotice(error, ProfileNoticeKind.PROBLEM) }
 
-            // The profiles themselves: faces in a grid, the one you're in ringed, and a New tile at the end.
-            val tiles: List<ProfileCluster?> = allProfiles + listOf(null)
-            items(tiles.chunked(3), key = { row -> row.joinToString { it?.key ?: "new" } }) { row ->
+            val currentProfile = allProfiles.firstOrNull { it.current }
+            currentProfile?.let { current ->
+                item(key = "active-profile-${current.key}") {
+                    ProfileSectionLabel("Active profile")
+                    ProfileGroup {
+                        ProfileRow(
+                            current.label, { showProfile(current) },
+                            leading = { ProfileIconTile(CycloneIcons.Person, Color(0xFF526D91)) },
+                            value = "In use",
+                        )
+                    }
+                }
+            }
+            val otherProfiles = allProfiles.filter { it.key != currentProfile?.key }
+            if (otherProfiles.isNotEmpty()) item { ProfileSectionLabel("Other profiles") }
+            items(otherProfiles.chunked(profileColumns), key = { row -> row.joinToString { it.key } }) { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { profile ->
                         Box(Modifier.weight(1f)) {
-                            if (profile == null) NewProfileTile { startNewProfile() }
-                            else ProfileIdentityCard429(profile, profile.recordId?.let(looks::get)) { showProfile(profile) }
+                            ProfileIdentityCard429(profile, profile.recordId?.let(looks::get)) { showProfile(profile) }
                         }
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(profileColumns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
+            }
+            if (currentProfile == null && otherProfiles.isEmpty()) {
+                item { Text("No profiles yet. Use New profile to create one.", style = MaterialTheme.typography.bodyMedium) }
             }
             if (carried != null || carryFailed) item { ProfileCarryNote(carried, carryFailed) }
 
@@ -534,20 +544,29 @@ fun CycloneProfilesPage(context: Context, refreshTick: Int, onAsk: () -> Unit) {
                 ProfileGroup(shineOffset = 0.55f) {
                     if (appGroups.isNotEmpty()) {
                         ProfileRow("Shared apps", { screen = ProfilesScreen.SHARED_APPS },
-                            leading = { ProfileIconTile(Icons.Rounded.Apps, Color(0xFF5E5CE6)) }, value = "${appGroups.size}")
+                            leading = { ProfileIconTile(CycloneIcons.Apps, Color(0xFF5E5CE6)) }, value = "${appGroups.size}")
                         ProfileRowDivider()
                     }
                     ProfileRow("In every profile", { screen = ProfilesScreen.ESSENTIALS },
-                        leading = { ProfileIconTile(Icons.Rounded.Layers, Color(0xFF30B85A)) })
+                        leading = { ProfileIconTile(CycloneIcons.Layers, Color(0xFF30B85A)) })
                     if (trash.isNotEmpty() || backups.isNotEmpty()) {
                         ProfileRowDivider()
                         ProfileRow("Recently deleted", { screen = ProfilesScreen.DELETED },
-                            leading = { ProfileIconTile(Icons.Rounded.DeleteOutline, Color(0xFF8E8E93)) },
+                            leading = { ProfileIconTile(CycloneIcons.DeleteOutline, Color(0xFF8E8E93)) },
                             value = if (trash.isNotEmpty()) "${trash.size}" else null)
                     }
-                    ProfileRowDivider()
-                    ProfileRow("Debug report", { debugOpen = true },
-                        leading = { ProfileIconTile(Icons.Rounded.BugReport, Color(0xFFFF9F0A)) })
+                }
+            }
+            item {
+                ProfileGroup {
+                    ProfileRow(if (showDiagnostics) "Hide diagnostics" else "Profile diagnostics",
+                        { showDiagnostics = !showDiagnostics },
+                        leading = { ProfileIconTile(CycloneIcons.BugReport, Color(0xFF526174)) })
+                    if (showDiagnostics) {
+                        ProfileRowDivider()
+                        ProfileRow("Debug report", { debugOpen = true },
+                            leading = { ProfileIconTile(CycloneIcons.BugReport, Color(0xFF526174)) })
+                    }
                 }
             }
 
@@ -587,7 +606,7 @@ private fun ProfileIdentityCard429(profile: ProfileCluster, look: CycloneProfile
         Box(Modifier.size(82.dp), contentAlignment = Alignment.Center) {
             ProfileAvatar(profile.label, look?.emoji, look?.color, size = 70.dp, ring = profile.current, dimmed = !profile.ready)
         }
-        Text(profile.label, color = AskGlass.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        Text(profile.label, color = AskGlass.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(shadow = AskTextShadow))
         if (dot != null) ProfileStatus(state, dot)
         else Text(state, color = AskGlass.Muted, fontSize = 13.sp, maxLines = 1, style = TextStyle(shadow = AskTextShadow))
@@ -610,7 +629,7 @@ private fun NewProfileTile(onClick: () -> Unit) {
                 Modifier.size(70.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
                     .border(1.2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Add, null, Modifier.size(30.dp), tint = AskGlass.Ink) }
+            ) { Icon(CycloneIcons.Add, null, Modifier.size(30.dp), tint = AskGlass.Ink) }
         }
         Text("New", color = AskGlass.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             style = TextStyle(shadow = AskTextShadow))
@@ -823,7 +842,7 @@ private fun ProfileDetail429(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProfileAvatar(profile.label, look?.emoji, look?.color, size = 104.dp, ring = profile.current)
                 Text(profile.label, color = AskGlass.Ink, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp),
+                    maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp),
                     style = TextStyle(shadow = AskTextShadow))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (dot != null) ProfileStatus(state, dot)
@@ -839,9 +858,9 @@ private fun ProfileDetail429(
             when {
                 !profile.ready -> ProfileButton("Finish setup", onManage, Modifier.fillMaxWidth(), style = ProfileButtonStyle.PRIMARY)
                 profile.current -> ProfileButton("Ask Cyclone here", onAsk, Modifier.fillMaxWidth(), style = ProfileButtonStyle.PRIMARY,
-                    icon = Icons.Rounded.AutoAwesome, enabled = canStartTask)
+                    icon = CycloneIcons.AutoAwesome, enabled = canStartTask)
                 else -> ProfileButton("Switch to ${profile.label}", onOpenProfile, Modifier.fillMaxWidth(),
-                    style = ProfileButtonStyle.PRIMARY, icon = Icons.Rounded.SwapHoriz, enabled = !busy)
+                    style = ProfileButtonStyle.PRIMARY, icon = CycloneIcons.SwapHoriz, enabled = !busy, wrapLabel = true)
             }
         }
         if (busy) item { ProfileNotice(switchMessage, ProfileNoticeKind.WORKING) }
@@ -889,14 +908,14 @@ private fun ProfileDetail429(
         item {
             ProfileGroup(shineOffset = 0.6f) {
                 if (onRename != null) {
-                    ProfileRow("Name & look", onRename, leading = { ProfileIconTile(Icons.Rounded.Edit, Color(0xFF3E7BFA)) })
+                    ProfileRow("Name & look", onRename, leading = { ProfileIconTile(CycloneIcons.Edit, Color(0xFF3E7BFA)) })
                     ProfileRowDivider()
                 }
-                ProfileRow("Details", onIdentifiers, leading = { ProfileIconTile(Icons.Rounded.Info, Color(0xFF8E8E93)) })
+                ProfileRow("Details", onIdentifiers, leading = { ProfileIconTile(CycloneIcons.Info, Color(0xFF8E8E93)) })
                 if (onRemove != null) {
                     ProfileRowDivider()
                     ProfileRow("Remove profile", onRemove, destructive = true, chevron = false,
-                        leading = { ProfileIconTile(Icons.Rounded.DeleteOutline, ProfileGlass.Destructive) })
+                        leading = { ProfileIconTile(CycloneIcons.DeleteOutline, ProfileGlass.Destructive) })
                 }
             }
         }
@@ -970,7 +989,7 @@ private fun ProfileIdentifierRow429(label: String, value: String?, onCopy: (() -
         onClick = onCopy,
         chevron = false,
         trailing = {
-            if (onCopy != null) Icon(Icons.Rounded.ContentCopy, "Copy $label", Modifier.size(18.dp), tint = AskGlass.Muted)
+            if (onCopy != null) Icon(CycloneIcons.ContentCopy, "Copy $label", Modifier.size(18.dp), tint = AskGlass.Muted)
         },
     )
 }

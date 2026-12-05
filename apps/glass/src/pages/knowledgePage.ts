@@ -5,7 +5,7 @@
 import type { GlassContext } from "../app.js";
 import { appName } from "../services/runs.js";
 import { dangerLabel, getKnowledge, type GuardedRow, type KnowledgeSummary, type VaultSlot } from "../services/knowledgeSummary.js";
-import { actionButton, card, chip, emptyState, loadingState, pageHeader, statTile } from "../ui/components.js";
+import { actionButton, card, chip, loadingState, pageHeader, statTile } from "../ui/components.js";
 import { el, setChildren } from "../ui/dom.js";
 import { relativeTime } from "../ui/format.js";
 import { icon } from "../ui/icons.js";
@@ -49,7 +49,13 @@ export function createKnowledgePage(ctx: GlassContext): GlassPage {
       statTile("Skills", String(summary.skills.length)),
       statTile("Automations", String(summary.automations.length)),
     );
-    setChildren(body, stats, vaultCard(summary.vault.slots), guardedCard(summary.guarded), listCard("Skills", "Routes Cyclone learned from you and replays without asking the model.", summary.skills.map((s) => ({
+    const layout = el("div", "knowledge-workbench");
+    const learned = el("section", "knowledge-workbench-column");
+    learned.setAttribute("aria-label", "Reusable knowledge");
+    const safety = el("aside", "knowledge-workbench-column");
+    safety.setAttribute("aria-label", "Phone safeguards");
+    safety.append(vaultCard(summary.vault.slots), guardedCard(summary.guarded));
+    learned.append(listCard("Skills", "Routes Cyclone learned from you and replays without asking the model.", summary.skills.map((s) => ({
       title: s.name,
       meta: `${s.steps} ${s.steps === 1 ? "step" : "steps"} · version ${s.version}`,
       enabled: s.enabled,
@@ -58,6 +64,10 @@ export function createKnowledgePage(ctx: GlassContext): GlassPage {
       meta: `${a.trigger.replace(/_/g, " ") || "manual"} · ${a.steps} ${a.steps === 1 ? "step" : "steps"}`,
       enabled: a.enabled,
     }))));
+    layout.append(learned, safety);
+    const totals = el("details", "v3-knowledge-totals");
+    totals.append(el("summary", "v3-disclosure-label", "Knowledge totals"), stats);
+    setChildren(body, layout, totals);
   }
 
   function vaultCard(slots: VaultSlot[]): HTMLElement {
@@ -78,7 +88,9 @@ export function createKnowledgePage(ctx: GlassContext): GlassPage {
       item.append(el("strong", undefined, placeLabel(placeId)));
       const chips = el("span", "vault-slots");
       for (const slot of placeSlots) {
-        const c = chip(`${slot.slot} · ${slot.set ? "set" : "not set"}`, slot.set ? "success" : "warning");
+        const pairedContext = placeSlots.some((other) => other.slot === slot.slot && other.persona !== slot.persona);
+        const context = pairedContext ? (slot.persona === "mapping" ? "Mapping · " : "Live · ") : "";
+        const c = chip(`${context}${slot.slot} · ${slot.set ? "set" : "not set"}`, slot.set ? "success" : "warning");
         if (slot.updatedAt) c.title = `Changed ${relativeTime(slot.updatedAt)}`;
         chips.append(c);
       }
@@ -137,11 +149,13 @@ export function createKnowledgePage(ctx: GlassContext): GlassPage {
 
 function listCard(title: string, subtitle: string, rows: Array<{ title: string; meta: string; enabled: boolean }>): HTMLElement {
   const node = card("knowledge-list-card");
-  node.append(el("h2", "card-title", title), el("p", "muted", subtitle));
+  node.append(el("h2", "card-title", title));
   if (!rows.length) {
-    node.append(emptyState({ title: `No ${title.toLowerCase()} yet` }));
+    node.classList.add("v4-empty-knowledge");
+    node.append(el("p", "muted", `No ${title.toLowerCase()} yet`));
     return node;
   }
+  node.append(el("p", "muted", subtitle));
   const list = el("ul", "knowledge-list");
   for (const row of rows) {
     const item = el("li", "knowledge-row");
