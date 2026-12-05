@@ -78,10 +78,10 @@ FORBIDDEN_INTELLIGENCE = (
     '-> "Autonomy"',
 )
 REQUIRED_OVERLAY_COMPOSER = (
-    'OverlayAppleToolTile(Icons.Rounded.PhotoLibrary, "Photos"',
-    'OverlayAppleToolTile(Icons.Rounded.CameraAlt, "Camera"',
-    'OverlayAppleMenuRow(Icons.Rounded.AttachFile, "Files"',
-    'OverlayAppleMenuRow(Icons.Rounded.Tune, "Model & intelligence"',
+    'OverlayAppleToolTile(CycloneIcons.PhotoLibrary, "Photos", onPhotos',
+    'OverlayAppleToolTile(CycloneIcons.CameraAlt, "Camera", onCamera',
+    'OverlayAppleMenuRow(CycloneIcons.AttachFile, "Files", onFiles',
+    'OverlayAppleMenuRow(CycloneIcons.Tune, "Model & intelligence", onModelAndIntelligence',
     # One background for every overlay surface: the Ask bar's tilt-lit glass.
     "tiltGlass(cornerRadius",
 )

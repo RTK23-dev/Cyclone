@@ -178,7 +178,7 @@ export function createMarketPage(ctx: GlassContext): GlassPage {
     const box = el("div", "market-connections");
     for (const connection of catalog?.connections ?? []) {
       const tone = connection.state === "connected" ? "success" : connection.state === "off" ? "neutral" : "warning";
-      box.append(connectionRow(connection.id === "openrouter" ? "sparkles" : connection.id === "pc-gateway" ? "desk" : "plug", connection.name, connection.detail,
+      box.append(connectionRow(connection.id === "pc-gateway" ? "desk" : "plug", connection.name, connection.detail,
         chip(connection.state === "connected" ? "Connected" : connection.state === "off" ? "Off" : "Set up on the phone", tone), null));
     }
     if (pc) {

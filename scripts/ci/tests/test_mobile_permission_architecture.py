@@ -245,7 +245,7 @@ class MobilePermissionArchitectureGuards(unittest.TestCase):
             self.assertNotIn("market://", text, f"{path}: helper/profile setup must not open Play")
             self.assertNotIn("play.google.com", text, f"{path}: helper/profile setup must not open Play")
         profile = "\n".join(path.read_text(encoding="utf-8") for path in profile_surfaces)
-        self.assertIn('Icon(Icons.Rounded.ArrowBack, "Back"', profile)
+        self.assertIn('Icon(CycloneIcons.ArrowBack, "Back"', profile)
         self.assertNotIn("Shelter", profile)
         self.assertNotIn("Island", profile)
 
