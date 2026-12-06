@@ -45,12 +45,13 @@ export function createWorkspaceHome(ctx: GlassContext, now = () => new Date()): 
   const heroText = el("div", "gw-hero-text");
   const today = now();
   const hello = el("h1", "gw-hero-title ws-title-static", greeting(today));
-  const lead = el("p", "gw-hero-line", "Checking what needs you…");
-  heroText.append(el("p", "gw-eyebrow", `Workspace · ${today.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}`), hello, lead);
+  const lead = el("p", "gw-hero-line");
+  const date = today.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  heroText.append(hello, lead);
   const askForm = el("form", "gw-askbar");
   askForm.setAttribute("role", "search");
   const askIcon = el("span", "gw-askbar-icon");
-  askIcon.append(icon("sparkles"));
+  askIcon.append(icon("chat"));
   const askInput = el("input", "gw-askbar-input");
   askInput.type = "text";
   askInput.placeholder = "Ask Cyclone…";
@@ -141,7 +142,8 @@ export function createWorkspaceHome(ctx: GlassContext, now = () => new Date()): 
     if (approvals) facts.push(open.length ? `${open.length} waiting for you` : "Nothing is waiting for you");
     if (tasks) facts.push(live.length ? `${live.length} in progress` : "nothing running");
     if (upcoming.length) facts.push(`next ${upcoming[0].meta.split(" · ")[0]}`);
-    lead.textContent = facts.length ? facts.join(" · ") : "The workspace did not answer. Try again in a moment.";
+    const said = facts.join(", ");
+    lead.textContent = said ? `${date}. ${said.charAt(0).toUpperCase()}${said.slice(1)}.` : `${date}. The workspace did not answer; try again in a moment.`;
 
     inboxCount.textContent = String(open.length);
     inboxCount.hidden = !open.length;

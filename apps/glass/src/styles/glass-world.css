@@ -1,92 +1,121 @@
 /*
- * Glass World: Cyclone Mobile's glass on the PC homes (Glass Home and the Command Center home).
- * Translated from the accepted phone build (AskCalm canvas, SmokedGlass surfaces, CycloneInk, concentric corners):
- * a cobalt canvas, smoked content glass for data, a darker chrome glass for controls, thin rims and one quiet sheen.
+ * Glass World V2: Cyclone Mobile's world on the PC homes (Glass Home and the Command Center home).
+ *
+ * V1 translated the phone's recipe literally: a bright cobalt canvas with glows, and black smoked glass on every panel.
+ * On a large desktop window that read too blue and too black. V2 keeps the phone's hue, shapes and status language
+ * and applies the web design rules of the owner's design skill (dark-mode, colour P05, Apple foundations §4–§6):
+ *  - the canvas keeps Cyclone's cobalt hue (OKLCH h 268) at under half the chroma; one linear gradient, no halos;
+ *  - dark surfaces are never near-black: content panels are solid and LIGHTER than the canvas (elevation = lightness),
+ *    with a 1px hairline and a top inner highlight instead of black shadows;
+ *  - one translucent layer only: the toolbar. No glass inside content, never glass on glass;
+ *  - the accent (cobalt) only on the primary action; everything else monochrome, status by dot and words;
+ *  - tinted ink, not grey on colour; every text pair ≥ 4.5:1 (checked with the skill's contrast tool, see README);
+ *  - the type ramp from Apple foundations, font-default tracking, a 12px floor, 44px targets and a press state.
  * Scoped by the root's data-glass-world="on", which the app sets on the two home routes only.
  */
 :root .glass-app.workbench-app[data-glass-world="on"] {
-  /* Canvas: CycloneCalm's five cobalt stops, its top glow and its violet side glow. */
-  --gw-canvas:
-    radial-gradient(62vmax circle at 50% -2%, rgb(90 108 255 / .55), rgb(90 108 255 / 0) 100%),
-    radial-gradient(50vmax circle at 105% 55%, rgb(58 31 184 / .22), rgb(58 31 184 / 0) 100%),
-    linear-gradient(180deg, #2b3bf2 0, #1b28c9 22%, #111a86 48%, #0c1150 74%, #090c2b 100%);
-  /* Ink on glass (CycloneInk): strong, muted, faint, hairline. */
-  --gw-ink: rgb(255 255 255 / .96);
-  --gw-muted: rgb(255 255 255 / .74);
-  --gw-faint: rgb(255 255 255 / .5);
-  --gw-hairline: rgb(255 255 255 / .16);
-  /* Content glass (SmokedGlass, calm): black .40 over a 20px blur, a top sheen .07, a thin bright rim. */
-  --gw-content: rgb(4 6 30 / .4);
-  --gw-content-sheen: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / 0) 45%);
-  --gw-content-rim: rgb(255 255 255 / .14);
-  --gw-content-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 6px 18px rgb(0 0 0 / .32);
-  /* Chrome glass: darker (.58), more blur, a slightly brighter sheen. Toolbar, rails, Ask bar, round actions. */
-  --gw-chrome: rgb(4 6 30 / .58);
-  --gw-chrome-sheen: linear-gradient(180deg, rgb(255 255 255 / .10), rgb(255 255 255 / 0) 45%);
-  --gw-chrome-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 10px 26px rgb(0 0 0 / .45);
-  /* The selection lens: a white veil with its own rim (Veil .15, VeilRim .20). */
-  --gw-veil: rgb(255 255 255 / .15);
-  --gw-veil-rim: rgb(255 255 255 / .2);
-  --gw-hover: rgb(255 255 255 / .07);
-  /* Status (Done, Waiting, Problem) and the live tint. */
-  --gw-done: #34c759;
-  --gw-waiting: #ffb340;
-  --gw-problem: #ff6b5e;
-  --gw-live: #9fb0ff;
-  /* Concentric corners: outer 22, inset 8, inner 14; controls 18; pills round. */
-  --gw-r-outer: 22px;
-  --gw-r-inner: 14px;
-  --gw-r-control: 18px;
+  /* Hue and canvas. */
+  --gw-h: 268;
+  --gw-canvas-top: oklch(33% .08 var(--gw-h));
+  --gw-canvas-mid: oklch(23% .065 var(--gw-h));
+  --gw-canvas-low: oklch(18% .045 var(--gw-h));
+  /* Surfaces: raised (panels), lifted (selected, hover), pressed. All lighter than the canvas. */
+  --gw-surface: oklch(27% .045 var(--gw-h));
+  --gw-surface-lift: oklch(32% .05 var(--gw-h));
+  --gw-surface-press: oklch(35% .055 var(--gw-h));
+  --gw-chrome-solid: oklch(19% .045 var(--gw-h));
+  --gw-chrome: oklch(19% .045 var(--gw-h) / .78);
+  --gw-edge: oklch(100% 0 0 / .1);
+  --gw-edge-strong: oklch(100% 0 0 / .2);
+  --gw-highlight: inset 0 1px 0 oklch(100% 0 0 / .07);
+  /* The phone's glass, without blur: a colourless top sheen on raised surfaces (fades by 45%). */
+  --gw-sheen: linear-gradient(180deg, oklch(100% 0 0 / .045), oklch(100% 0 0 / 0) 45%);
+  /* Ink: tinted, three levels. */
+  --gw-ink: oklch(97% .01 var(--gw-h));
+  --gw-muted: oklch(83% .035 var(--gw-h));
+  --gw-faint: oklch(72% .045 var(--gw-h));
+  /* The one accent: Cyclone cobalt, for the primary action only (white on it 6.4:1). */
+  --gw-accent: oklch(50% .21 var(--gw-h));
+  --gw-accent-hover: oklch(55% .2 var(--gw-h));
+  --gw-accent-ink: #fff;
+  /* Status: dot fills, and text tints (each ≥ 7:1 on --gw-surface). */
+  --gw-done: oklch(76% .17 150);
+  --gw-waiting: oklch(82% .14 75);
+  --gw-problem: oklch(72% .16 28);
+  --gw-live: oklch(78% .11 var(--gw-h));
+  --gw-done-ink: oklch(84% .13 150);
+  --gw-waiting-ink: oklch(86% .11 75);
+  --gw-problem-ink: oklch(82% .1 28);
+  /* Shape: one outer radius; concentric inner radius = outer − inset − border, with a fallback; capsules for buttons. */
+  --gw-r-outer: 20px;
   --gw-pad: 20px;
+  --gw-inset: 8px;
+  --gw-r-inner: max(8px, calc(var(--gw-r-outer) - var(--gw-inset) - 1px));
   --gw-gap: 16px;
-  --gw-focus: #d3dbff;
+  --gw-hit: 44px;
+  --gw-focus: oklch(88% .07 var(--gw-h));
+  /* Type ramp (px; the web keeps a 12px floor). */
+  --gw-t-title: 34px;
+  --gw-t-headline: 17px;
+  --gw-t-body: 15px;
+  --gw-t-footnote: 13px;
+  --gw-t-caption: 12px;
   /* Shared components (buttons, chips, loading, empty states) read these. */
   --text: var(--gw-ink);
   --text-muted: var(--gw-muted);
   --text-faint: var(--gw-faint);
-  --border: var(--gw-hairline);
-  --surface: rgb(4 6 30 / .4);
-  --surface-hover: rgb(255 255 255 / .1);
-  --accent-text: #dfe5ff;
-  background: var(--gw-canvas);
+  --border: var(--gw-edge);
+  --border-strong: var(--gw-edge-strong);
+  --surface: var(--gw-surface);
+  --surface-hover: var(--gw-surface-lift);
+  --accent: var(--gw-accent);
+  --accent-hover: var(--gw-accent-hover);
+  --accent-text: var(--gw-ink);
+  color: var(--gw-ink);
+  background-color: var(--gw-canvas-low);
+  background-image: linear-gradient(in oklch 180deg, var(--gw-canvas-top) 0, var(--gw-canvas-mid) 46vh, var(--gw-canvas-low) 100vh);
   background-attachment: fixed;
-  background-color: #090c2b;
 }
 
-/* Chrome: the toolbar and the rail become chrome glass over the canvas. */
+/* Chrome. The toolbar is the one translucent layer (solid first, blur only where supported). The rail is solid. */
 .glass-app[data-glass-world="on"] > .workbench-toolbar {
-  background: var(--gw-chrome-sheen), var(--gw-chrome);
-  border-bottom: 1px solid rgb(255 255 255 / .1);
-  backdrop-filter: blur(26px) saturate(1.2);
+  background: var(--gw-chrome-solid);
+  border-bottom: 1px solid var(--gw-edge);
+  backdrop-filter: none;
+}
+@supports (backdrop-filter: blur(1px)) {
+  .glass-app[data-glass-world="on"] > .workbench-toolbar {
+    background: var(--gw-chrome);
+    backdrop-filter: blur(24px) saturate(1.15);
+  }
 }
 .glass-app[data-glass-world="on"] > .glass-sidebar {
-  background: var(--gw-chrome);
-  border-inline-end: 1px solid rgb(255 255 255 / .1);
-  backdrop-filter: blur(26px) saturate(1.2);
+  background: var(--gw-chrome-solid);
+  border-inline-end: 1px solid var(--gw-edge);
   min-height: 100dvh;
   align-self: stretch;
 }
-.glass-app[data-glass-world="on"] .glass-sidebar :is(.nav-item.active, .ws-item.active, .ws-page-row.active) {
-  background: var(--gw-veil);
-  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
+.glass-app[data-glass-world="on"] .glass-sidebar :is(.nav-item.active, .ws-item.active) {
+  background: var(--gw-surface-lift);
+  box-shadow: inset 0 0 0 1px var(--gw-edge), var(--gw-highlight);
   color: var(--gw-ink);
 }
-.glass-app[data-glass-world="on"] .glass-sidebar :is(.nav-item, .ws-item):not(.active):hover { background: var(--gw-hover); }
+.glass-app[data-glass-world="on"] .glass-sidebar :is(.nav-item, .ws-item):not(.active):hover { background: var(--gw-surface); }
 .glass-app[data-glass-world="on"] .workbench-tool[aria-pressed="true"] {
-  background: var(--gw-veil);
-  border-color: var(--gw-veil-rim);
+  background: var(--gw-surface-lift);
+  border-color: var(--gw-edge);
   color: var(--gw-ink);
 }
-.glass-app[data-glass-world="on"] .workbench-tool:hover { background: var(--gw-hover); }
+.glass-app[data-glass-world="on"] .workbench-tool:hover { background: var(--gw-surface); }
 .glass-app[data-glass-world="on"] .glass-sidebar .cyber-dock,
 .glass-app[data-glass-world="on"] .workbench-tool-ask {
-  background: var(--gw-content-sheen), rgb(255 255 255 / .08);
-  border-color: var(--gw-veil-rim);
+  background: var(--gw-surface);
+  border-color: var(--gw-edge);
 }
 .glass-app[data-glass-world="on"] .glass-main,
 .glass-app[data-glass-world="on"].mode-command .glass-main { background: transparent; }
 
-/* ---- Page frame: one reading width, one rhythm (8px steps: 16 / 24 / 32). ---- */
+/* ---- Page frame: one reading width, one 8px rhythm (16 / 24 / 32). ---- */
 .gw-home.page,
 .gw-command .gw-cc.ws-doc {
   container: gw / inline-size;
@@ -99,7 +128,7 @@
 .gw-command.ws-page-screen.page { min-height: 0; max-width: none; padding: 0; gap: 0; color: var(--gw-ink); }
 .gw-command .gw-cc.ws-doc { display: flex; flex-direction: column; }
 
-/* ---- Hero: title, one factual line, actions. No panel: it sits on the canvas like the phone's header. ---- */
+/* ---- Hero: the title and one factual line on the canvas; actions at the end. ---- */
 .gw-hero {
   display: flex;
   flex-wrap: wrap;
@@ -108,51 +137,50 @@
   gap: 16px 24px;
 }
 .gw-hero-text { min-width: 0; flex: 1 1 320px; }
-.gw-eyebrow {
-  margin: 0 0 4px;
-  color: var(--gw-muted);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: .02em;
-}
 .gw-hero .gw-hero-title {
   margin: 0;
   color: var(--gw-ink);
-  font-size: clamp(28px, 3.2vw, 36px);
-  line-height: 1.1;
+  font-size: var(--gw-t-title);
+  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: -.02em;
+  letter-spacing: normal;
 }
 .gw-hero-line {
   margin: 8px 0 0;
   color: var(--gw-muted);
-  font-size: 15px;
+  font-size: var(--gw-t-body);
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
-.gw-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.gw-hero-actions .btn {
-  min-height: 40px;
-  padding-inline: 16px;
-  border-radius: 999px;
-  color: var(--gw-ink);
-  background: var(--gw-chrome-sheen), rgb(255 255 255 / .08);
-  border: 1px solid var(--gw-veil-rim);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14);
-  backdrop-filter: blur(26px);
-}
-.gw-hero-actions .btn:hover { background: var(--gw-chrome-sheen), rgb(255 255 255 / .14); }
-.gw-hero-actions .gw-ask-button { background: var(--gw-chrome-sheen), rgb(255 255 255 / .16); }
+.gw-hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 
-/* ---- Glass panels (content glass). ---- */
+/* Buttons on the homes: capsules, 44px, monochrome; only the primary action carries the accent. */
+.gw-hero-actions .btn {
+  min-height: var(--gw-hit);
+  padding-inline: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--gw-edge);
+  background: var(--gw-surface);
+  box-shadow: var(--gw-highlight);
+  color: var(--gw-ink);
+  font-size: var(--gw-t-body);
+  font-weight: 600;
+  transition: background-color 150ms ease, scale 150ms ease;
+}
+.gw-hero-actions .btn:hover { background: var(--gw-surface-lift); }
+.gw-hero-actions .btn.gw-ask-button { background: var(--gw-accent); border-color: transparent; color: var(--gw-accent-ink); }
+.gw-hero-actions .btn.gw-ask-button:hover { background: var(--gw-accent-hover); }
+:is(.gw-home, .gw-command) :is(.btn, .gw-phone-go, .gw-round, .gw-askbar-send, .gw-row, .gw-phone-pick, .gw-panel-link):active { scale: .97; }
+
+/* ---- Panels: solid raised surfaces, one edge, a top highlight, no shadow, no blur. ---- */
 .workbench-app .glass-main .gw-panel {
   position: relative;
   min-width: 0;
   padding: 16px var(--gw-pad) var(--gw-pad);
   border-radius: var(--gw-r-outer);
-  border: 1px solid var(--gw-content-rim);
-  background: var(--gw-content-sheen), var(--gw-content);
-  box-shadow: var(--gw-content-shadow);
-  backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--gw-edge);
+  background: var(--gw-sheen), var(--gw-surface);
+  box-shadow: var(--gw-highlight);
   color: var(--gw-ink);
 }
 .gw-panel-head {
@@ -160,14 +188,14 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  min-height: 32px;
+  min-height: 36px;
   margin-bottom: 8px;
 }
 .gw-panel-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--gw-t-headline);
+  line-height: 1.3;
   font-weight: 650;
-  letter-spacing: -.005em;
   color: var(--gw-ink);
 }
 .gw-count {
@@ -178,94 +206,90 @@
   place-items: center;
   border-radius: 999px;
   background: var(--gw-waiting);
-  color: #1d1300;
-  font-size: 12px;
+  color: oklch(25% .05 75);
+  font-size: var(--gw-t-caption);
   font-weight: 700;
 }
 .gw-panel-link {
   margin-inline-start: auto;
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-block: -4px;
+  padding: 0 12px;
   border-radius: 999px;
   color: var(--gw-muted);
-  font-size: 13px;
+  font-size: var(--gw-t-footnote);
   font-weight: 600;
   text-decoration: none;
 }
-.gw-panel-link:hover { color: var(--gw-ink); background: var(--gw-hover); }
-.gw-quiet { margin: 4px 0; color: var(--gw-muted); }
+.gw-panel-link:hover { color: var(--gw-ink); background: var(--gw-surface-lift); }
+.gw-quiet { margin: 4px 0; color: var(--gw-muted); font-size: var(--gw-t-body); }
 .gw-sub {
-  margin: 8px 0 4px;
+  margin: 12px 0 4px;
   color: var(--gw-faint);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  font-size: var(--gw-t-footnote);
+  font-weight: 600;
 }
-.gw-note { margin: -8px 0 0; color: var(--gw-problem); font-size: 13px; }
+.gw-sub:first-child { margin-top: 0; }
+.gw-note { margin: -8px 0 0; color: var(--gw-problem-ink); font-size: var(--gw-t-footnote); }
 .gw-note:empty { display: none; }
 
-/* ---- Lists and rows: inner corners are the outer minus the inset. ---- */
-.gw-list { list-style: none; margin: 0 -10px; padding: 0; display: grid; gap: 2px; }
+/* ---- Rows: flat, grouped by space; the icon sits inline with the label (no icon tiles). ---- */
+.gw-list { list-style: none; margin: 0 calc(-1 * var(--gw-inset) - 2px); padding: 0; display: grid; gap: 2px; }
 .gw-item { min-width: 0; }
 .gw-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 48px;
+  min-height: 52px;
   padding: 8px 10px;
   border-radius: var(--gw-r-inner);
   color: var(--gw-ink);
   text-decoration: none;
+  transition: background-color 150ms ease, scale 150ms ease;
 }
-.gw-row:hover { background: var(--gw-hover); }
-.gw-row-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / .08);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1);
-  color: var(--gw-ink);
-}
-.gw-row-icon .icon { width: 18px; height: 18px; }
+.gw-row:hover { background: var(--gw-surface-lift); }
+.gw-row-icon { flex: none; display: grid; place-items: center; width: 24px; color: var(--gw-muted); }
+.gw-row-icon .icon { width: 20px; height: 20px; }
 .gw-row-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .gw-row-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--gw-t-body);
+  line-height: 1.33;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.gw-row-meta { color: var(--gw-muted); font-size: 13px; overflow-wrap: anywhere; }
+.gw-row-meta { color: var(--gw-muted); font-size: var(--gw-t-footnote); line-height: 1.38; overflow-wrap: anywhere; }
 .gw-row-chevron { flex: none; width: 16px; height: 16px; color: var(--gw-faint); }
 .gw-row-status { flex: none; }
 .gw-row-action {
   flex: none;
-  padding: 6px 12px;
+  padding: 7px 14px;
   border-radius: 999px;
-  background: var(--gw-veil);
-  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
-  font-size: 13px;
+  background: var(--gw-surface-lift);
+  box-shadow: inset 0 0 0 1px var(--gw-edge-strong);
+  font-size: var(--gw-t-footnote);
   font-weight: 650;
 }
-.gw-row:hover .gw-row-action { background: rgb(255 255 255 / .22); }
+.gw-row:hover .gw-row-action { background: var(--gw-surface-press); }
 .gw-more {
   display: inline-block;
   margin-top: 8px;
   color: var(--gw-muted);
-  font-size: 13px;
+  font-size: var(--gw-t-footnote);
   font-weight: 600;
+  text-underline-offset: .2em;
 }
 
-/* ---- Status pips: a dot and its words (never colour alone). ---- */
+/* ---- Status: a dot and its words (never colour alone), static. ---- */
 .gw-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--gw-muted);
-  font-size: 13px;
+  font-size: var(--gw-t-footnote);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -273,14 +297,16 @@
 .gw-status-done .gw-pip { background: var(--gw-done); }
 .gw-status-waiting .gw-pip { background: var(--gw-waiting); }
 .gw-status-problem .gw-pip { background: var(--gw-problem); }
-.gw-status-live .gw-pip { background: var(--gw-live); box-shadow: 0 0 0 3px rgb(159 176 255 / .25); }
-.gw-status-problem { color: #ffc2bc; }
-.gw-status-waiting { color: #ffd9a0; }
-.gw-status-dot { flex: none; width: 32px; justify-content: center; }
+.gw-status-live .gw-pip { background: var(--gw-live); }
+.gw-status-done { color: var(--gw-done-ink); }
+.gw-status-problem { color: var(--gw-problem-ink); }
+.gw-status-waiting { color: var(--gw-waiting-ink); }
+.gw-status-live { color: var(--gw-ink); }
+.gw-status-dot { flex: none; width: 24px; justify-content: center; }
 .gw-status-dot .gw-status-label { display: none; }
 .gw-status-dot .gw-pip { width: 10px; height: 10px; }
 
-/* ---- Glass Home: the phones strip. ---- */
+/* ---- Glass Home: the phones strip. The selected phone is the one signature: lifted, with one quiet reflection. ---- */
 .gw-fleet {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
@@ -294,21 +320,21 @@
   min-width: 0;
   padding: 16px;
   border-radius: var(--gw-r-outer);
-  border: 1px solid var(--gw-content-rim);
-  background: var(--gw-content-sheen), var(--gw-content);
-  box-shadow: var(--gw-content-shadow);
-  backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--gw-edge);
+  background: var(--gw-sheen), var(--gw-surface);
+  box-shadow: var(--gw-highlight);
   overflow: hidden;
 }
 .gw-phone.is-selected {
-  border-color: rgb(255 255 255 / .32);
-  background: linear-gradient(116deg, rgb(255 255 255 / .09), rgb(255 255 255 / 0) 34%), var(--gw-chrome-sheen), rgb(255 255 255 / .1);
+  border-color: var(--gw-edge-strong);
+  background: linear-gradient(in oklch 116deg, oklch(100% 0 0 / .07), oklch(100% 0 0 / 0) 38%), var(--gw-surface-lift);
 }
 .gw-phone-pick {
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
+  min-height: var(--gw-hit);
   margin: -6px;
   padding: 6px;
   border: 0;
@@ -320,7 +346,8 @@
   cursor: pointer;
 }
 .gw-phone.is-selected .gw-phone-pick { cursor: default; }
-.gw-phone:not(.is-selected) .gw-phone-pick:hover { background: var(--gw-hover); }
+.gw-phone.is-selected .gw-phone-pick:active { scale: 1; }
+.gw-phone:not(.is-selected) .gw-phone-pick:hover { background: var(--gw-surface-lift); }
 .gw-phone-icon {
   flex: none;
   display: grid;
@@ -328,46 +355,46 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--gw-veil);
-  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
+  background: var(--gw-surface-press);
+  box-shadow: inset 0 0 0 1px var(--gw-edge);
 }
 .gw-phone-icon .icon { width: 20px; height: 20px; }
 .gw-phone-names { display: grid; min-width: 0; }
-.gw-phone-name { font-weight: 650; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gw-phone-model { color: var(--gw-muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gw-phone-name { font-weight: 650; font-size: var(--gw-t-headline); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gw-phone-model { color: var(--gw-muted); font-size: var(--gw-t-footnote); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gw-phone-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.gw-phone-fact { color: var(--gw-faint); font-size: 13px; }
-.gw-phone-fact::before { content: "·"; margin-inline-end: 12px; color: var(--gw-faint); }
-.gw-phone-meta .gw-status + .gw-phone-fact::before { content: none; }
+.gw-phone-fact { color: var(--gw-faint); font-size: var(--gw-t-footnote); }
 .gw-phone-now {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 8px 10px;
+  min-height: 36px;
+  padding: 6px 10px;
   border-radius: var(--gw-r-inner);
-  background: rgb(159 176 255 / .12);
+  background: oklch(40% .09 var(--gw-h) / .55);
   color: var(--gw-ink);
   text-decoration: none;
 }
-.gw-phone-now-goal { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.gw-phone-now-goal { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gw-t-footnote); }
 .gw-phone-go {
   justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 0 14px;
   border-radius: 999px;
-  background: rgb(255 255 255 / .08);
-  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
+  background: var(--gw-surface-press);
+  box-shadow: inset 0 0 0 1px var(--gw-edge);
   color: var(--gw-ink);
-  font-size: 13px;
+  font-size: var(--gw-t-footnote);
   font-weight: 650;
   text-decoration: none;
+  transition: background-color 150ms ease, scale 150ms ease;
 }
 .gw-phone-go .icon { width: 14px; height: 14px; }
-.gw-phone-go:hover { background: rgb(255 255 255 / .16); }
-.gw-phone.is-unready .gw-phone-go { color: #ffe3b8; }
+.gw-phone-go:hover { background: oklch(39% .06 var(--gw-h)); }
 
 /* ---- Two columns: the work, then the glance. Stacks by the page's own width. ---- */
 .gw-grid {
@@ -381,58 +408,52 @@
   .gw-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Runs trend: seven small bars in the panel's heading, not a chart card. */
+/* Runs trend: seven small bars in the panel heading, labelled; not a chart card. */
 .gw-trend { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .gw-trend + .gw-panel-link { margin-inline-start: 0; }
-.gw-trend-label { color: var(--gw-faint); font-size: 12px; }
+.gw-trend-label { color: var(--gw-faint); font-size: var(--gw-t-caption); }
 .gw-spark { display: inline-flex; align-items: flex-end; gap: 3px; height: 24px; }
 .gw-spark-day {
   display: flex;
   flex-direction: column-reverse;
-  justify-content: flex-start;
   width: 8px;
   height: 100%;
   border-radius: 3px;
-  background: rgb(255 255 255 / .08);
+  background: var(--gw-surface-lift);
   overflow: hidden;
 }
 .gw-spark-seg { display: block; width: 100%; }
 .gw-spark-finished { background: var(--gw-done); }
 .gw-spark-failed { background: var(--gw-problem); }
-.gw-spark-other { background: rgb(255 255 255 / .42); }
+.gw-spark-other { background: var(--gw-faint); }
 
-/* Today: three numbers. */
-.gw-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.gw-metric {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--gw-r-inner);
-  background: rgb(255 255 255 / .06);
-}
-.gw-metric-value { font-size: 20px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.gw-metric-label { color: var(--gw-muted); font-size: 12px; }
-.gw-metric.is-problem .gw-metric-value { color: #ffb3ab; }
+/* Today: three numbers grouped by space, not boxes in a box. */
+.gw-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.gw-metric { display: grid; gap: 2px; min-width: 0; }
+.gw-metric-value { font-size: 22px; line-height: 1.27; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gw-metric-label { color: var(--gw-muted); font-size: var(--gw-t-caption); }
+.gw-metric.is-problem .gw-metric-value { color: var(--gw-problem-ink); }
 
 /* Knowledge facts. */
 .gw-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.gw-facts li { display: flex; gap: 10px; align-items: flex-start; color: var(--gw-muted); font-size: 14px; }
-.gw-facts .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--gw-ink); }
+.gw-facts li { display: flex; gap: 10px; align-items: flex-start; color: var(--gw-muted); font-size: var(--gw-t-body); line-height: 1.4; }
+.gw-facts .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--gw-ink); }
 
 /* Needs attention: dots and words, no stripe. */
 .gw-panel.home-attention[data-attention="clear"] .gw-panel-head { margin-bottom: 0; }
 
-/* Profile details and report: a quiet disclosure. Nested cards lose their own glass. */
+/* Profile details and report: a quiet disclosure; what it holds is flattened into it. */
 .workbench-app .glass-main .gw-disclosure { padding: 0; }
 .gw-disclosure > summary {
   list-style: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: 52px;
   padding: 0 var(--gw-pad);
   border-radius: var(--gw-r-outer);
   color: var(--gw-muted);
+  font-size: var(--gw-t-body);
   font-weight: 600;
   cursor: pointer;
 }
@@ -453,63 +474,69 @@
 .glass-main .gw-disclosure-body > .card {
   padding: 12px 0 0;
   border: 0;
-  border-top: 1px solid var(--gw-hairline);
+  border-top: 1px solid var(--gw-edge);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
 
-/* The honest gate (no phone, not ready, gateway down) inside one glass panel. */
+/* The honest gate (no phone, not ready, gateway down) on one surface. */
 .workbench-app .glass-main .gw-gate { padding: 8px; }
 .gw-gate .empty-state { background: transparent; border: 0; box-shadow: none; }
+.gw-gate .empty-icon {
+  border-radius: 50%;
+  background: var(--gw-surface-lift);
+  box-shadow: inset 0 0 0 1px var(--gw-edge);
+  color: var(--gw-ink);
+}
+.gw-gate .btn-primary { min-height: var(--gw-hit); border-radius: 999px; padding-inline: 18px; background: var(--gw-accent); color: var(--gw-accent-ink); }
 
 /* ---- Command Center home ---- */
-.gw-hero-cc { align-items: flex-end; }
 .gw-askbar {
   flex: 1 1 360px;
   max-width: 520px;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 52px;
-  padding: 6px 6px 6px 16px;
+  min-height: 56px;
+  padding: 6px 6px 6px 18px;
   border-radius: 999px;
-  border: 1px solid var(--gw-veil-rim);
-  background: var(--gw-chrome-sheen), var(--gw-chrome);
-  box-shadow: var(--gw-chrome-shadow);
-  backdrop-filter: blur(26px) saturate(1.2);
+  border: 1px solid var(--gw-edge-strong);
+  background: var(--gw-sheen), var(--gw-surface);
+  box-shadow: var(--gw-highlight);
 }
-.gw-askbar:focus-within { border-color: rgb(255 255 255 / .42); }
+.gw-askbar:focus-within { border-color: var(--gw-focus); }
 .gw-askbar-icon { display: grid; color: var(--gw-muted); }
-.gw-askbar-icon .icon { width: 18px; height: 18px; }
+.gw-askbar-icon .icon { width: 20px; height: 20px; }
 .gw-askbar-input {
   flex: 1;
   min-width: 0;
-  height: 40px;
+  height: var(--gw-hit);
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--gw-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
 }
 .gw-askbar-input::placeholder { color: var(--gw-muted); }
 .gw-askbar-send {
   flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--gw-hit);
+  height: var(--gw-hit);
   border: 0;
   border-radius: 50%;
-  background: rgb(255 255 255 / .92);
-  color: #0c1150;
+  background: var(--gw-accent);
+  color: var(--gw-accent-ink);
   cursor: pointer;
+  transition: background-color 150ms ease, scale 150ms ease;
 }
-.gw-askbar-send:hover { background: #fff; }
-.gw-askbar-send .icon { width: 18px; height: 18px; stroke-width: 2.4; }
+.gw-askbar-send:hover { background: var(--gw-accent-hover); }
+.gw-askbar-send .icon { width: 20px; height: 20px; stroke-width: 2.2; }
 
-/* Start: round glass actions, like the phone's four. */
+/* Start: round actions like the phone's four, as solid lifted circles (no glass in content). */
 .gw-start { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .gw-command .gw-round.ws-template,
 .gw-round {
@@ -520,12 +547,13 @@
   width: 104px;
   padding: 8px 4px;
   border: 0;
-  border-radius: var(--gw-r-control);
+  border-radius: var(--gw-r-outer);
   background: transparent;
   color: var(--gw-ink);
   font: inherit;
   text-align: center;
   cursor: pointer;
+  transition: scale 150ms ease;
 }
 .gw-round-icon {
   display: grid;
@@ -533,18 +561,16 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  border: 1px solid var(--gw-veil-rim);
-  background: var(--gw-chrome-sheen), rgb(255 255 255 / .1);
-  box-shadow: var(--gw-chrome-shadow);
-  backdrop-filter: blur(26px);
-  transition: background-color 120ms ease, transform 120ms ease;
+  border: 1px solid var(--gw-edge);
+  background: var(--gw-sheen), var(--gw-surface);
+  box-shadow: var(--gw-highlight);
+  transition: background-color 150ms ease;
 }
 .gw-round-icon .icon { width: 24px; height: 24px; }
-.gw-round-label { font-size: 13px; font-weight: 600; color: var(--gw-muted); line-height: 1.25; }
+.gw-round-label { font-size: var(--gw-t-footnote); font-weight: 600; color: var(--gw-muted); line-height: 1.3; }
 .gw-command .gw-round.ws-template:hover { background: transparent; }
-.gw-round:hover .gw-round-icon { background: var(--gw-chrome-sheen), rgb(255 255 255 / .18); }
+.gw-round:hover .gw-round-icon { background: var(--gw-sheen), var(--gw-surface-lift); }
 .gw-round:hover .gw-round-label { color: var(--gw-ink); }
-.gw-round:active .gw-round-icon { transform: scale(.96); }
 
 /* ---- Focus: one visible ring everywhere on the homes. ---- */
 :is(.gw-home, .gw-command) :is(a, button, summary, input):focus-visible,
@@ -558,30 +584,11 @@
 
 /* ---- Narrow windows: everything wraps or stacks; nothing clips. ---- */
 @container gw (max-width: 560px) {
-  .gw-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .gw-metric-value { font-size: 18px; }
+  .gw-metric-value { font-size: 20px; }
   .gw-row-title { white-space: normal; overflow-wrap: anywhere; }
   .gw-round { width: calc(25% - 12px); min-width: 72px; }
   .gw-row-status .gw-status-label { display: none; }
 }
-
-/* Continuous corners where the browser can draw them. */
-@supports (corner-shape: squircle) {
-  :is(.gw-panel, .gw-phone) { corner-shape: squircle; border-radius: 34px; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  :is(.gw-panel, .gw-phone, .gw-askbar, .gw-round-icon) { backdrop-filter: none; background: #121866; }
-  .glass-app[data-glass-world="on"] > :is(.workbench-toolbar, .glass-sidebar) { backdrop-filter: none; background: #0a0e3a; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gw-round-icon { transition: none; }
-  .gw-round:active .gw-round-icon { transform: none; }
-}
-@media (forced-colors: active) {
-  :is(.gw-panel, .gw-phone, .gw-askbar, .gw-round-icon) { border: 1px solid CanvasText; }
-  .gw-pip { forced-color-adjust: none; }
-}
-
 /* Stacked Command Center: what is next comes before the page list. */
 @container gw (max-width: 820px) {
   .gw-cc .gw-col { display: contents; }
@@ -591,9 +598,23 @@
   .gw-cc .gw-pages { order: 4; }
   .gw-cc .gw-phones { order: 5; }
 }
-.gw-gate .empty-icon {
-  border-radius: 50%;
-  background: var(--gw-veil);
-  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
-  color: var(--gw-ink);
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.gw-home, .gw-command) :is(.btn, .gw-phone-go, .gw-round, .gw-askbar-send, .gw-row, .gw-phone-pick, .gw-panel-link) { transition: none; }
+  :is(.gw-home, .gw-command) :is(.btn, .gw-phone-go, .gw-round, .gw-askbar-send, .gw-row, .gw-phone-pick, .gw-panel-link):active { scale: 1; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-app[data-glass-world="on"] > .workbench-toolbar { backdrop-filter: none; background: var(--gw-chrome-solid); }
+}
+@media (prefers-contrast: more) {
+  :root .glass-app.workbench-app[data-glass-world="on"] {
+    --gw-muted: oklch(90% .02 var(--gw-h));
+    --gw-faint: oklch(84% .03 var(--gw-h));
+    --gw-edge: oklch(100% 0 0 / .32);
+    --gw-edge-strong: oklch(100% 0 0 / .5);
+  }
+}
+@media (forced-colors: active) {
+  :is(.gw-panel, .gw-phone, .gw-askbar, .gw-round-icon) { border: 1px solid CanvasText; }
+  .gw-pip { forced-color-adjust: none; }
 }

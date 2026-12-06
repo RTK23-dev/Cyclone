@@ -130,7 +130,7 @@ export interface HomePageDeps {
 export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): GlassPage {
   const element = el("div", "page page-home gw-home");
   const refresh = actionButton("Refresh", { icon: "refresh", variant: "ghost" });
-  const ask = actionButton("Ask Cyclone", { icon: "sparkles", variant: "primary" });
+  const ask = actionButton("Ask Cyclone", { icon: "chat", variant: "primary" });
   ask.classList.add("gw-ask-button");
   ask.addEventListener("click", () => workspaceBus.askAi(null));
   const download = actionButton("Download report", { icon: "download" });
@@ -140,7 +140,7 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   const hero = el("header", "gw-hero");
   const heroText = el("div", "gw-hero-text");
   const summary = el("p", "gw-hero-line");
-  heroText.append(el("p", "gw-eyebrow", "Monitor"), el("h1", "gw-hero-title page-title", "Home"), summary);
+  heroText.append(el("h1", "gw-hero-title page-title", "Home"), summary);
   const heroActions = el("div", "gw-hero-actions");
   heroActions.append(ask, refresh);
   hero.append(heroText, heroActions);
