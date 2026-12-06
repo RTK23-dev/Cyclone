@@ -418,8 +418,15 @@ test("home: templates start a page, and what is waiting, running and next is lis
   try {
     await flush();
     assert.match(home.element.textContent, /Workspace/);
-    assert.match(home.element.textContent, /Waiting for you · 1/);
+    assert.match(home.element.textContent, /Needs you/);
+    assert.equal(home.element.querySelector(".gw-needs .gw-count").textContent, "1");
+    assert.match(home.element.textContent, /1 waiting for you/);
     assert.match(home.element.textContent, /in 40 min · Every hour/);
+    // Approvals are only shown: every link goes to the Approvals tab, and there is no approve or send button here.
+    const needs = home.element.querySelector(".gw-needs");
+    assert.ok([...needs.querySelectorAll("a")].every((a) => a.href === "#/command/approvals"));
+    assert.equal(needs.querySelectorAll("button").length, 0);
+    assert.doesNotMatch(needs.textContent, /Approve|Send now/);
     home.element.querySelectorAll(".ws-template").find((b) => /Weekly plan/.test(b.textContent)).click();
     await flush();
     assert.deepEqual(made[0], { template: "weekly" });

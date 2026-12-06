@@ -26,6 +26,7 @@ import "./styles/phone-workbench.css";
 import "./styles/run-outcomes.css";
 import "./styles/v3-web.css";
 import "./styles/v4-web.css";
+import "./styles/glass-world.css";
 import { GlassApp } from "./app.js";
 import { establishSession, forgetSession } from "./core/session.js";
 import type { SocketLike } from "./services/aiStream.js";

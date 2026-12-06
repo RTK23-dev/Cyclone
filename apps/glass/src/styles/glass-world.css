@@ -1,0 +1,599 @@
+/*
+ * Glass World: Cyclone Mobile's glass on the PC homes (Glass Home and the Command Center home).
+ * Translated from the accepted phone build (AskCalm canvas, SmokedGlass surfaces, CycloneInk, concentric corners):
+ * a cobalt canvas, smoked content glass for data, a darker chrome glass for controls, thin rims and one quiet sheen.
+ * Scoped by the root's data-glass-world="on", which the app sets on the two home routes only.
+ */
+:root .glass-app.workbench-app[data-glass-world="on"] {
+  /* Canvas: CycloneCalm's five cobalt stops, its top glow and its violet side glow. */
+  --gw-canvas:
+    radial-gradient(62vmax circle at 50% -2%, rgb(90 108 255 / .55), rgb(90 108 255 / 0) 100%),
+    radial-gradient(50vmax circle at 105% 55%, rgb(58 31 184 / .22), rgb(58 31 184 / 0) 100%),
+    linear-gradient(180deg, #2b3bf2 0, #1b28c9 22%, #111a86 48%, #0c1150 74%, #090c2b 100%);
+  /* Ink on glass (CycloneInk): strong, muted, faint, hairline. */
+  --gw-ink: rgb(255 255 255 / .96);
+  --gw-muted: rgb(255 255 255 / .74);
+  --gw-faint: rgb(255 255 255 / .5);
+  --gw-hairline: rgb(255 255 255 / .16);
+  /* Content glass (SmokedGlass, calm): black .40 over a 20px blur, a top sheen .07, a thin bright rim. */
+  --gw-content: rgb(4 6 30 / .4);
+  --gw-content-sheen: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / 0) 45%);
+  --gw-content-rim: rgb(255 255 255 / .14);
+  --gw-content-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 6px 18px rgb(0 0 0 / .32);
+  /* Chrome glass: darker (.58), more blur, a slightly brighter sheen. Toolbar, rails, Ask bar, round actions. */
+  --gw-chrome: rgb(4 6 30 / .58);
+  --gw-chrome-sheen: linear-gradient(180deg, rgb(255 255 255 / .10), rgb(255 255 255 / 0) 45%);
+  --gw-chrome-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 10px 26px rgb(0 0 0 / .45);
+  /* The selection lens: a white veil with its own rim (Veil .15, VeilRim .20). */
+  --gw-veil: rgb(255 255 255 / .15);
+  --gw-veil-rim: rgb(255 255 255 / .2);
+  --gw-hover: rgb(255 255 255 / .07);
+  /* Status (Done, Waiting, Problem) and the live tint. */
+  --gw-done: #34c759;
+  --gw-waiting: #ffb340;
+  --gw-problem: #ff6b5e;
+  --gw-live: #9fb0ff;
+  /* Concentric corners: outer 22, inset 8, inner 14; controls 18; pills round. */
+  --gw-r-outer: 22px;
+  --gw-r-inner: 14px;
+  --gw-r-control: 18px;
+  --gw-pad: 20px;
+  --gw-gap: 16px;
+  --gw-focus: #d3dbff;
+  /* Shared components (buttons, chips, loading, empty states) read these. */
+  --text: var(--gw-ink);
+  --text-muted: var(--gw-muted);
+  --text-faint: var(--gw-faint);
+  --border: var(--gw-hairline);
+  --surface: rgb(4 6 30 / .4);
+  --surface-hover: rgb(255 255 255 / .1);
+  --accent-text: #dfe5ff;
+  background: var(--gw-canvas);
+  background-attachment: fixed;
+  background-color: #090c2b;
+}
+
+/* Chrome: the toolbar and the rail become chrome glass over the canvas. */
+.glass-app[data-glass-world="on"] > .workbench-toolbar {
+  background: var(--gw-chrome-sheen), var(--gw-chrome);
+  border-bottom: 1px solid rgb(255 255 255 / .1);
+  backdrop-filter: blur(26px) saturate(1.2);
+}
+.glass-app[data-glass-world="on"] > .glass-sidebar {
+  background: var(--gw-chrome);
+  border-inline-end: 1px solid rgb(255 255 255 / .1);
+  backdrop-filter: blur(26px) saturate(1.2);
+  min-height: 100dvh;
+  align-self: stretch;
+}
+.glass-app[data-glass-world="on"] .glass-sidebar :is(.nav-item.active, .ws-item.active, .ws-page-row.active) {
+  background: var(--gw-veil);
+  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
+  color: var(--gw-ink);
+}
+.glass-app[data-glass-world="on"] .glass-sidebar :is(.nav-item, .ws-item):not(.active):hover { background: var(--gw-hover); }
+.glass-app[data-glass-world="on"] .workbench-tool[aria-pressed="true"] {
+  background: var(--gw-veil);
+  border-color: var(--gw-veil-rim);
+  color: var(--gw-ink);
+}
+.glass-app[data-glass-world="on"] .workbench-tool:hover { background: var(--gw-hover); }
+.glass-app[data-glass-world="on"] .glass-sidebar .cyber-dock,
+.glass-app[data-glass-world="on"] .workbench-tool-ask {
+  background: var(--gw-content-sheen), rgb(255 255 255 / .08);
+  border-color: var(--gw-veil-rim);
+}
+.glass-app[data-glass-world="on"] .glass-main,
+.glass-app[data-glass-world="on"].mode-command .glass-main { background: transparent; }
+
+/* ---- Page frame: one reading width, one rhythm (8px steps: 16 / 24 / 32). ---- */
+.gw-home.page,
+.gw-command .gw-cc.ws-doc {
+  container: gw / inline-size;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 32px clamp(16px, 3vw, 40px) 64px;
+  gap: 24px;
+  color: var(--gw-ink);
+}
+.gw-command.ws-page-screen.page { min-height: 0; max-width: none; padding: 0; gap: 0; color: var(--gw-ink); }
+.gw-command .gw-cc.ws-doc { display: flex; flex-direction: column; }
+
+/* ---- Hero: title, one factual line, actions. No panel: it sits on the canvas like the phone's header. ---- */
+.gw-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.gw-hero-text { min-width: 0; flex: 1 1 320px; }
+.gw-eyebrow {
+  margin: 0 0 4px;
+  color: var(--gw-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.gw-hero .gw-hero-title {
+  margin: 0;
+  color: var(--gw-ink);
+  font-size: clamp(28px, 3.2vw, 36px);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+.gw-hero-line {
+  margin: 8px 0 0;
+  color: var(--gw-muted);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.gw-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gw-hero-actions .btn {
+  min-height: 40px;
+  padding-inline: 16px;
+  border-radius: 999px;
+  color: var(--gw-ink);
+  background: var(--gw-chrome-sheen), rgb(255 255 255 / .08);
+  border: 1px solid var(--gw-veil-rim);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14);
+  backdrop-filter: blur(26px);
+}
+.gw-hero-actions .btn:hover { background: var(--gw-chrome-sheen), rgb(255 255 255 / .14); }
+.gw-hero-actions .gw-ask-button { background: var(--gw-chrome-sheen), rgb(255 255 255 / .16); }
+
+/* ---- Glass panels (content glass). ---- */
+.workbench-app .glass-main .gw-panel {
+  position: relative;
+  min-width: 0;
+  padding: 16px var(--gw-pad) var(--gw-pad);
+  border-radius: var(--gw-r-outer);
+  border: 1px solid var(--gw-content-rim);
+  background: var(--gw-content-sheen), var(--gw-content);
+  box-shadow: var(--gw-content-shadow);
+  backdrop-filter: blur(20px) saturate(1.2);
+  color: var(--gw-ink);
+}
+.gw-panel-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+.gw-panel-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -.005em;
+  color: var(--gw-ink);
+}
+.gw-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--gw-waiting);
+  color: #1d1300;
+  font-size: 12px;
+  font-weight: 700;
+}
+.gw-panel-link {
+  margin-inline-start: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--gw-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.gw-panel-link:hover { color: var(--gw-ink); background: var(--gw-hover); }
+.gw-quiet { margin: 4px 0; color: var(--gw-muted); }
+.gw-sub {
+  margin: 8px 0 4px;
+  color: var(--gw-faint);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.gw-note { margin: -8px 0 0; color: var(--gw-problem); font-size: 13px; }
+.gw-note:empty { display: none; }
+
+/* ---- Lists and rows: inner corners are the outer minus the inset. ---- */
+.gw-list { list-style: none; margin: 0 -10px; padding: 0; display: grid; gap: 2px; }
+.gw-item { min-width: 0; }
+.gw-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: var(--gw-r-inner);
+  color: var(--gw-ink);
+  text-decoration: none;
+}
+.gw-row:hover { background: var(--gw-hover); }
+.gw-row-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / .08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1);
+  color: var(--gw-ink);
+}
+.gw-row-icon .icon { width: 18px; height: 18px; }
+.gw-row-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.gw-row-title {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gw-row-meta { color: var(--gw-muted); font-size: 13px; overflow-wrap: anywhere; }
+.gw-row-chevron { flex: none; width: 16px; height: 16px; color: var(--gw-faint); }
+.gw-row-status { flex: none; }
+.gw-row-action {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--gw-veil);
+  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
+  font-size: 13px;
+  font-weight: 650;
+}
+.gw-row:hover .gw-row-action { background: rgb(255 255 255 / .22); }
+.gw-more {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--gw-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---- Status pips: a dot and its words (never colour alone). ---- */
+.gw-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gw-muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gw-pip { width: 8px; height: 8px; border-radius: 50%; background: var(--gw-faint); flex: none; }
+.gw-status-done .gw-pip { background: var(--gw-done); }
+.gw-status-waiting .gw-pip { background: var(--gw-waiting); }
+.gw-status-problem .gw-pip { background: var(--gw-problem); }
+.gw-status-live .gw-pip { background: var(--gw-live); box-shadow: 0 0 0 3px rgb(159 176 255 / .25); }
+.gw-status-problem { color: #ffc2bc; }
+.gw-status-waiting { color: #ffd9a0; }
+.gw-status-dot { flex: none; width: 32px; justify-content: center; }
+.gw-status-dot .gw-status-label { display: none; }
+.gw-status-dot .gw-pip { width: 10px; height: 10px; }
+
+/* ---- Glass Home: the phones strip. ---- */
+.gw-fleet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--gw-gap);
+}
+.gw-phone {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--gw-r-outer);
+  border: 1px solid var(--gw-content-rim);
+  background: var(--gw-content-sheen), var(--gw-content);
+  box-shadow: var(--gw-content-shadow);
+  backdrop-filter: blur(20px) saturate(1.2);
+  overflow: hidden;
+}
+.gw-phone.is-selected {
+  border-color: rgb(255 255 255 / .32);
+  background: linear-gradient(116deg, rgb(255 255 255 / .09), rgb(255 255 255 / 0) 34%), var(--gw-chrome-sheen), rgb(255 255 255 / .1);
+}
+.gw-phone-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--gw-r-inner);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.gw-phone.is-selected .gw-phone-pick { cursor: default; }
+.gw-phone:not(.is-selected) .gw-phone-pick:hover { background: var(--gw-hover); }
+.gw-phone-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--gw-veil);
+  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
+}
+.gw-phone-icon .icon { width: 20px; height: 20px; }
+.gw-phone-names { display: grid; min-width: 0; }
+.gw-phone-name { font-weight: 650; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gw-phone-model { color: var(--gw-muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gw-phone-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.gw-phone-fact { color: var(--gw-faint); font-size: 13px; }
+.gw-phone-fact::before { content: "·"; margin-inline-end: 12px; color: var(--gw-faint); }
+.gw-phone-meta .gw-status + .gw-phone-fact::before { content: none; }
+.gw-phone-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--gw-r-inner);
+  background: rgb(159 176 255 / .12);
+  color: var(--gw-ink);
+  text-decoration: none;
+}
+.gw-phone-now-goal { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.gw-phone-go {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .08);
+  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
+  color: var(--gw-ink);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.gw-phone-go .icon { width: 14px; height: 14px; }
+.gw-phone-go:hover { background: rgb(255 255 255 / .16); }
+.gw-phone.is-unready .gw-phone-go { color: #ffe3b8; }
+
+/* ---- Two columns: the work, then the glance. Stacks by the page's own width. ---- */
+.gw-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--gw-gap);
+  align-items: start;
+}
+.gw-col { display: grid; gap: var(--gw-gap); min-width: 0; }
+@container gw (max-width: 820px) {
+  .gw-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Runs trend: seven small bars in the panel's heading, not a chart card. */
+.gw-trend { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.gw-trend + .gw-panel-link { margin-inline-start: 0; }
+.gw-trend-label { color: var(--gw-faint); font-size: 12px; }
+.gw-spark { display: inline-flex; align-items: flex-end; gap: 3px; height: 24px; }
+.gw-spark-day {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  width: 8px;
+  height: 100%;
+  border-radius: 3px;
+  background: rgb(255 255 255 / .08);
+  overflow: hidden;
+}
+.gw-spark-seg { display: block; width: 100%; }
+.gw-spark-finished { background: var(--gw-done); }
+.gw-spark-failed { background: var(--gw-problem); }
+.gw-spark-other { background: rgb(255 255 255 / .42); }
+
+/* Today: three numbers. */
+.gw-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gw-metric {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--gw-r-inner);
+  background: rgb(255 255 255 / .06);
+}
+.gw-metric-value { font-size: 20px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.gw-metric-label { color: var(--gw-muted); font-size: 12px; }
+.gw-metric.is-problem .gw-metric-value { color: #ffb3ab; }
+
+/* Knowledge facts. */
+.gw-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gw-facts li { display: flex; gap: 10px; align-items: flex-start; color: var(--gw-muted); font-size: 14px; }
+.gw-facts .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--gw-ink); }
+
+/* Needs attention: dots and words, no stripe. */
+.gw-panel.home-attention[data-attention="clear"] .gw-panel-head { margin-bottom: 0; }
+
+/* Profile details and report: a quiet disclosure. Nested cards lose their own glass. */
+.workbench-app .glass-main .gw-disclosure { padding: 0; }
+.gw-disclosure > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 var(--gw-pad);
+  border-radius: var(--gw-r-outer);
+  color: var(--gw-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.gw-disclosure > summary::-webkit-details-marker { display: none; }
+.gw-disclosure > summary::after {
+  content: "";
+  margin-inline-start: auto;
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+}
+.gw-disclosure[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.gw-disclosure > summary:hover { color: var(--gw-ink); }
+.gw-disclosure-body { display: grid; gap: 12px; padding: 0 var(--gw-pad) var(--gw-pad); }
+.gw-disclosure-body > .btn { justify-self: start; }
+.glass-main .gw-disclosure-body > .card {
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--gw-hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The honest gate (no phone, not ready, gateway down) inside one glass panel. */
+.workbench-app .glass-main .gw-gate { padding: 8px; }
+.gw-gate .empty-state { background: transparent; border: 0; box-shadow: none; }
+
+/* ---- Command Center home ---- */
+.gw-hero-cc { align-items: flex-end; }
+.gw-askbar {
+  flex: 1 1 360px;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gw-veil-rim);
+  background: var(--gw-chrome-sheen), var(--gw-chrome);
+  box-shadow: var(--gw-chrome-shadow);
+  backdrop-filter: blur(26px) saturate(1.2);
+}
+.gw-askbar:focus-within { border-color: rgb(255 255 255 / .42); }
+.gw-askbar-icon { display: grid; color: var(--gw-muted); }
+.gw-askbar-icon .icon { width: 18px; height: 18px; }
+.gw-askbar-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--gw-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.gw-askbar-input::placeholder { color: var(--gw-muted); }
+.gw-askbar-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .92);
+  color: #0c1150;
+  cursor: pointer;
+}
+.gw-askbar-send:hover { background: #fff; }
+.gw-askbar-send .icon { width: 18px; height: 18px; stroke-width: 2.4; }
+
+/* Start: round glass actions, like the phone's four. */
+.gw-start { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.gw-command .gw-round.ws-template,
+.gw-round {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  width: 104px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: var(--gw-r-control);
+  background: transparent;
+  color: var(--gw-ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.gw-round-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--gw-veil-rim);
+  background: var(--gw-chrome-sheen), rgb(255 255 255 / .1);
+  box-shadow: var(--gw-chrome-shadow);
+  backdrop-filter: blur(26px);
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+.gw-round-icon .icon { width: 24px; height: 24px; }
+.gw-round-label { font-size: 13px; font-weight: 600; color: var(--gw-muted); line-height: 1.25; }
+.gw-command .gw-round.ws-template:hover { background: transparent; }
+.gw-round:hover .gw-round-icon { background: var(--gw-chrome-sheen), rgb(255 255 255 / .18); }
+.gw-round:hover .gw-round-label { color: var(--gw-ink); }
+.gw-round:active .gw-round-icon { transform: scale(.96); }
+
+/* ---- Focus: one visible ring everywhere on the homes. ---- */
+:is(.gw-home, .gw-command) :is(a, button, summary, input):focus-visible,
+.glass-app[data-glass-world="on"] :is(.workbench-tool, .nav-item, .ws-item):focus-visible {
+  outline: 2px solid var(--gw-focus);
+  outline-offset: 2px;
+}
+.gw-askbar-input:focus-visible { outline: 0; }
+.gw-askbar:has(.gw-askbar-input:focus-visible) { outline: 2px solid var(--gw-focus); outline-offset: 2px; }
+.gw-round:focus-visible { outline-offset: 0; }
+
+/* ---- Narrow windows: everything wraps or stacks; nothing clips. ---- */
+@container gw (max-width: 560px) {
+  .gw-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gw-metric-value { font-size: 18px; }
+  .gw-row-title { white-space: normal; overflow-wrap: anywhere; }
+  .gw-round { width: calc(25% - 12px); min-width: 72px; }
+  .gw-row-status .gw-status-label { display: none; }
+}
+
+/* Continuous corners where the browser can draw them. */
+@supports (corner-shape: squircle) {
+  :is(.gw-panel, .gw-phone) { corner-shape: squircle; border-radius: 34px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.gw-panel, .gw-phone, .gw-askbar, .gw-round-icon) { backdrop-filter: none; background: #121866; }
+  .glass-app[data-glass-world="on"] > :is(.workbench-toolbar, .glass-sidebar) { backdrop-filter: none; background: #0a0e3a; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gw-round-icon { transition: none; }
+  .gw-round:active .gw-round-icon { transform: none; }
+}
+@media (forced-colors: active) {
+  :is(.gw-panel, .gw-phone, .gw-askbar, .gw-round-icon) { border: 1px solid CanvasText; }
+  .gw-pip { forced-color-adjust: none; }
+}
+
+/* Stacked Command Center: what is next comes before the page list. */
+@container gw (max-width: 820px) {
+  .gw-cc .gw-col { display: contents; }
+  .gw-cc .gw-needs { order: 1; }
+  .gw-cc .gw-running { order: 2; }
+  .gw-cc .gw-next { order: 3; }
+  .gw-cc .gw-pages { order: 4; }
+  .gw-cc .gw-phones { order: 5; }
+}
+.gw-gate .empty-icon {
+  border-radius: 50%;
+  background: var(--gw-veil);
+  box-shadow: inset 0 0 0 1px var(--gw-veil-rim);
+  color: var(--gw-ink);
+}

@@ -191,6 +191,7 @@ export class GlassApp {
       }
     };
     workspaceBus.handleAskAi((pageId) => this.showAi(pageId));
+    workspaceBus.handleAskQuestion((question) => this.ensureAi().ask(question));
     globalThis.document?.addEventListener?.("keydown", onKey as EventListener);
     this.unlistenKeys = () => globalThis.document?.removeEventListener?.("keydown", onKey as EventListener);
     await this.refreshDevices();
@@ -237,6 +238,7 @@ export class GlassApp {
     this.workspace?.destroy();
     this.workspace = null;
     workspaceBus.handleAskAi(null);
+    workspaceBus.handleAskQuestion(null);
     this.aiPanel?.destroy();
     this.aiPanel = null;
     this.dock?.destroy();
@@ -507,6 +509,9 @@ export class GlassApp {
     const mode = modeOf(this.route);
     this.last[mode] = this.route;
     this.options.root.dataset.workbenchRoute = this.route.name;
+    // The two homes sit on the phone's cobalt canvas (Glass World); other pages keep the calm field for now.
+    const home = this.route.name === "home" || (this.route.name === "command" && this.route.tab === "home");
+    this.options.root.dataset.glassWorld = home ? "on" : "off";
     this.workbench.setRoute(this.route, mode);
     if (mode === this.mode && (mode === "glass" ? this.glassSidebar?.parentNode : this.workspace)) {
       this.workspace?.setRoute(this.route);

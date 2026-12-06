@@ -1,5 +1,6 @@
 /**
- * Home: one look at the phone. Which apps need attention (needs remap, critical scenarios, last run failed), the
+ * Glass Home (PC homes redesign): your phones first, then the selected phone's runs, what needs attention and what it
+ * knows. Earlier: one look at the phone. Which apps need attention (needs remap, critical scenarios, last run failed), the
  * latest runs, and what Cyclone knows and never presses. Every fact comes from existing phone ops; each card loads
  * on its own so an older phone still shows the parts it can answer.
  */
@@ -8,11 +9,13 @@ import { routeHref } from "../core/router.js";
 import { loadApps, type PhoneApp } from "../services/apps.js";
 import { getKnowledge, type KnowledgeSummary } from "../services/knowledgeSummary.js";
 import { MAIN_PROFILE, profilesApi, type CloakIdentities, type ProfilesDebug } from "../services/profiles.js";
-import { appName, causeLabel, listRuns, statusLabel, statusTone, type RunSummary } from "../services/runs.js";
-import { actionButton, card, chip, loadingState, pageHeader, statTile } from "../ui/components.js";
+import { appName, causeLabel, listRuns, statusLabel, type RunSummary } from "../services/runs.js";
+import { actionButton, card, chip, loadingState } from "../ui/components.js";
 import { el, setChildren } from "../ui/dom.js";
 import { relativeTime } from "../ui/format.js";
 import { icon, type IconName } from "../ui/icons.js";
+import { glassPanel, phoneState, statusPip, transportLabel, versionLabel, type PipTone } from "../ui/glassWorld.js";
+import { workspaceBus } from "../workspace/directory.js";
 import { deviceGate } from "./deviceGate.js";
 import { saveWithBlob } from "./runPage.js";
 import type { GlassPage } from "./page.js";
@@ -125,68 +128,136 @@ export interface HomePageDeps {
 }
 
 export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): GlassPage {
-  const element = el("div", "page page-home");
-  const refresh = actionButton("Refresh", { icon: "refresh" });
+  const element = el("div", "page page-home gw-home");
+  const refresh = actionButton("Refresh", { icon: "refresh", variant: "ghost" });
+  const ask = actionButton("Ask Cyclone", { icon: "sparkles", variant: "primary" });
+  ask.classList.add("gw-ask-button");
+  ask.addEventListener("click", () => workspaceBus.askAi(null));
   const download = actionButton("Download report", { icon: "download" });
   download.disabled = true;
-  const stage = el("section", "companion-stage");
-  const links = el("nav", "companion-shortcuts");
-  links.setAttribute("aria-label", "Home shortcuts");
-  const shortcuts: Array<[string, IconName, "phone" | "apps" | "runs" | "devices"]> = [
-    ["Phone", "phone", "phone"], ["Apps", "apps", "apps"], ["Runs", "runs", "runs"], ["Devices", "plug", "devices"],
-  ];
-  for (const [label, glyph, name] of shortcuts) {
-    const link = el("a", "companion-shortcut");
-    link.href = routeHref({ name });
-    const bubble = el("span", "companion-shortcut-icon");
-    bubble.append(icon(glyph));
-    link.append(bubble, el("span", undefined, label));
-    links.append(link);
-  }
-  stage.append(
-    pageHeader("Home", undefined, [refresh]),
-  );
-  element.append(stage);
+
+  // The hero: what this PC sees across your phones, in one factual line, with Ask and Refresh.
+  const hero = el("header", "gw-hero");
+  const heroText = el("div", "gw-hero-text");
+  const summary = el("p", "gw-hero-line");
+  heroText.append(el("p", "gw-eyebrow", "Monitor"), el("h1", "gw-hero-title page-title", "Home"), summary);
+  const heroActions = el("div", "gw-hero-actions");
+  heroActions.append(ask, refresh);
+  hero.append(heroText, heroActions);
+  element.append(hero);
+
+  const fleet = el("section", "gw-fleet");
+  fleet.setAttribute("aria-label", "Phones");
+  renderFleet(null);
+  summary.textContent = fleetLine(null);
+
   let latest: HomeReport | null = null;
   download.addEventListener("click", () => {
     if (!latest) return;
     (deps.saveFile ?? saveWithBlob)(`cyclone-home-${latest.createdAt.slice(0, 10)}.json`, JSON.stringify(latest, null, 2));
   });
+  refresh.addEventListener("click", () => {
+    if (gate || !ctx.device) void ctx.refreshDevices();
+    else void load();
+  });
+
   const gate = deviceGate(ctx);
   if (gate || !ctx.device) {
-    element.append(gate ?? el("div"), links);
+    const holder = el("div", "gw-panel gw-gate");
+    holder.append(gate ?? el("div"));
+    element.append(...(ctx.devices.length ? [fleet] : []), holder);
     return { element, destroy() {} };
   }
+  element.append(fleet);
   const device = ctx.device;
-  const stats = el("div", "stats stats-4");
-  const attention = card("home-attention");
-  const recent = card("home-runs");
-  const known = card("home-knowledge");
+
+  const recent = glassPanel("home-runs", `Runs on ${device.name}`, { link: { label: "All runs", href: routeHref({ name: "runs" }) } });
+  const trendSlot = el("div", "gw-trend");
+  trendSlot.hidden = true;
+  recent.head.insertBefore(trendSlot, recent.head.lastChild);
+  const attention = glassPanel("home-attention", "Needs attention");
+  const today = glassPanel("home-today", "Today");
+  const known = glassPanel("home-knowledge", "Knowledge", { link: { label: "Open", href: routeHref({ name: "knowledge" }) } });
   const cloak = card("home-cloak-profiles");
   const health = card("home-profile-health");
-  const trend = card("home-trend");
-  trend.hidden = true;
-  const dashboard = el("div", "monitor-dashboard");
-  const activity = el("section", "monitor-main");
-  activity.setAttribute("aria-label", "Activity");
-  activity.append(attention, recent, trend);
-  const glance = el("aside", "monitor-inspector");
-  glance.setAttribute("aria-label", "Phone at a glance");
-  const diagnostics = el("details", "v3-home-diagnostics");
-  diagnostics.append(el("summary", "v3-disclosure-label", "Profile details and report"), download, cloak, health);
-  glance.append(known, stats, diagnostics, links);
-  dashboard.append(activity, glance);
-  element.append(dashboard);
+
+  const grid = el("div", "gw-grid");
+  const main = el("div", "gw-col gw-col-main");
+  main.setAttribute("aria-label", "Activity");
+  main.append(recent.panel);
+  const side = el("aside", "gw-col gw-col-side");
+  side.setAttribute("aria-label", `${device.name} at a glance`);
+  const diagnostics = el("details", "gw-panel gw-disclosure v3-home-diagnostics");
+  const diagnosticsBody = el("div", "gw-disclosure-body");
+  diagnosticsBody.append(download, cloak, health);
+  diagnostics.append(el("summary", "gw-disclosure-label", "Profile details and report"), diagnosticsBody);
+  side.append(attention.panel, today.panel, known.panel, diagnostics);
+  grid.append(main, side);
+  element.append(grid);
   let controller = new AbortController();
+
+  function fleetLine(runs: RunSummary[] | null): string {
+    if (ctx.devicesError) return "Cyclone's gateway is not answering.";
+    if (!ctx.devices.length) return "No phone is connected to this PC yet.";
+    const ready = ctx.devices.filter((d) => phoneState(d).ready).length;
+    const parts = [plural(ctx.devices.length, "phone"), `${ready} ready`];
+    const live = runs?.filter((r) => r.status === "running").length ?? 0;
+    if (live && ctx.device) parts.push(`${plural(live, "run")} in progress on ${ctx.device.name}`);
+    return parts.join(" · ");
+  }
+
+  function renderFleet(runs: RunSummary[] | null): void {
+    if (!ctx.devices.length) {
+      fleet.hidden = true;
+      return;
+    }
+    const cards = ctx.devices.map((d) => {
+      const state = phoneState(d);
+      const selected = ctx.device?.id === d.id;
+      const tile = el("article", `gw-phone${selected ? " is-selected" : ""}${state.ready ? "" : " is-unready"}`);
+      tile.dataset.deviceId = d.id;
+      const pick = el("button", "gw-phone-pick");
+      pick.type = "button";
+      pick.setAttribute("aria-pressed", String(selected));
+      pick.setAttribute("aria-label", selected ? `${d.name}, shown below` : `Show ${d.name} below`);
+      const glyph = el("span", "gw-phone-icon");
+      glyph.append(icon("phone"));
+      const names = el("span", "gw-phone-names");
+      names.append(el("span", "gw-phone-name", d.name), el("span", "gw-phone-model", d.model && d.model !== d.name ? d.model : versionLabel(d)));
+      pick.append(glyph, names);
+      pick.addEventListener("click", () => { if (!selected) ctx.selectDevice(d.id); });
+      const meta = el("div", "gw-phone-meta");
+      meta.append(statusPip(state.label, state.tone));
+      const transport = transportLabel(d);
+      if (transport) meta.append(el("span", "gw-phone-fact", transport));
+      if (d.model && d.model !== d.name && d.mobileVersion) meta.append(el("span", "gw-phone-fact", versionLabel(d)));
+      tile.append(pick, meta);
+      const running = selected ? runs?.find((r) => r.status === "running") : undefined;
+      if (running) {
+        const now = el("a", "gw-phone-now");
+        now.href = routeHref({ name: "run", runId: running.runId, deviceId: d.id });
+        now.append(statusPip("Running", "live"), el("span", "gw-phone-now-goal", running.goal || "Run"));
+        tile.append(now);
+      }
+      const go = el("a", "gw-phone-go");
+      go.href = routeHref({ name: state.ready ? "phone" : "devices" });
+      go.append(el("span", undefined, state.ready ? "Open phone" : "Fix in Devices"), icon("chevron"));
+      tile.append(go);
+      return tile;
+    });
+    setChildren(fleet, ...cards);
+    fleet.hidden = false;
+  }
 
   const load = async (): Promise<void> => {
     controller.abort();
     controller = new AbortController();
     const signal = controller.signal;
-    attention.dataset.attention = "checking";
-    setChildren(attention, el("h2", "card-title", "Needs attention"), loadingState("Checking apps…"));
-    setChildren(recent, el("h2", "card-title", "Latest runs"), loadingState("Loading runs…"));
-    setChildren(known, el("h2", "card-title", "Knowledge"), loadingState("Asking the phone…"));
+    attention.panel.dataset.attention = "checking";
+    setChildren(attention.body, loadingState("Checking apps…"));
+    setChildren(recent.body, loadingState("Loading runs…"));
+    setChildren(today.body, loadingState("Counting…"));
+    setChildren(known.body, loadingState("Asking the phone…"));
     setChildren(cloak, el("h2", "card-title", "Cyclone Cloak profiles"), loadingState("Checking profile bindings…"));
     const [apps, runs, knowledge, cloakOverview] = await Promise.all([
       loadApps(ctx.client, device.id, signal).then((c) => c.apps).catch(() => null),
@@ -197,7 +268,9 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     if (signal.aborted) return;
     latest = homeReport(ctx.version, { name: device.name, mobileVersion: device.mobileVersion ?? null }, apps, runs, knowledge, Date.now());
     download.disabled = false;
-    renderStats(apps, runs);
+    summary.textContent = fleetLine(runs);
+    renderFleet(runs);
+    renderToday(apps, runs);
     renderAttention(apps, runs);
     renderRuns(runs);
     renderTrend(runs);
@@ -322,114 +395,136 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
 
   function renderTrend(runs: RunSummary[] | null): void {
     if (!runs?.length) {
-      trend.hidden = true;
+      trendSlot.hidden = true;
       return;
     }
     const bars = runsPerDay(runs, Date.now());
     const most = Math.max(1, ...bars.map((bar) => bar.finished + bar.failed + bar.other));
-    const chart = el("div", "trend-chart");
+    const chart = el("div", "gw-spark");
     chart.setAttribute("role", "img");
-    const chartSummary = bars.map((bar) =>
-      `${bar.label}: ${bar.finished} finished, ${bar.failed} failed${bar.other ? `, ${bar.other} other` : ""}`,
-    );
-    chart.setAttribute("aria-label", chartSummary.join("; "));
+    chart.setAttribute("aria-label", `Runs, last 7 days. ${bars.map((bar) =>
+      `${bar.label}: ${bar.finished} finished, ${bar.failed} failed${bar.other ? `, ${bar.other} other` : ""}`).join("; ")}`);
     for (const bar of bars) {
-      const column = el("div", "trend-day");
-      const stack = el("div", "trend-stack");
+      const column = el("span", "gw-spark-day");
+      column.title = `${bar.label}: ${bar.finished} finished, ${bar.failed} failed${bar.other ? `, ${bar.other} stopped or expected` : ""}`;
       for (const [kind, count] of [["other", bar.other], ["failed", bar.failed], ["finished", bar.finished]] as const) {
         if (!count) continue;
-        const segment = el("div", `trend-seg trend-${kind}`);
-        segment.style.height = `${Math.round((count / most) * 100)}%`;
-        segment.title = `${count} ${kind === "other" ? "stopped or expected" : kind}`;
-        stack.append(segment);
+        const segment = el("span", `gw-spark-seg gw-spark-${kind}`);
+        segment.style.height = `${Math.max(8, Math.round((count / most) * 100))}%`;
+        column.append(segment);
       }
-      column.append(stack, el("span", "trend-label", bar.label));
       chart.append(column);
     }
-    const legend = el("div", "trend-legend");
-    legend.append(chip("Finished", "success"), chip("Failed", "danger"), chip("Stopped or expected", "neutral"));
-    setChildren(trend, el("h2", "card-title", "Runs, last 7 days"), chart, legend);
-    trend.hidden = false;
+    setChildren(trendSlot, el("span", "gw-trend-label", "7 days"), chart);
+    trendSlot.hidden = false;
   }
 
-  function renderStats(apps: PhoneApp[] | null, runs: RunSummary[] | null): void {
+  function renderToday(apps: PhoneApp[] | null, runs: RunSummary[] | null): void {
     const mapped = apps?.filter((a) => a.mapStatus !== "unmapped").length;
     const day = Date.now() - 86_400_000;
-    const today = runs?.filter((r) => r.startedAt >= day) ?? null;
-    const failed = today?.filter((r) => r.status === "failed" && r.expected !== true).length;
-    setChildren(
-      stats,
-      statTile("Apps mapped", apps ? `${mapped} of ${apps.length}` : "—"),
-      statTile("Runs today", today ? String(today.length) : "—"),
-      statTile("Failed today", failed == null ? "—" : String(failed), failed ? "danger" : "neutral"),
+    const recentRuns = runs?.filter((r) => r.startedAt >= day) ?? null;
+    const failed = recentRuns?.filter((r) => r.status === "failed" && r.expected !== true).length;
+    const metric = (label: string, value: string, tone: "plain" | "problem" = "plain"): HTMLElement => {
+      const node = el("div", `gw-metric${tone === "problem" ? " is-problem" : ""}`);
+      node.append(el("span", "gw-metric-value", value), el("span", "gw-metric-label", label));
+      return node;
+    };
+    const row = el("div", "gw-metrics");
+    row.append(
+      metric("Apps mapped", apps ? `${mapped} of ${apps.length}` : "—"),
+      metric("Runs, 24 h", recentRuns ? String(recentRuns.length) : "—"),
+      metric("Failed, 24 h", failed == null ? "—" : String(failed), failed ? "problem" : "plain"),
     );
+    setChildren(today.body, row);
   }
 
   function renderAttention(apps: PhoneApp[] | null, runs: RunSummary[] | null): void {
-    const title = el("h2", "card-title", "Needs attention");
     if (!apps) {
-      attention.dataset.attention = "unavailable";
-      setChildren(attention, title, el("p", "muted", "The phone did not list its apps. Try Refresh."));
+      attention.panel.dataset.attention = "unavailable";
+      attention.heading.textContent = "Needs attention";
+      setChildren(attention.body, el("p", "gw-quiet", "The phone did not list its apps. Try Refresh."));
       return;
     }
     const rows = attentionList(apps, runs ?? [], device.id);
     if (!rows.length) {
-      attention.dataset.attention = runs && apps.length ? "clear" : "partial";
+      attention.panel.dataset.attention = runs && apps.length ? "clear" : "partial";
+      attention.heading.textContent = runs && apps.length ? "No current issues" : "Needs attention";
       const copy = !runs ? "No app issues reported. Runs could not be checked."
         : apps.length === 0 ? "No apps were reported. Open Apps to check what's available."
         : "No app or run issues in the latest data.";
-      setChildren(attention, runs && apps.length ? el("h2", "card-title", "No current issues") : title, el("p", "muted", copy));
+      setChildren(attention.body, el("p", "gw-quiet", copy));
       return;
     }
-    const list = el("ul", "home-list");
-    for (const row of rows.slice(0, 8)) {
-      const item = el("li", "home-row");
+    attention.panel.dataset.attention = "actionable";
+    attention.heading.textContent = "Needs attention";
+    const list = el("ul", "gw-list");
+    for (const row of rows.slice(0, 6)) {
+      const item = el("li", "gw-item");
       item.dataset.placeId = row.placeId;
-      const open = el("a", "home-link");
+      const open = el("a", "gw-row");
       open.href = row.href;
-      open.append(el("strong", undefined, row.label), chip(row.reason, row.tone));
+      const text = el("span", "gw-row-text");
+      text.append(el("span", "gw-row-title", row.label), el("span", "gw-row-meta", row.reason));
+      open.append(statusPip("", row.tone === "danger" ? "problem" : "waiting", "gw-status-dot"), text, icon("chevron", "icon gw-row-chevron"));
       item.append(open);
       list.append(item);
     }
-    attention.dataset.attention = "actionable";
-    setChildren(attention, title, list);
-    if (rows.length > 8) attention.append(el("p", "muted", `and ${rows.length - 8} more in Apps`));
+    setChildren(attention.body, list);
+    if (rows.length > 6) {
+      const more = el("a", "gw-more", `${rows.length - 6} more in Apps`);
+      more.href = routeHref({ name: "apps" });
+      attention.body.append(more);
+    }
+  }
+
+  function runRow(run: RunSummary): HTMLElement {
+    const item = el("li", "gw-item");
+    const open = el("a", "gw-row");
+    open.href = routeHref({ name: "run", runId: run.runId, deviceId: device.id });
+    const text = el("span", "gw-row-text");
+    const where = run.places[0]?.placeId ? appName(run.places[0].placeId) : "";
+    const cause = run.status === "failed" && run.cause && run.expected !== true ? causeLabel(run.cause.kind) : "";
+    text.append(el("span", "gw-row-title", run.goal || "Run"),
+      el("span", "gw-row-meta", [where, relativeTime(run.startedAt), cause].filter(Boolean).join(" · ")));
+    const tone = run.expected ? "idle" : pipOfRun(run.status);
+    open.append(text, statusPip(run.expected ? "Expected" : statusLabel(run.status), tone, "gw-row-status"));
+    item.append(open);
+    return item;
   }
 
   function renderRuns(runs: RunSummary[] | null): void {
-    const title = el("h2", "card-title", "Latest runs");
     if (!runs) {
-      setChildren(recent, title, el("p", "muted", "Runs are not available from this phone yet."));
+      setChildren(recent.body, el("p", "gw-quiet", "Runs are not available from this phone yet."));
       return;
     }
     if (!runs.length) {
-      setChildren(recent, title, el("p", "muted", "No runs yet. Ask the phone something from the Phone page."));
+      setChildren(recent.body, el("p", "gw-quiet", "No runs yet. Ask the phone something from the Phone page."));
       return;
     }
-    const list = el("ul", "home-list");
-    for (const run of [...runs].sort((a, b) => b.startedAt - a.startedAt).slice(0, 6)) {
-      const item = el("li", "home-row");
-      const open = el("a", "home-link");
-      open.href = routeHref({ name: "run", runId: run.runId, deviceId: device.id });
-      const names = el("span", "device-names");
-      names.append(el("span", "device-name", run.goal || "Run"), el("span", "muted", relativeTime(run.startedAt)));
-      open.append(names, chip(run.expected ? "Expected" : statusLabel(run.status), run.expected ? "neutral" : statusTone(run.status)));
-      item.append(open);
-      list.append(item);
+    const sorted = [...runs].sort((a, b) => b.startedAt - a.startedAt);
+    const live = sorted.filter((r) => r.status === "running");
+    const done = sorted.filter((r) => r.status !== "running").slice(0, Math.max(3, 7 - live.length));
+    const parts: HTMLElement[] = [];
+    if (live.length) {
+      parts.push(el("h3", "gw-sub", "In progress"));
+      const list = el("ul", "gw-list");
+      list.append(...live.slice(0, 3).map(runRow));
+      parts.push(list);
+      parts.push(el("h3", "gw-sub", "Latest"));
     }
-    const all = el("a", "home-more", "All runs");
-    all.href = routeHref({ name: "runs" });
-    setChildren(recent, title, list, all);
+    const list = el("ul", "gw-list");
+    list.append(...done.map(runRow));
+    parts.push(list);
+    setChildren(recent.body, ...parts);
   }
 
   function renderKnowledge(summary: KnowledgeSummary | null): void {
-    const title = el("h2", "card-title", "Knowledge");
     if (!summary) {
-      setChildren(known, title, el("p", "muted", "Update Cyclone on the phone to see what it knows."));
+      setChildren(known.body, el("p", "gw-quiet", "Update Cyclone on the phone to see what it knows."));
       return;
     }
-    const facts = el("ul", "home-facts");
-    const fact = (name: Parameters<typeof icon>[0], text: string): void => {
+    const facts = el("ul", "gw-facts");
+    const fact = (name: IconName, text: string): void => {
       const item = el("li");
       item.append(icon(name), el("span", undefined, text));
       facts.append(item);
@@ -442,12 +537,17 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
       const apps = new Set(summary.guarded.map((row) => row.placeId)).size;
       fact("shield", total ? `${total} guarded doors in ${apps} ${apps === 1 ? "app" : "apps"}, never pressed` : "No guarded doors found yet");
     }
-    const more = el("a", "home-more", "Open Knowledge");
-    more.href = routeHref({ name: "knowledge" });
-    setChildren(known, title, facts, more);
+    setChildren(known.body, facts);
   }
 
-  refresh.addEventListener("click", () => void load());
   void load();
   return { element, destroy: () => controller.abort() };
+}
+
+function pipOfRun(status: string): PipTone {
+  if (status === "completed") return "done";
+  if (status === "failed") return "problem";
+  if (status === "running") return "live";
+  if (status === "suspended") return "waiting";
+  return "idle";
 }

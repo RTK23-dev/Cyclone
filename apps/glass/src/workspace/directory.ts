@@ -13,6 +13,7 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 const pageListeners = new Set<(pageId: string) => void>();
 let askAiHandler: ((pageId: string | null) => void) | null = null;
+let askQuestionHandler: ((question: string) => void) | null = null;
 
 export const workspaceBus = {
   /** A page changed outside its editor (the AI applied an edit); an open page checks for the new version. */
@@ -29,6 +30,15 @@ export const workspaceBus = {
   },
   askAi(pageId: string | null = null): void {
     askAiHandler?.(pageId);
+  },
+  /** Opens the AI panel and sends one question (the homes' Ask bar). Returns false when no panel is wired. */
+  handleAskQuestion(fn: ((question: string) => void) | null): void {
+    askQuestionHandler = fn;
+  },
+  askQuestion(question: string): boolean {
+    if (!askQuestionHandler) return false;
+    askQuestionHandler(question);
+    return true;
   },
   onPagesChanged(fn: Listener): () => void {
     listeners.add(fn);

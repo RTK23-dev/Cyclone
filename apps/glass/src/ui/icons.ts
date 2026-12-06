@@ -199,6 +199,11 @@ export function identitySlot<T extends "span" | "div">(tag: T, cls: string, lega
   return node;
 }
 
+/** A page's icon as one of ours: the mapped glyph, or the fallback for an emoji we have no glyph for (lists that never show emoji). */
+export function pageIconName(legacy: string | null | undefined, fallback: IconName = "document"): IconName {
+  return (legacy ? lookupPageIcon(legacy)?.[0] : undefined) ?? fallback;
+}
+
 function lookupPageIcon(legacy: string): readonly [IconName, string] | undefined {
   const key = legacy.replaceAll("\uFE0F", "");
   return Object.prototype.hasOwnProperty.call(PAGE_ICONS, key) ? PAGE_ICONS[key] : undefined;

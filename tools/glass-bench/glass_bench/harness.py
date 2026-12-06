@@ -20,7 +20,8 @@ from pathlib import Path
 from typing import Any, Iterator
 
 ROOT = Path(__file__).resolve().parents[3]
-GLASS_DIST = ROOT / "apps/glass/dist"
+# GLASS_BENCH_DIST serves another Glass build (e.g. a "before" build from a worktree) for matched screenshots.
+GLASS_DIST = Path(os.environ.get("GLASS_BENCH_DIST") or ROOT / "apps/glass/dist")
 CHROMIUM = Path(os.environ.get("GLASS_BENCH_CHROMIUM", "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"))
 WORDS = ("plan", "review", "export", "weekly", "budget", "launch", "draft", "archive", "summary", "harbour", "orchard")
 

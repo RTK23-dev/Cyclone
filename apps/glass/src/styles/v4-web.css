@@ -91,7 +91,6 @@
 .workbench-app .page-home .monitor-dashboard { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: start; }
 .workbench-app .page-home .monitor-inspector .stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: var(--space-2); }
 .workbench-app .page-home .monitor-inspector .stat { border: 0; background: transparent; padding-inline: var(--space-2); }
-.workbench-app .page-home .home-attention { border-inline-start: 3px solid var(--border-strong); }
 .workbench-app .page-home .home-attention[data-attention="clear"] { display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--space-1) var(--space-3); padding-block:var(--space-2); background:transparent; border-inline:0; border-radius:0; }
 .workbench-app .page-home .home-attention[data-attention="clear"] :is(h2,p) { margin:0; }
 .workbench-app .page-home .home-runs { border-inline: 0; background: transparent; border-radius: 0; box-shadow: none; }
