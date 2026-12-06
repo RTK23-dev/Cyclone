@@ -315,26 +315,35 @@ def test_internal_whole_page_writes_go_through_operations(center):
     assert [b["v"] for b in out["blocks"]] == [1, 2], "only the changed block gains a version"
 
 
-def test_migration_4_gives_every_block_a_version_and_loses_nothing(tmp_path):
+def _open_workspace_at_schema_3(path, monkeypatch):
+    # Build the actual pre-migration schema, even after newer migrations are added.
+    # Leaving a newer migration registered would simulate corruption, not an upgrade.
+    from cyclone_device_gateway.command import store as store_module
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(store_module, "MIGRATIONS", MIGRATIONS[:3])
+        return CommandCenter(path, FakeContract(), lambda: [])
+
+
+def test_migration_4_gives_every_block_a_version_and_loses_nothing(tmp_path, monkeypatch):
     path = tmp_path / "cc.db"
-    c = CommandCenter(path, FakeContract(), lambda: [])
+    c = _open_workspace_at_schema_3(path, monkeypatch)
     pages = [c.pages.create({"template": t}) for t in ("weekly", "daily", "content", "blank")]
     nested = c.pages.create({"blocks": [{**para("bouter01", "o"), "children": [para("binner01", "i")]}]})
     before = {p["id"]: strip(c.pages.get(p["id"])["blocks"]) for p in [*pages, nested]}
-    # Make the file look as it was before run 2a: no block versions, migration 4 not applied.
+    # Old pages omit the version field, even though the current editor adds it.
     db = c._db
     for pid in before:
         raw = json.loads(db.execute("SELECT blocks FROM page WHERE id = ?", (pid,)).fetchone()[0])
         for b, _, _ in flat(raw):
             b.pop("v", None)
         db.execute("UPDATE page SET blocks = ? WHERE id = ?", (json.dumps(raw), pid))
-    db.execute("DELETE FROM cc_schema_migration WHERE id = 4")
-    db.execute("PRAGMA user_version = 3")
     db.commit()
     c.stop()
     again = CommandCenter(path, FakeContract(), lambda: [])
     try:
-        assert again.schema["version"] == len(MIGRATIONS) == 4 and 4 in again.schema["ran"]
+        assert again.schema["version"] == len(MIGRATIONS)
+        assert again.schema["ran"] == list(range(4, len(MIGRATIONS) + 1))
         for pid, blocks in before.items():
             after = again.pages.get(pid)["blocks"]
             assert strip(after) == blocks, pid
@@ -343,16 +352,16 @@ def test_migration_4_gives_every_block_a_version_and_loses_nothing(tmp_path):
         again.stop()
 
 
-def test_a_page_the_migration_cannot_read_stops_it_and_changes_nothing(tmp_path):
+def test_a_page_the_migration_cannot_read_stops_it_and_changes_nothing(tmp_path, monkeypatch):
     path = tmp_path / "cc.db"
-    c = CommandCenter(path, FakeContract(), lambda: [])
+    c = _open_workspace_at_schema_3(path, monkeypatch)
     page = c.pages.create({"blocks": [para("bone001", "A")]})
     c._db.execute("UPDATE page SET blocks = ? WHERE id = ?", (json.dumps(["not a block"]), page["id"]))
-    c._db.execute("DELETE FROM cc_schema_migration WHERE id = 4")
-    c._db.execute("PRAGMA user_version = 3")
     c._db.commit()
     c.stop()
-    with pytest.raises(Exception):
+    from cyclone_device_gateway.command.store.migrations import MigrationError
+
+    with pytest.raises(MigrationError, match="not an object"):
         CommandCenter(path, FakeContract(), lambda: [])
     raw = sqlite3.connect(path)
     try:
