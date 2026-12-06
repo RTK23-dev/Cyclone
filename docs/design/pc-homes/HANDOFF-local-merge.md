@@ -39,7 +39,7 @@ The design rationale, contrast checks and design-skill lessons are in `README.md
 | `053cf73e` | V1: both homes rebuilt in the phone's glass |
 | `461e65ae` | V2: calmer canvas, lighter solid panels, one glass layer (the homes) |
 | `2b1a79f6` | V3: every page; token bridge; sentence case; calm warnings; Market overflow fix |
-| (next) | Light variant (opt-in), this handoff, light screens |
+| `6cc1b850` | Light variant (opt-in), this handoff, light screens |
 
 Code files (`git diff --stat 0f15ed16..HEAD -- apps`):
 
