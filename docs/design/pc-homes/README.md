@@ -170,3 +170,11 @@ Left alone in V3:
 - The phone stage stays black, because it is the phone's own screen.
 - The Cyber mascot and the brand switch are unchanged.
 - Page layouts and wording are unchanged, apart from the two removed kickers.
+
+## Light (opt-in)
+
+Glass ships dark only and has no theme switch. `glass-world.css` now also has a light Glass World. It uses the same
+hue, shapes and status language, with a pale cobalt-grey canvas, white raised panels, dark tinted ink and darker
+status inks for text. It turns on when `data-theme="light"` is set on `<html>`, and the token bridge carries it to
+every page. The screens are in `v3-light/`, from `all_pages_shots.py --theme light`; every shot reports 0px overflow.
+To carry this into the local build, see `HANDOFF-local-merge.md`.

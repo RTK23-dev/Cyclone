@@ -119,6 +119,59 @@
   background-attachment: fixed;
 }
 
+/*
+ * Glass World light (opt-in, V3). Glass ships dark only and has no theme switch; a surface that offers light sets
+ * data-theme="light" on <html>. Same hue, shapes and status language: a pale cobalt-grey canvas, white raised
+ * panels (elevation = lightness still, now upward to white), dark tinted ink, darker status inks for text.
+ */
+:root[data-theme="light"] .glass-app.workbench-app[data-glass-world="on"] {
+  color-scheme: light;
+  --gw-canvas-top: oklch(95% .03 var(--gw-h));
+  --gw-canvas-mid: oklch(95.5% .018 var(--gw-h));
+  --gw-canvas-low: oklch(96.5% .01 var(--gw-h));
+  --gw-surface: oklch(99.5% .003 var(--gw-h));
+  --gw-surface-lift: oklch(97% .012 var(--gw-h));
+  --gw-surface-press: oklch(94% .018 var(--gw-h));
+  --gw-chrome-solid: oklch(97.5% .008 var(--gw-h));
+  --gw-chrome: oklch(97.5% .008 var(--gw-h) / .8);
+  --gw-edge: oklch(30% .05 var(--gw-h) / .12);
+  --gw-edge-strong: oklch(30% .05 var(--gw-h) / .24);
+  --gw-highlight: inset 0 1px 0 oklch(100% 0 0 / .8), 0 1px 2px oklch(30% .05 var(--gw-h) / .06);
+  --gw-sheen: linear-gradient(180deg, oklch(100% 0 0 / .6), oklch(100% 0 0 / 0) 45%);
+  --gw-ink: oklch(22% .03 var(--gw-h));
+  --gw-muted: oklch(42% .035 var(--gw-h));
+  --gw-faint: oklch(50% .035 var(--gw-h));
+  --gw-accent: oklch(50% .21 var(--gw-h));
+  --gw-accent-hover: oklch(45% .2 var(--gw-h));
+  --gw-done: oklch(64% .17 150);
+  --gw-waiting: oklch(76% .15 75);
+  --gw-problem: oklch(60% .19 28);
+  --gw-live: oklch(58% .15 var(--gw-h));
+  --gw-done-ink: oklch(44% .12 150);
+  --gw-waiting-ink: oklch(48% .1 65);
+  --gw-problem-ink: oklch(48% .16 28);
+  --gw-focus: oklch(50% .21 var(--gw-h));
+  --surface-muted: oklch(97.5% .01 var(--gw-h));
+  --accent-soft: oklch(93% .04 var(--gw-h));
+  --accent-text: oklch(42% .16 var(--gw-h));
+  --success-soft: oklch(95% .035 150);
+  --warning-soft: oklch(95.5% .04 75);
+  --danger-soft: oklch(95% .03 28);
+  --scrim: oklch(25% .03 var(--gw-h) / .35);
+  --shadow-md: 0 8px 24px oklch(30% .05 var(--gw-h) / .12);
+  --shadow-lg: 0 16px 40px oklch(30% .05 var(--gw-h) / .18);
+  --board-dot: oklch(85% .02 var(--gw-h));
+  --ws-hover: oklch(30% .05 var(--gw-h) / .05);
+  --ws-active: oklch(30% .05 var(--gw-h) / .09);
+  --ws-mention: oklch(90% .05 var(--gw-h) / .7);
+  --phone-inset: oklch(94% .015 var(--gw-h));
+}
+:root[data-theme="light"] .glass-app[data-glass-world="on"] .gw-phone.is-selected {
+  background: var(--gw-surface-lift);
+}
+:root[data-theme="light"] .glass-app[data-glass-world="on"] .gw-phone-now { background: var(--accent-soft); }
+:root[data-theme="light"] .glass-app[data-glass-world="on"] .gw-phone-go:hover { background: var(--gw-surface-press); }
+
 /* V3: every card-like surface on every page gets the V2 surface recipe (solid, sheen, hairline, top highlight). */
 .glass-app[data-glass-world="on"] .glass-main :is(.card, .stat, .ws-section, .market-workbench-inspector, .timeline-card, .step-detail) {
   background: var(--gw-sheen), var(--gw-surface);

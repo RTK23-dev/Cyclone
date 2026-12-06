@@ -35,6 +35,7 @@ def main() -> int:
     parser.add_argument("--label", required=True)
     parser.add_argument("--narrow", action="store_true", help="also shoot 760x1000")
     parser.add_argument("--only", default="", help="comma-separated route names")
+    parser.add_argument("--theme", choices=("dark", "light"), default="dark", help="light sets data-theme on <html>")
     args = parser.parse_args()
     from playwright.sync_api import sync_playwright
 
@@ -53,6 +54,8 @@ def main() -> int:
                 hs.install_fixtures(page, hs.STATES["dense"])
                 page.goto(gw.launch_url())
                 page.wait_for_timeout(1500)
+                if args.theme == "light":
+                    page.evaluate("document.documentElement.dataset.theme = 'light'")
                 for name, target in ROUTES:
                     if only and name not in only:
                         continue
