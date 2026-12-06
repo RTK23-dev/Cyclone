@@ -1,4 +1,4 @@
-# PC homes redesign: Glass World (V1, then V2)
+# PC redesign: Glass World (V1 and V2 homes, V3 every page)
 
 > **Current: V2** (see [V2](#v2-calmer-lighter-one-glass-layer) below). V1 is kept for the record; `after/` is V1, `v2/` is V2.
 
@@ -133,3 +133,40 @@ What remains is outside the two homes, in the shared shell:
 ### Screens
 
 `v2/` uses the same fixtures, states and viewports as `before/` and `after/` (V1).
+
+## V3: every Monitor and Workspace page
+
+V3 sets `data-glass-world="on"` on every route (`app.ts`), so the whole of Glass sits on the V2 canvas. The earlier
+pages still used older token families (`calm`, `v3-web`, `v4-web`, r11 chrome, `workspace`, tables, phone stage).
+V3 does not restyle each page. Instead a **token bridge** inside the Glass World root block maps each of those
+families to the V2 tokens, so a page built on any of them picks up the cobalt canvas, the raised surfaces, the ink
+and the status colours.
+
+Rules added on top of the bridge (all in `apps/glass/src/styles/glass-world.css`):
+
+- **Cards and sections:** `.card`, `.stat`, `.ws-section`, the market inspector, timeline cards and step detail all
+  get one surface: a sheen over `--gw-surface`, a white edge at .1 and an inset highlight. There is no black shadow.
+- **Sentence case:** there are no upper-case table heads, group titles or kickers, and their wide tracking is reset.
+  The two eyebrow kickers ("Workspace settings" on AI setup, "Cyclone Ports" on Plugins) are removed. Each page title
+  already says where you are.
+- **Warnings:** a warning is the lifted surface with an amber edge. The brown `--warning-soft` blocks (for example
+  "Phone is locked" in Devices) are gone.
+- **Market:** the connections column may now shrink, and long client names wrap. This fixes a 240px horizontal
+  overflow at 1440px that was there before V3.
+
+### Screens
+
+`v3/` holds every Monitor and Workspace route at 1440×900 and 760×1000, with the same dense fixtures, captured by
+`tools/glass-bench/all_pages_shots.py`. `v3/INDEX.txt` gives the route and horizontal overflow for each shot. Every
+shot reports 0px. `v3/before-*.jpg` and `v3/after-*.jpg` are contact sheets of the desktop shots before and after V3.
+
+```bash
+cd apps/glass && npm run build && cd ../..
+python3 tools/glass-bench/all_pages_shots.py --out docs/design/pc-homes/v3 --label v3 --narrow
+```
+
+Left alone in V3:
+
+- The phone stage stays black, because it is the phone's own screen.
+- The Cyber mascot and the brand switch are unchanged.
+- Page layouts and wording are unchanged, apart from the two removed kickers.

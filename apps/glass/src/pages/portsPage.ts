@@ -27,15 +27,13 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
   const element = el("div", "page page-ports");
   const header = el("header", "pt-page-head");
   const titles = el("div", "pt-page-titles");
-  const eyebrow = el("div", "pt-eyebrow");
-  eyebrow.append(icon("port"), el("span", undefined, "Cyclone Ports"));
   const intro = {
     plugins: ["Plugins", "See which tools are ready, paused or waiting for you."],
     map: ["Port map", "Check which tool answers each port and where a dependency needs attention."],
     activity: ["Port activity", "Review recent plugin messages and their outcomes."],
     install: ["Install a plugin", "Review the author, requested capabilities, and required access before installing."],
   } as const;
-  titles.append(eyebrow, el("h1", "pt-page-title", intro[view][0]), el("p", "pt-page-lead", intro[view][1]));
+  titles.append(el("h1", "pt-page-title", intro[view][0]), el("p", "pt-page-lead", intro[view][1]));
   const add = primary("Add plugin", "plus");
   add.addEventListener("click", () => openAdd());
   header.append(titles, add);

@@ -509,9 +509,8 @@ export class GlassApp {
     const mode = modeOf(this.route);
     this.last[mode] = this.route;
     this.options.root.dataset.workbenchRoute = this.route.name;
-    // The two homes sit on the phone's cobalt canvas (Glass World); other pages keep the calm field for now.
-    const home = this.route.name === "home" || (this.route.name === "command" && this.route.tab === "home");
-    this.options.root.dataset.glassWorld = home ? "on" : "off";
+    // Glass World V3: every page sits on the phone's calm cobalt world (styles/glass-world.css).
+    this.options.root.dataset.glassWorld = "on";
     this.workbench.setRoute(this.route, mode);
     if (mode === this.mode && (mode === "glass" ? this.glassSidebar?.parentNode : this.workspace)) {
       this.workspace?.setRoute(this.route);

@@ -11,7 +11,7 @@
  *  - the accent (cobalt) only on the primary action; everything else monochrome, status by dot and words;
  *  - tinted ink, not grey on colour; every text pair ≥ 4.5:1 (checked with the skill's contrast tool, see README);
  *  - the type ramp from Apple foundations, font-default tracking, a 12px floor, 44px targets and a press state.
- * Scoped by the root's data-glass-world="on", which the app sets on the two home routes only.
+ * V3: the root's data-glass-world="on" is set on every route, so every Monitor and Workspace page reads these tokens.
  */
 :root .glass-app.workbench-app[data-glass-world="on"] {
   /* Hue and canvas. */
@@ -60,22 +60,86 @@
   --gw-t-body: 15px;
   --gw-t-footnote: 13px;
   --gw-t-caption: 12px;
-  /* Shared components (buttons, chips, loading, empty states) read these. */
+  /* V3 token bridge: every older token family (calm, v3/v4 web, r11 chrome, workspace, phone stage) reads V2. */
+  --bg: var(--gw-canvas-low);
   --text: var(--gw-ink);
   --text-muted: var(--gw-muted);
   --text-faint: var(--gw-faint);
   --border: var(--gw-edge);
   --border-strong: var(--gw-edge-strong);
   --surface: var(--gw-surface);
+  --surface-muted: oklch(30% .048 var(--gw-h));
   --surface-hover: var(--gw-surface-lift);
   --accent: var(--gw-accent);
   --accent-hover: var(--gw-accent-hover);
-  --accent-text: var(--gw-ink);
+  --accent-soft: oklch(36% .09 var(--gw-h));
+  --accent-text: oklch(88% .06 var(--gw-h));
+  --success: var(--gw-done-ink);
+  --warning: var(--gw-waiting-ink);
+  --danger: var(--gw-problem-ink);
+  --success-soft: oklch(32% .05 150);
+  --warning-soft: oklch(33% .045 75);
+  --danger-soft: oklch(32% .055 28);
+  --scrim: oklch(12% .03 var(--gw-h) / .6);
+  --shadow-sm: none;
+  --shadow-md: 0 8px 24px oklch(10% .04 var(--gw-h) / .35);
+  --shadow-lg: 0 16px 40px oklch(10% .04 var(--gw-h) / .5);
+  --focus-ring: 0 0 0 3px var(--gw-focus);
+  --board-dot: oklch(38% .05 var(--gw-h));
+  --workbench-focus: var(--gw-focus);
+  --workbench-chrome: var(--gw-chrome-solid);
+  --workbench-glass: var(--gw-chrome);
+  --calm-card-radius: var(--gw-r-outer);
+  --calm-inspector-radius: var(--gw-r-outer);
+  --r11-ask: var(--gw-surface);
+  --r11-ask-input: var(--gw-surface-lift);
+  --r11-ask-ink: var(--gw-ink);
+  --r11-ask-muted: var(--gw-muted);
+  --r11-focus: var(--gw-focus);
+  --r11-rim: var(--gw-edge-strong);
+  --r11-rail-sheet: var(--gw-chrome-solid);
+  --r11-rail-hover: var(--gw-surface);
+  --r11-rail-selected: var(--gw-surface-lift);
+  --r11-reflection: linear-gradient(transparent, transparent);
+  --r11-shell-wash: transparent;
+  --ws-side: var(--gw-chrome-solid);
+  --ws-ink: var(--gw-ink);
+  --ws-muted: var(--gw-muted);
+  --ws-faint: var(--gw-faint);
+  --ws-line: var(--gw-edge);
+  --ws-hover: oklch(100% 0 0 / .06);
+  --ws-active: oklch(100% 0 0 / .1);
+  --ws-mention: oklch(40% .09 var(--gw-h) / .5);
+  --phone-field: var(--gw-canvas-mid);
+  --phone-stage: var(--gw-surface);
+  --phone-inset: oklch(20% .04 var(--gw-h));
   color: var(--gw-ink);
   background-color: var(--gw-canvas-low);
   background-image: linear-gradient(in oklch 180deg, var(--gw-canvas-top) 0, var(--gw-canvas-mid) 46vh, var(--gw-canvas-low) 100vh);
   background-attachment: fixed;
 }
+
+/* V3: every card-like surface on every page gets the V2 surface recipe (solid, sheen, hairline, top highlight). */
+.glass-app[data-glass-world="on"] .glass-main :is(.card, .stat, .ws-section, .market-workbench-inspector, .timeline-card, .step-detail) {
+  background: var(--gw-sheen), var(--gw-surface);
+  border: 1px solid var(--gw-edge);
+  box-shadow: var(--gw-highlight);
+}
+.glass-app[data-glass-world="on"] .glass-main :is(.card-title, .ws-section-title) { letter-spacing: normal; }
+
+/* V3 page outliers. Sentence case everywhere: no upper-case labels or wide tracking (table heads, group titles, kickers). */
+.glass-app[data-glass-world="on"] * { text-transform: none; }
+.glass-app[data-glass-world="on"] :is(th, .v3-kicker, .pt-eyebrow, .pt-block-title, .pm-col-title, .pm-group-head h3, .lab-group-title,
+  .coverage-head, .sheet-section, .tb-menu-title, .ws-pop-group, .cyber-alerts-day, .cyber-palette-section, .companion-eyebrow, .pt-key-once) {
+  letter-spacing: normal;
+}
+/* A warning is a calm surface with an amber edge, not a brown block on the cobalt canvas. */
+.glass-app[data-glass-world="on"] .glass-main :is(.conn, .cloud-warn, .connect-declined, .connect-expired, .connect-failed) {
+  background: var(--gw-surface-lift); box-shadow: inset 3px 0 0 var(--gw-waiting); color: var(--gw-ink);
+}
+/* Market: the connections column may shrink; long client names wrap instead of widening the page. */
+.glass-app[data-glass-world="on"] .page-market :is(.market-body, .market-section, .market-workbench-catalog, .market-workbench-inspector) { min-width: 0; }
+.glass-app[data-glass-world="on"] .page-market .market-row-sub { white-space: normal; overflow-wrap: anywhere; }
 
 /* Chrome. The toolbar is the one translucent layer (solid first, blur only where supported). The rail is solid. */
 .glass-app[data-glass-world="on"] > .workbench-toolbar {
