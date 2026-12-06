@@ -174,6 +174,11 @@ enum class GlassPalette(
     /** How much of the app underneath the body hides: 1 is solid, lower lets it show through, darkened. */
     internal val bodyAlpha: Float = 0.95f,
 ) {
+    ASK_COBALT(
+        Triple(Color(0xFF223452), Color(0xFF14233E), Color(0xFF101B32)),
+        Color(0xFFC9DCFF), 0xC9DAF9, Color(0xFFA3B8E1), Color(0xFFB8D3FF), Color(0xFFECF3FF),
+        bodyAlpha = 0.94f,
+    ),
     TEAL(Triple(Color(0xFF10383E), Color(0xFF062228), Color(0xFF08282E)), Teal, 0x83DBD7, Color(0xFFA0E2DE), Color(0xFF83E6DE), Color(0xFFF0FFFD)),
     SMOKE(Triple(Color(0xFF1C1E23), Color(0xFF0F1013), Color(0xFF14161A)), Color(0xFFFFFFFF), 0xD6DCE4, Color(0xFFFFFFFF), Color(0xFFE8ECF2), Color(0xFFFFFFFF)),
     /**

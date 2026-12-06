@@ -58,7 +58,8 @@ import com.cyclone.mobile.ui.overlay.glass.GlassToolTile
 import com.cyclone.mobile.ui.overlay.glass.VoiceOrbButton
 import com.cyclone.mobile.ui.overlay.glass.litRim
 import com.cyclone.mobile.ui.overlay.glass.tiltGlass
-import com.cyclone.mobile.ui.overlay.glass.veilPill
+import com.cyclone.mobile.ui.overlay.glass.GlassPalette
+import com.cyclone.mobile.ui.v32.ask.askWhorls
 import com.cyclone.mobile.ui.v32.SignatureAction
 import com.cyclone.mobile.ui.v32.SignatureGlyph
 import com.cyclone.mobile.ui.v32.SignatureIcon
@@ -69,6 +70,8 @@ import androidx.compose.ui.draw.clip
 private val OverlayText = SignatureInk
 private val OverlaySecondaryText = SignatureMuted
 private val OverlayBlue = Color(0xFF83DBD7)
+private val AskCursor = Color(0xFFB8CFFF)
+private val AskPlaceholder = Color(0xFFABB5C7)
 
 /** Quiet companion panel sharing the ask capsule's teal optical material. */
 @Composable
@@ -108,10 +111,15 @@ internal fun OverlayAppleComposerBar(
     /** Live voice: with nothing typed, the send button opens a spoken conversation (null: the button only sends). */
     onLive: (() -> Unit)? = null,
 ) {
-    // Plan 27: the Ask bar on tilt-lit glass. Round controls carry the lit edge; the words sit on one soft pill that
-    // fills the space between + and the voice button; the voice button becomes the glowing orb only while listening.
+    // Full keeps the existing tilt response; Lite paints the Home whorls once, without the sensor-driven dots.
+    val lite = OverlayLite.active
     val blur = com.cyclone.mobile.ui.overlay.glass.rememberBlurPanel(33.dp)
-    Box(modifier.fillMaxWidth().heightIn(min = 66.dp).then(blur.modifier).tiltGlass(33.dp, lift = blur.lift)) {
+    val quietWhorls = if (lite) Modifier.clip(com.kyant.capsule.ContinuousCapsule).askWhorls() else Modifier
+    Box(
+        modifier.fillMaxWidth().heightIn(min = 66.dp).then(blur.modifier)
+            .tiltGlass(33.dp, dots = !lite, thin = true, palette = GlassPalette.ASK_COBALT, lift = blur.lift)
+            .then(quietWhorls),
+    ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 66.dp).clip(RoundedCornerShape(33.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -125,18 +133,22 @@ internal fun OverlayAppleComposerBar(
                 onValueChange = onTextChanged,
                 singleLine = true,
                 textStyle = TextStyle(color = SignatureInk, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal),
-                cursorBrush = SolidColor(OverlayBlue),
+                cursorBrush = SolidColor(AskCursor),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     if (text.isNotBlank()) { if (!working) onPrimary() else onSendWhileWorking?.invoke() }
                 }),
                 modifier = Modifier.weight(1f).focusRequester(focusRequester)
                     .onFocusChanged { onFocusChanged(it.isFocused) }
-                    .heightIn(min = 46.dp).veilPill().padding(horizontal = 18.dp, vertical = 12.dp)
+                    .heightIn(min = 46.dp).padding(horizontal = 9.dp, vertical = 12.dp)
                     .semantics { contentDescription = "Ask Cyclone" },
                 decorationBox = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (text.isEmpty()) Text(placeholder, color = SignatureInk, fontSize = 17.sp, maxLines = 1)
+                        if (text.isEmpty()) {
+                            val label = if (placeholder.trimEnd('.', '…') == "Ask Cyclone") "Ask Cyclone…" else placeholder
+                            Text(label, color = AskPlaceholder, fontSize = 17.sp, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                         field()
                     }
                 },
