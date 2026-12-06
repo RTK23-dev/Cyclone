@@ -33,12 +33,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,7 +56,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
@@ -319,38 +316,44 @@ internal fun ListingSheet(
         return
     }
     val native = com.cyclone.mobile.market.InstagramSkills.byId(listing.id)
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val values = remember(listing.id, entry) {
         mutableStateMapOf<String, String>().apply { listing.inputs.forEach { put(it.name, entry?.inputs?.get(it.name) ?: it.default) } }
     }
     var message by remember(listing.id) { mutableStateOf<String?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+    CycloneSkillDetail(onDismiss = onDismiss) {
+        SkillDetailCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Glyph(marketListingIcon(listing.id), 56)
-                Column(Modifier.weight(1f)) {
-                    Text(listing.name, style = MaterialTheme.typography.titleLarge)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("by ${listing.publisher.name} · ${listing.category}", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (listing.publisher.verified) Icon(CycloneIcons.Verified, "Verified publisher", Modifier.size(14.dp),
+                if (listing.apps.isNotEmpty()) CycloneAppIcon(listing.apps.first(), Modifier.size(52.dp))
+                else Glyph(marketListingIcon(listing.id), 52)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(listing.name, style = MaterialTheme.typography.headlineSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "${listing.publisher.name} • ${listing.category}",
+                            Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (listing.publisher.verified) Icon(CycloneIcons.Verified, "Verified publisher", Modifier.size(15.dp),
                             tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
             Text(listing.summary, style = MaterialTheme.typography.bodyLarge)
+        }
+        SkillDetailCard {
             native?.let {
-                Text("Included · Tested Android route", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                CycloneStatus("Tested Android route")
                 Disclosure("The tested route", it.route)
                 Text(it.limitation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Disclosure("What it does", listing.does)
             if (listing.apps.isNotEmpty()) Disclosure("Apps it uses", listing.apps.map { apps[it] ?: it })
             Disclosure("Asks you first", listing.asksFirst.ifEmpty { listOf("Nothing: it does not send, delete or pay.") })
-            Text("“${listing.goal}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listing.goal, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (listing.inputs.isNotEmpty()) SkillDetailCard("Inputs") {
+
             listing.inputs.forEach { input ->
                 if (input.kind == InputKind.CHOICE) {
                     MarketplaceChoiceField(input.label, input.choices, values[input.name]) { choice ->
@@ -364,33 +367,31 @@ internal fun ListingSheet(
                     )
                 }
             }
-            message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val save = {
-                    message = try {
-                        Marketplace.add(context, listing.id, values.toMap(), "phone"); null
-                    } catch (error: MarketError) { error.message }
-                }
-                if (native != null) {
-                    Button(onClick = {
-                        val refusal = Marketplace.runNative(context, listing.id, values.toMap())
+        }
+        message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+        val save = {
+            message = try {
+                Marketplace.add(context, listing.id, values.toMap(), "phone"); null
+            } catch (error: MarketError) { error.message }
+        }
+        when {
+            native != null -> CycloneLiquidTextAction("Run skill", {
+                val refusal = Marketplace.runNative(context, listing.id, values.toMap())
+                if (refusal == null) onDismiss() else message = refusal.message
+            }, Modifier.fillMaxWidth(), prominent = true)
+            entry == null -> CycloneLiquidTextAction("Add skill", save, Modifier.fillMaxWidth(), prominent = true)
+            else -> {
+                CycloneLiquidTextAction("Run skill", {
+                    save()
+                    if (message == null) {
+                        val refusal = Marketplace.run(context, listing.id)
                         if (refusal == null) onDismiss() else message = refusal.message
-                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Run skill") }
-                } else if (entry == null) {
-                    Button(onClick = { save() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Add") }
-                } else {
-                    OutlinedButton(onClick = {
-                        Marketplace.remove(context, listing.id)
-                        onDismiss()
-                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Remove") }
-                    Button(onClick = {
-                        save()
-                        if (message == null) {
-                            val refusal = Marketplace.run(context, listing.id)
-                            if (refusal == null) onDismiss() else message = refusal.message
-                        }
-                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Run") }
-                }
+                    }
+                }, Modifier.fillMaxWidth(), prominent = true)
+                CycloneLiquidDestructiveAction("Remove", {
+                    Marketplace.remove(context, listing.id)
+                    onDismiss()
+                }, Modifier.fillMaxWidth())
             }
         }
     }

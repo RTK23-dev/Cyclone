@@ -91,7 +91,7 @@ test("Home: an older phone without runs or knowledge still shows its apps", asyn
   const page = createHomePage({ client: new GatewayClient({ token: "t", fetch: gateway.fetch }), version: "x", devices, device: devices[0], devicesError: null, navigate() {}, selectDevice() {}, refreshDevices: async () => {} });
   await flush();
   const text = page.element.textContent;
-  assert.match(text, /No app issues reported. Runs could not be checked/);
+  assert.doesNotMatch(text, /No app issues reported. Runs could not be checked/); // the exact unavailable message below is enough
   assert.match(text, /Runs are not available/);
   assert.match(text, /Update Cyclone on the phone/);
   page.destroy();

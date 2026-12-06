@@ -20,7 +20,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,10 +81,6 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
         contentPadding = cyclonePageInsets(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            CyclonePageHeader("Brain", "See what Cyclone learned from its work.")
-        }
-
         task?.takeIf { UiTask(it).active }?.let { active ->
             item {
                 val projected = TaskPresentationProjector.project(
@@ -214,21 +210,22 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
             }
 
             else -> {
-                item { CycloneSectionTitle("Recent outcomes") }
+                item(key = "outcomes-header") { CycloneSectionTitle("Recent outcomes") }
                 if (cleared.isNotEmpty()) {
-                    item {
-                        Text(
-                            "Restore cleared cards",
-                            modifier = Modifier
-                                .clickable { TaskCardDismissals.restore(context) }
-                                .padding(vertical = 12.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                    item(key = "outcomes-restore") {
+                        CycloneLiquidTextAction(
+                            label = "Restore cleared cards",
+                            onClick = { TaskCardDismissals.restore(context) },
                         )
                     }
                 }
                 if (visibleRuns.isEmpty()) {
-                    item { BrainEmptyState("No outcomes yet", "Completed Cyclone tasks will appear here with concise results.") }
+                    item(key = "outcomes-empty") {
+                        OutcomeGlassNote(
+                            "No outcomes yet",
+                            "Completed tasks will appear here.",
+                        )
+                    }
                 }
                 items(visibleRuns, key = { it.session.id }) { run ->
                     V39RunCard(run) {
@@ -242,38 +239,34 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                 if (notes.isNotEmpty()) {
                     item { CycloneSectionTitle("Recent learning") }
                     items(notes, key = { it.id }) { note ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = ContinuousRoundedRectangle(18.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            shadowElevation = 0.dp,
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                            ) {
-                                Icon(CycloneIcons.History, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text(note.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+                        OutcomeGlassNote(body = note.text)
                     }
                 }
             }
         }
         item {
-            TextButton(onClick = { showLearningDetails = !showLearningDetails }) {
-                Text(if (showLearningDetails) "Hide learning details" else "Learning details")
+            val label = if (showLearningDetails) "Hide learning details" else "Learning details"
+            if (tab == 2) {
+                CycloneLiquidTextAction(label, { showLearningDetails = !showLearningDetails })
+            } else {
+                TextButton(onClick = { showLearningDetails = !showLearningDetails }) { Text(label) }
             }
         }
         if (showLearningDetails) {
             item {
-                CycloneLiquidTray(height = 74.dp, contentPadding = 6.dp) {
+                val metrics: @Composable () -> Unit = {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         BrainMetric("Skills", verified.size.toString(), Modifier.weight(1f))
                         BrainMetric("Apps", learnedApps.size.toString(), Modifier.weight(1f))
                         averageConfidence?.let { BrainMetric("Confidence", "$it%", Modifier.weight(1f)) }
                     }
+                }
+                if (tab == 2) {
+                    CycloneGlassSurface(Modifier.fillMaxWidth()) {
+                        Box(Modifier.padding(CycloneSpacing.Small)) { metrics() }
+                    }
+                } else {
+                    CycloneLiquidTray(height = 74.dp, contentPadding = 6.dp) { metrics() }
                 }
             }
 
@@ -318,47 +311,95 @@ private fun BrainEmptyState(title: String, body: String) {
 }
 
 @Composable
-private fun V39RunCard(run: V39RunRow, onOpen: () -> Unit) {
-    val success = run.session.status == "COMPLETED"
-    val duration = ((run.session.endedAt ?: System.currentTimeMillis()) - run.session.startedAt).coerceAtLeast(0)
-    CycloneSwipeTaskCard("run:${run.session.id}", canClear = run.session.endedAt != null, onOpen = onOpen) {
-        Card(
-            onClick = onOpen,
-            modifier = Modifier.fillMaxWidth(),
-            shape = ContinuousRoundedRectangle(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+private fun OutcomeGlassNote(title: String? = null, body: String) {
+    CycloneGlassSurface(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(CycloneSpacing.Content),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(
+                if (title == null) CycloneIcons.History else CycloneIcons.Psychology,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Column(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(CycloneSpacing.Tiny),
+            ) {
+                title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun V39RunCard(run: V39RunRow, onOpen: () -> Unit) {
+    val session = run.session
+    val isFinished = session.endedAt != null
+    val success = session.status == "COMPLETED"
+    val duration = ((session.endedAt ?: System.currentTimeMillis()) - session.startedAt).coerceAtLeast(0)
+    val status = session.status.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+    CycloneSwipeTaskCard("run:${session.id}", canClear = isFinished, onOpen = onOpen) {
+        CycloneGlassSurface(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(CycloneSpacing.Content),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(onClickLabel = "View details", role = Role.Button, onClick = onOpen),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Icon(
                         if (success) CycloneIcons.CheckCircle else CycloneIcons.History,
-                        null,
-                        modifier = Modifier.size(19.dp),
-                        tint = if (success) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = if (success) CycloneColors.Success else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(run.session.goal, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(CycloneSpacing.Tiny),
+                    ) {
                         Text(
-                            run.session.result ?: if (run.session.status == "RUNNING") "Working" else "Task ended",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            session.goal,
+                            style = MaterialTheme.typography.titleSmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Text(
+                            "$status · ${formatDuration(duration)} · ${formatRunClock(session.startedAt)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                    Icon(
+                        CycloneIcons.ChevronRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                Text(
-                    "${run.session.status.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }} · ${formatDuration(duration)} · ${formatRunClock(run.session.startedAt)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (run.session.endedAt != null) CycloneRunLearnActionsForRun(run.session.id)
-                OutlinedButton(
-                    onClick = onOpen,
-                    shape = ContinuousRoundedRectangle(18.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                ) { Text("View details", fontWeight = FontWeight.SemiBold) }
+                session.result?.takeIf { it.isNotBlank() }?.let { result ->
+                    Text(
+                        result,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (isFinished) CycloneRunLearnActionsForRun(session.id)
             }
         }
     }

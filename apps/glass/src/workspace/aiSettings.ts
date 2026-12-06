@@ -289,7 +289,7 @@ export function createAiSettings(ctx: GlassContext): GlassPage {
     const s = status;
     const header = el("div", "ws-db-head");
     const title = el("div");
-    title.append(el("p", "v3-kicker", "Workspace settings"), el("h1", "ws-db-title", "AI setup"),
+    title.append(el("h1", "ws-db-title", "AI setup"),
       el("p", "ws-db-sub", !s.keySaved ? "Add a provider key to use workspace AI."
         : !s.model ? "Choose a default model to start."
         : "The provider key and a default model are set. Each conversation can choose a different model."));

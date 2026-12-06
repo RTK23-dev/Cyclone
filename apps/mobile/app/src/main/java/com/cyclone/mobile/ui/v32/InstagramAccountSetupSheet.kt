@@ -31,16 +31,17 @@ internal fun InstagramAccountSetupSheet(context: Context, onDismiss: () -> Unit)
     var errors by remember { mutableStateOf(emptyList<String>()) }
     var starting by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { password = ""; values.clear() } }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Set up an Instagram account", style = MaterialTheme.typography.titleLarge)
-            Text("Fill in every required detail before Cyclone starts. Your existing accounts stay signed in.")
+    CycloneSkillDetail(onDismiss = onDismiss) {
+        SkillDetailCard {
+            Text("Set up an Instagram account", style = MaterialTheme.typography.headlineSmall)
+            Text("Fill in the required account details. Your existing accounts stay signed in.")
             Text("Tested Android phone-number signup. Instagram can change page order; Cyclone checks the live screen.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (map == null) {
-                Text("The signup guide is unavailable. Account setup cannot start.", color = MaterialTheme.colorScheme.error)
-            } else {
+        }
+        if (map == null) {
+            Text("The signup guide is unavailable. Account setup cannot start.", color = MaterialTheme.colorScheme.error)
+        } else {
+            SkillDetailCard("Account details") {
                 MobileSignupForm.fields(map).forEach { field ->
                     if (field.kind == SignupFieldKind.PASSWORD) {
                         OutlinedTextField(value = password, onValueChange = { password = it.take(4_096); reviewed = false },
@@ -59,7 +60,8 @@ internal fun InstagramAccountSetupSheet(context: Context, onDismiss: () -> Unit)
                             supportingText = { Text(when (field.kind) { SignupFieldKind.BIRTHDAY -> "YYYY-MM-DD"; SignupFieldKind.PHONE -> "Include your country code, for example +31"; else -> field.hint.takeIf { it.isNotBlank() } ?: "Use your own details" }) })
                     }
                 }
-                HorizontalDivider()
+            }
+            SkillDetailCard("Before you start") {
                 Text("Verification codes", style = MaterialTheme.typography.labelLarge)
                 Text("Cyclone reads SMS codes on this phone when available. Otherwise it asks you during verification; no code is required now.", style = MaterialTheme.typography.bodySmall)
                 Text("Instagram terms", style = MaterialTheme.typography.labelLarge)
@@ -69,8 +71,14 @@ internal fun InstagramAccountSetupSheet(context: Context, onDismiss: () -> Unit)
                     Checkbox(checked = reviewed, onCheckedChange = null)
                     Text("I have checked these account details", Modifier.padding(top = 12.dp))
                 }
-                errors.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Button(enabled = reviewed && !starting, modifier = Modifier.fillMaxWidth(), onClick = {
+            }
+            errors.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            CycloneLiquidTextAction(
+                label = if (starting) "Starting..." else "Start account setup",
+                enabled = reviewed && !starting,
+                modifier = Modifier.fillMaxWidth(),
+                prominent = true,
+                onClick = {
                     errors = MobileSignupForm.errors(map, values.toMap(), password.length)
                     if (errors.isEmpty()) {
                         when {
@@ -86,8 +94,8 @@ internal fun InstagramAccountSetupSheet(context: Context, onDismiss: () -> Unit)
                             }
                         }
                     }
-                }) { Text(if (starting) "Starting…" else "Start account setup") }
-            }
+                },
+            )
         }
     }
 }

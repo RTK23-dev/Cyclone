@@ -55,7 +55,7 @@ export function openPluginSheet(ctx: GlassContext, host: HTMLElement, name: stri
     if (!plugin) return;
     const p = plugin;
     const info = statusInfo(p);
-    setChildren(head, sheetHeader(p.title, p.description, sheet.close, tile(p.name, p.title, "lg")));
+    setChildren(head, sheetHeader(p.title, p.description, sheet.close, tile(p.name, "lg")));
 
     // ------------------------------------------------------------------ status and its one action
     const status = el("section", `pt-status pt-status-${info.tone}`);

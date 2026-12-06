@@ -95,4 +95,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     )),
     # Plan 76, run 2a: pages become trees of versioned blocks, edited through operations (``command/pageops.py``).
     Migration(4, "every block has its own version", steps=(stamp_block_versions_v1,)),
+    Migration(5, "index saved accounts by service", (
+        "CREATE TABLE IF NOT EXISTS account_service_workspace ( service TEXT PRIMARY KEY, table_id TEXT NOT NULL, title_prop TEXT NOT NULL, status_prop TEXT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS account_service_workspace_row ( service TEXT NOT NULL, account_id TEXT NOT NULL, row_id TEXT NOT NULL, PRIMARY KEY(service,account_id))",
+    )),
 )

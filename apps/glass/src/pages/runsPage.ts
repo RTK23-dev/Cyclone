@@ -17,6 +17,36 @@ const FILTERS: Array<{ id: RunFilter; label: string }> = [
   { id: "stopped", label: "Stopped or waiting" },
 ];
 
+type RunsView = "runs" | "goals";
+type RunPanel = "owner" | "running" | "waiting" | "history";
+interface RunsReturn {
+  filter: RunFilter;
+  query: string;
+  cause: string;
+  app: string;
+  view: RunsView;
+  moreOpen: boolean;
+  runId: string;
+  y: number;
+}
+
+// Session-memory only: search can contain personal details. Never encode it into a URL or persist it.
+let pendingReturn: (RunsReturn & { deviceId: string }) | null = null;
+
+function runPanel(run: RunSummary): RunPanel {
+  // Finished records can retain an old approval clause. Only current, explicitly waiting runs
+  // with a recognized owner prerequisite belong in the owner lane.
+  if (run.status === "suspended") {
+    return run.cause?.kind === "gate" || run.cause?.kind === "needs-secret"
+      || run.clauses.some((clause) => clause.status === "needs-approval") ? "owner" : "waiting";
+  }
+  return run.status === "running" ? "running" : "history";
+}
+
+const PANELS: Array<[RunPanel, string]> = [
+  ["owner", "Needs you"], ["running", "Running"], ["waiting", "Waiting"], ["history", "History"],
+];
+
 export interface RunsPageDeps {
   saveFile?: (name: string, text: string, type: string) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -24,10 +54,10 @@ export interface RunsPageDeps {
 }
 
 export function createRunsPage(ctx: GlassContext, deps: RunsPageDeps = {}): GlassPage {
-  const element = el("div", "page page-runs");
+  const element = el("div", "page page-runs v6-runs");
   const refresh = actionButton("Refresh", { icon: "refresh" });
   const exportCsv = actionButton("Export CSV", { icon: "download" });
-  element.append(pageHeader("Runs", ctx.device ? `On ${ctx.device.name} · Open a run to see its outcome and steps.` : "Open a run to see its outcome and steps.", [exportCsv, refresh]));
+  element.append(pageHeader("Runs", ctx.device?.name, [refresh]));
   let inView: RunSummary[] = [];
   exportCsv.disabled = true;
   exportCsv.addEventListener("click", () => {
@@ -40,12 +70,15 @@ export function createRunsPage(ctx: GlassContext, deps: RunsPageDeps = {}): Glas
     return { element, destroy() {} };
   }
   const deviceId = ctx.device.id;
-  let filter: RunFilter = "all";
-  let query = "";
-  let causeFilter = "";
-  let appFilter = "";
+  const previous = pendingReturn?.deviceId === deviceId ? pendingReturn : null;
+  pendingReturn = null;
+  let restoration: RunsReturn | null = previous;
+  let filter: RunFilter = previous?.filter ?? "all";
+  let query = previous?.query ?? "";
+  let causeFilter = previous?.cause ?? "";
+  let appFilter = previous?.app ?? "";
   let runs: RunSummary[] | null = null;
-  let view: "runs" | "goals" = "runs";
+  let view: RunsView = previous?.view ?? "runs";
   let controller: AbortController | null = null;
 
   const filters = segmented(FILTERS, filter, (id) => {
@@ -53,14 +86,13 @@ export function createRunsPage(ctx: GlassContext, deps: RunsPageDeps = {}): Glas
     filters.set(filter);
     void load();
   });
-  const toolbar = el("div", "toolbar run-workbench-toolbar");
-  toolbar.append(
-    searchInput("Search goals", (value) => {
-      query = value;
-      render();
-    }),
-    filters.element,
-  );
+  const toolbar = el("div", "toolbar run-workbench-toolbar v6-runs-toolbar");
+  const search = searchInput("Search goals", (value) => {
+    query = value;
+    render();
+  });
+  const searchField = search.querySelector("input");
+  if (searchField) searchField.value = query;
   const causeSelect = el("select", "picker-select runs-select");
   causeSelect.setAttribute("aria-label", "Why it ended");
   causeSelect.addEventListener("change", () => {
@@ -73,37 +105,56 @@ export function createRunsPage(ctx: GlassContext, deps: RunsPageDeps = {}): Glas
     appFilter = appSelect.value;
     render();
   });
-  const views = segmented<"runs" | "goals">(
-    [
-      { id: "runs", label: "Runs" },
-      { id: "goals", label: "Goals" },
-    ],
-    view,
-    (id) => {
-      view = id;
-      views.set(view);
-      render();
-    },
-  );
+  const views = segmented<RunsView>([
+    { id: "runs", label: "Runs" }, { id: "goals", label: "Goals" },
+  ], view, (id) => {
+    view = id;
+    views.set(view);
+    render();
+  });
+  views.element.setAttribute("aria-label", "Group results");
+  const openPhone = el("a", "home-more", "Open Phone");
+  openPhone.href = routeHref({ name: "phone" });
   const narrowing = el("div", "run-workbench-filters");
   narrowing.append(causeSelect, appSelect);
   const more = el("details", "runs-more");
-  more.append(el("summary", "run-disclosure", "More filters"), narrowing, views.element);
-  toolbar.append(more);
+  more.open = previous?.moreOpen ?? false;
+  const moreHeading = el("summary", "run-disclosure", "Filters & tools");
+  const utility = el("div", "v6-runs-utility");
+  utility.append(views.element, exportCsv, openPhone);
+  more.append(moreHeading, filters.element, narrowing, utility);
+  toolbar.append(search, more);
+
   const body = el("div", "runs-body");
   const count = el("p", "run-workbench-count");
   count.setAttribute("role", "status");
+  const stale = el("p", "v6-runs-stale");
+  stale.setAttribute("role", "status");
+  stale.hidden = true;
   const history = el("section", "v3-run-history");
-  history.setAttribute("aria-label", "Run history");
-  const actions = el("header", "v3-run-library-title");
-  const openPhone = el("a", "home-more", "Open Phone");
-  openPhone.href = routeHref({ name: "phone" });
-  actions.append(openPhone);
-  history.append(actions, toolbar, count, body);
+  history.setAttribute("aria-label", "Run library");
+  history.append(toolbar, count, stale, body);
   element.append(history);
+
+  function remember(link: HTMLAnchorElement, runId: string): void {
+    link.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
+          || (typeof event.button === "number" && event.button !== 0)) return;
+      pendingReturn = { deviceId, filter, query, cause: causeFilter, app: appFilter, view, moreOpen: more.open,
+        runId, y: globalThis.window?.scrollY ?? 0 };
+    });
+  }
+
+  function restoreFocus(runId: string | null, y?: number): void {
+    const link = [...body.querySelectorAll<HTMLAnchorElement>("a[data-run-id]")].find((item) => item.dataset.runId === runId);
+    (link ?? searchField)?.focus?.({ preventScroll: true });
+    if (y !== undefined) globalThis.window?.scrollTo?.(0, y);
+  }
 
   const render = (): void => {
     if (!runs) return;
+    const focused = document.activeElement;
+    const previousLink = focused?.getAttribute("data-run-id") ?? null;
     const q = query.trim().toLowerCase();
     fillOptions(causeSelect, "Any reason", [...new Set(runs.map((run) => run.cause?.kind).filter((k): k is string => !!k))].map((kind) => [kind, causeLabel(kind)]), causeFilter);
     fillOptions(appSelect, "Any app", [...new Set(runs.flatMap((run) => run.places.map((place) => place.placeId)))].map((id) => [id, appName(id)]), appFilter);
@@ -115,38 +166,58 @@ export function createRunsPage(ctx: GlassContext, deps: RunsPageDeps = {}): Glas
         (!appFilter || run.places.some((place) => place.placeId === appFilter)),
     );
     inView = visible;
-    exportCsv.disabled = false;
-    count.textContent = `${visible.length} of ${runs.length} loaded ${runs.length === 1 ? "run" : "runs"}`;
+    exportCsv.disabled = !visible.length;
+    const countLabel = `${visible.length} of ${runs.length} loaded ${runs.length === 1 ? "run" : "runs"}`;
+    if (count.textContent !== countLabel) count.textContent = countLabel;
+    moreHeading.textContent = filter !== "all" || causeFilter || appFilter || view !== "runs" ? "Filters & tools · On" : "Filters & tools";
     if (!visible.length) {
-      setChildren(
-        body,
-        emptyState({
-          icon: "runs",
-          title: runs.length ? "No runs match" : filter === "all" ? "No runs yet" : "No runs in this view",
-          body: runs.length ? "Try another search." : "Ask Cyclone something on the phone or from the Phone page; runs appear here.",
-        }),
-      );
-      return;
+      setChildren(body, emptyState({
+        icon: "runs",
+        title: runs.length ? "No runs match" : filter === "all" ? "No runs yet" : "No runs in this view",
+        body: runs.length ? "Clear a filter or try another search." : "Ask Cyclone on the phone or from the Phone page.",
+      }));
+    } else if (view === "goals") {
+      const table = goalTable(groupByGoal(visible), deviceId);
+      for (const link of table.querySelectorAll<HTMLAnchorElement>("a[data-run-id]")) remember(link, link.dataset.runId!);
+      setChildren(body, table);
+    } else {
+      const lanes = PANELS.flatMap(([id, label]) => {
+        const members = visible.filter((run) => runPanel(run) === id).sort((a, b) => b.startedAt - a.startedAt);
+        if (!members.length) return [];
+        const section = el("section", `v6-runs-lane v6-runs-${id}`);
+        section.setAttribute("aria-label", label);
+        const title = el("h2", "v6-runs-lane-title", label);
+        const laneCount = el("span", "v6-runs-lane-count", String(members.length));
+        laneCount.setAttribute("aria-label", `${members.length} ${members.length === 1 ? "run" : "runs"}`);
+        title.append(" ", laneCount);
+        const table = el("div", "run-table");
+        table.setAttribute("role", "list");
+        table.setAttribute("aria-label", `${label} runs`);
+        if (id === "history") {
+          const head = el("div", "run-row run-row-head");
+          head.setAttribute("aria-hidden", "true");
+          head.append(el("span", undefined, "Goal"), el("span", undefined, "Status"), el("span", undefined, "Reason"), el("span", undefined, "Steps"), el("span", undefined, "Started"), el("span", undefined, "Took"), el("span"));
+          table.append(head);
+        }
+        for (const run of members) {
+          const item = el("div", "v4-global-run-item");
+          item.setAttribute("role", "listitem");
+          const link = runRow(run, deviceId, runPanel(run) === "owner");
+          link.removeAttribute("role");
+          remember(link, run.runId);
+          item.append(link);
+          table.append(item);
+        }
+        section.append(title, table);
+        return [section];
+      });
+      setChildren(body, ...lanes);
     }
-    if (view === "goals") {
-      setChildren(body, goalTable(groupByGoal(visible), deviceId));
-      return;
-    }
-    const table = el("div", "run-table");
-    table.setAttribute("role", "list");
-    const head = el("div", "run-row run-row-head");
-    head.setAttribute("aria-hidden", "true");
-    head.append(el("span", undefined, "Goal"), el("span", undefined, "Result"), el("span", undefined, "Why it ended"), el("span", undefined, "Steps"), el("span", undefined, "Started"), el("span", undefined, "Took"), el("span"));
-    table.append(head);
-    for (const run of visible) {
-      const item = el("div", "v4-global-run-item");
-      item.setAttribute("role", "listitem");
-      const itemLink = runRow(run, deviceId);
-      itemLink.removeAttribute("role");
-      item.append(itemLink);
-      table.append(item);
-    }
-    setChildren(body, table);
+    const restore = restoration;
+    if (restore) {
+      restoration = null;
+      restoreFocus(restore.runId, restore.y);
+    } else if (previousLink) restoreFocus(previousLink);
   };
 
   const setTimer = deps.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
@@ -162,20 +233,31 @@ export function createRunsPage(ctx: GlassContext, deps: RunsPageDeps = {}): Glas
 
   const load = async (quiet = false): Promise<void> => {
     controller?.abort();
-    controller = new AbortController();
+    const request = new AbortController();
+    controller = request;
     if (timer !== null) clearTimer(timer);
     timer = null;
     if (!quiet) {
       clearReadView();
-      setChildren(body, loadingState("Asking the phone for its runs…"));
+      stale.hidden = true;
+      setChildren(body, loadingState("Loading runs…"));
     }
     try {
-      runs = await listRuns(ctx.client, deviceId, filter, 100, controller.signal);
+      const result = await listRuns(ctx.client, deviceId, filter, 100, request.signal);
+      if (request.signal.aborted || controller !== request) return;
+      runs = result;
+      stale.hidden = true;
       render();
-      // While a run is going on the phone, the list keeps itself current.
       if (runs.some((run) => run.status === "running")) timer = setTimer(() => void load(true), 5_000);
+      else if (runs.some((run) => runPanel(run) === "owner")) timer = setTimer(() => void load(true), 15_000);
     } catch (error) {
-      if ((error as { name?: string })?.name === "AbortError") return;
+      if (request.signal.aborted || controller !== request || (error as { name?: string })?.name === "AbortError") return;
+      if (quiet && runs) {
+        stale.textContent = "Couldn’t refresh. Showing the last loaded runs.";
+        stale.hidden = false;
+        timer = setTimer(() => void load(true), 15_000);
+        return;
+      }
       clearReadView();
       setChildren(body, runsError(error, () => void load()));
     }
@@ -195,7 +277,7 @@ export function createRunsPage(ctx: GlassContext, deps: RunsPageDeps = {}): Glas
 /** Mapping passes are recorded as runs by the phone's mapper (model name `cyclone-mapper`). */
 export const MAPPER = "cyclone-mapper";
 
-export function runRow(run: RunSummary, deviceId?: string): HTMLAnchorElement {
+export function runRow(run: RunSummary, deviceId?: string, ownerLane = false): HTMLAnchorElement {
   const row = el("a", `run-row status-${run.status}`);
   row.href = routeHref({ name: "run", runId: run.runId, deviceId });
   row.setAttribute("role", "listitem");
@@ -211,12 +293,12 @@ export function runRow(run: RunSummary, deviceId?: string): HTMLAnchorElement {
   if (run.model === MAPPER) goal.append(chip("Mapping pass", "accent"));
   if (run.expected) goal.append(chip("Expected", "neutral"));
   const result = el("span", "run-result");
-  result.append(chip(statusLabel(run.status), statusTone(run.status)));
+  result.append(ownerLane ? chip(run.cause?.kind==="needs-secret" ? "Sign-in needed" : "Needs approval", "warning") : chip(statusLabel(run.status), statusTone(run.status)));
   const why = el("span", run.cause ? "run-why has-cause" : "run-why");
   if (run.cause) {
-    why.append(chip(causeLabel(run.cause.kind), causeTone(run.cause.kind)));
+    if (!ownerLane) why.append(chip(causeLabel(run.cause.kind), causeTone(run.cause.kind)));
     why.title = run.cause.headline;
-  } else why.append(el("span", "muted", run.status === "completed" ? "Done" : "—"));
+  } else if (!ownerLane) why.append(el("span", "muted", run.status === "completed" ? "Done" : "—"));
   const failures = run.metrics.toolFailures + run.metrics.verificationFailures;
   const steps = el("span", "run-steps", String(run.stepCount));
   if (failures) steps.append(el("span", "run-failures", ` · ${failures} failed`));
@@ -264,6 +346,7 @@ function goalTable(groups: GoalGroup[], deviceId: string): HTMLElement {
     const row = el("a", "goal-row");
     row.href = routeHref({ name: "run", runId: group.last.runId, deviceId });
     row.setAttribute("role", "listitem");
+    row.dataset.runId = group.last.runId;
     const rate = group.successRate;
     const tone = rate === null ? "neutral" : rate >= 0.8 ? "success" : rate >= 0.5 ? "warning" : "danger";
     const last = el("span", "goal-last");

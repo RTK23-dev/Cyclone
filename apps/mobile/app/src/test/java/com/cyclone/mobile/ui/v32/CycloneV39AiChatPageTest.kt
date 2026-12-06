@@ -75,13 +75,16 @@ class CycloneV39AiChatPageTest {
 
     @Test fun composerIsMultilineLiquidChromeWithOnePrimarySendControl() {
         val page = source("CycloneV39AiChatPage.kt")
-        // Plan 27: the glass Ask bar (InAppGlass.kt), multi-line, one send and one voice control.
-        val glass = source("InAppGlass.kt")
+        // Plan 27: the glass Ask bar (CycloneHomeComposer.kt), multi-line, one send and one voice control.
+        val glass = source("CycloneHomeComposer.kt")
         assertTrue(page.contains("GlassComposerBar("))
         assertTrue(glass.contains("BasicTextField("))
         assertTrue(glass.contains("fieldDescription: String = \"Ask Cyclone composer\""))
-        assertTrue(glass.contains("maxLines: Int = 4"))
+        assertTrue(glass.contains("maxLines: Int = 2"))
         assertTrue(glass.contains("ImeAction.Send"))
+        assertEquals(2, Regex("GlassComposerBar[(]").findAll(glass).count())
+        assertTrue(glass.contains("if (text.isBlank()) {"))
+        assertTrue(glass.contains("if (text.isNotBlank() && sendEnabled) onSend()"))
         assertEquals(1, Regex("SignatureGlyph.SEND").findAll(glass).count())
         assertEquals(1, Regex("SignatureGlyph.MIC").findAll(glass).count())
         assertFalse(page.contains("FilledIconButton("))
@@ -96,7 +99,7 @@ class CycloneV39AiChatPageTest {
         val quickControl = page.indexOf("AskModelSheet(", askGlass)
         assertTrue(askGlass >= 0)
         assertTrue(quickControl > askGlass)
-        assertTrue(source("InAppGlass.kt").contains("BasicTextField("))
+        assertTrue(source("CycloneHomeComposer.kt").contains("BasicTextField("))
         assertTrue(sheets.contains("contentDescription = \"Model and thinking\""))
         assertTrue(page.contains("\"Model & intelligence\" -> modelMenuOpen = true"))
         assertTrue(page.contains("if (modelMenuOpen && !keyboardOpen)"))
@@ -203,12 +206,13 @@ class CycloneV39AiChatPageTest {
         assertFalse(page.contains("Take a screenshot\", onSuggestion"))
         assertFalse(page.contains("compactHeader = true"))
         assertFalse(page.contains("expandInLayout = false"))
-        // R3: no orb, no dot field, no teal canvas. Suggestions fill the bar; they never send.
+        // The AI stage keeps its animation instead of an orb, dot field, or teal canvas.
         assertFalse(page.contains("AskCycloneOrb"))
         assertFalse(page.contains("AskCycloneDotField"))
         assertFalse(page.contains("askCycloneCanvasBrush"))
-        assertTrue(page.contains("onSuggestion = { composer = it }"))
-        assertTrue(home.contains("AskCopy.SUGGESTIONS"))
+        assertFalse(page.contains("onSuggestion ="))
+        assertFalse(home.contains("AskCopy.SUGGESTIONS"))
+        assertTrue(home.contains("AskCopy.RUNS_LABEL"))
         val tools = page.indexOf("CycloneAttachmentTools(")
         val modelSheet = page.indexOf("AskModelSheet(")
         assertTrue(tools in 0 until modelSheet)
@@ -227,7 +231,7 @@ class CycloneV39AiChatPageTest {
         assertTrue(page.contains("CycloneSheetDismissHandle("))
         assertTrue(page.contains("keyboardController?.hide()"))
         assertTrue(minimized.contains("GlassComposerBar("))
-        assertTrue(source("InAppGlass.kt").contains("BasicTextField("))
+        assertTrue(source("CycloneHomeComposer.kt").contains("BasicTextField("))
         assertTrue(minimized.contains("fieldDescription = \"Ask Cyclone minimized composer\""))
         assertFalse(minimized.contains("modelLabel"))
         assertTrue(drawer.contains("Drag down or tap to minimize Cyclone chat"))
@@ -251,7 +255,7 @@ class CycloneV39AiChatPageTest {
         assertTrue(page.contains("AskCycloneVoiceMode"))
         assertTrue(page.contains("Listening…"))
         assertEquals(0, Regex("SignatureIcon\\(SignatureGlyph.ADD").findAll(page).count())
-        assertEquals(1, Regex("SignatureIcon\\(SignatureGlyph.ADD").findAll(source("InAppGlass.kt")).count())
+        assertEquals(1, Regex("SignatureGlyph.ADD").findAll(homeComposer).count())
     }
 
     @Test fun askPlusContainsModelAndIntelligenceSelector() {

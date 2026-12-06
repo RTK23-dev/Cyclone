@@ -55,7 +55,7 @@ class CycloneAppleUiContractTest {
     }
 
     @Test fun pagesDoNotDoublePadTheTabBar() {
-        // R6: Home's top is the header with the search pill and the profile slider; the other pages keep CyclonePageHeader.
+        // Home keeps its product header; tab destinations start with their working content.
         assertTrue(source("CycloneV32App.kt").contains("HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi)"))
         assertFalse(source("CycloneV32App.kt").contains("‹"))
         listOf(
@@ -79,7 +79,7 @@ class CycloneAppleUiContractTest {
         assertTrue(main.contains("CycloneMobileV32App()"))
     }
 
-    @Test fun consumerPagesShareOneLargeTitleAndNativeBack() {
+    @Test fun consumerPagesKeepSharedBackWithoutRepeatingTabTitles() {
         val design = source("CycloneV32DesignSystem.kt")
         assertTrue(design.contains("fun CyclonePageHeader("))
         assertTrue(design.contains("fun CycloneBackRow("))
@@ -90,7 +90,7 @@ class CycloneAppleUiContractTest {
         assertFalse(design.contains("shadowElevation"))
         assertFalse(design.contains("eyebrow.uppercase()"))
 
-        // R6: Home's top is the header with the search pill and the profile slider; the other pages keep CyclonePageHeader.
+        // Home keeps its product header; tab destinations start with their working content.
         assertTrue(source("CycloneV32App.kt").contains("HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi)"))
         assertFalse(source("CycloneV32App.kt").contains("‹"))
         listOf(
@@ -99,7 +99,7 @@ class CycloneAppleUiContractTest {
             "CycloneV39BrainPage.kt",
         ).forEach { name ->
             val text = source(name)
-            assertTrue("$name should use CyclonePageHeader", text.contains("CyclonePageHeader("))
+            assertFalse("$name should not show a redundant intro", text.contains("CyclonePageHeader("))
             assertFalse("$name still uses ASCII back chevrons", text.contains("‹"))
         }
         assertTrue(source("CycloneSettings426.kt").contains("CycloneHairline("))

@@ -1,10 +1,13 @@
 /**
- * Home: one look at the phone. Which apps need attention (needs remap, critical scenarios, last run failed), the
- * latest runs, and what Cyclone knows and never presses. Every fact comes from existing phone ops; each card loads
- * on its own so an older phone still shows the parts it can answer.
+ * Home: the shortest path back to a real run or a reported phone issue. Existing phone
+ * operations load independently so an older phone still shows the parts it can answer.
+ * Reports and profile diagnostics remain available without competing with everyday work.
  */
 import type { GlassContext } from "../app.js";
 import { routeHref } from "../core/router.js";
+import { phoneDisplayLabel } from "../services/devices.js";
+import { phoneState, statusPip } from "../ui/glassWorld.js";
+import { workspaceBus } from "../workspace/directory.js";
 import { loadApps, type PhoneApp } from "../services/apps.js";
 import { getKnowledge, type KnowledgeSummary } from "../services/knowledgeSummary.js";
 import { MAIN_PROFILE, profilesApi, type CloakIdentities, type ProfilesDebug } from "../services/profiles.js";
@@ -125,11 +128,11 @@ export interface HomePageDeps {
 }
 
 export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): GlassPage {
-  const element = el("div", "page page-home");
+  const element = el("div", "page page-home v6-home");
   const refresh = actionButton("Refresh", { icon: "refresh" });
   const download = actionButton("Download report", { icon: "download" });
   download.disabled = true;
-  const stage = el("section", "companion-stage");
+  const stage = el("section", "gw-hero");
   const links = el("nav", "companion-shortcuts");
   links.setAttribute("aria-label", "Home shortcuts");
   const shortcuts: Array<[string, IconName, "phone" | "apps" | "runs" | "devices"]> = [
@@ -143,10 +146,22 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     link.append(bubble, el("span", undefined, label));
     links.append(link);
   }
-  stage.append(
-    pageHeader("Home", undefined, [refresh]),
-  );
+  const ask = actionButton("Ask Cyclone", { icon: "chat", variant: "primary" });
+  ask.addEventListener("click", () => workspaceBus.askAi(null));
+  stage.append(pageHeader("Home", undefined, ctx.device ? [refresh, ask] : []));
   element.append(stage);
+  if (!ctx.devicesError && ctx.devices.length > 1) {
+    const strip = el("nav", "gw-fleet");
+    strip.setAttribute("aria-label", "Phones");
+    for (const phone of ctx.devices.slice().sort((a,b) => Number(phoneState(b).ready) - Number(phoneState(a).ready))) {
+      const state = phoneState(phone);
+      const link = el("a", "gw-phone gw-merge-phone", phoneDisplayLabel(phone, ctx.devices));
+      link.href = routeHref({ name: "phone", deviceId: phone.id });
+      link.append(statusPip(state.label, state.tone));
+      strip.append(link);
+    }
+    element.append(strip);
+  }
   let latest: HomeReport | null = null;
   download.addEventListener("click", () => {
     if (!latest) return;
@@ -161,49 +176,103 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   const stats = el("div", "stats stats-4");
   const attention = card("home-attention");
   const recent = card("home-runs");
+  const featured = el("section", "v6-home-feature");
+  const runNotice = el("p", "muted v6-home-notice");
+  runNotice.setAttribute("role", "status");
+  const appsNotice = el("p", "muted v6-home-notice");
+  appsNotice.setAttribute("role", "status");
   const known = card("home-knowledge");
   const cloak = card("home-cloak-profiles");
   const health = card("home-profile-health");
   const trend = card("home-trend");
   trend.hidden = true;
-  const dashboard = el("div", "monitor-dashboard");
-  const activity = el("section", "monitor-main");
-  activity.setAttribute("aria-label", "Activity");
-  activity.append(attention, recent, trend);
-  const glance = el("aside", "monitor-inspector");
-  glance.setAttribute("aria-label", "Phone at a glance");
-  const diagnostics = el("details", "v3-home-diagnostics");
-  diagnostics.append(el("summary", "v3-disclosure-label", "Profile details and report"), download, cloak, health);
-  glance.append(known, stats, diagnostics, links);
-  dashboard.append(activity, glance);
-  element.append(dashboard);
+  const activity = el("section", "v6-home-activity");
+  activity.setAttribute("aria-label", "Continue your work");
+  activity.append(featured, runNotice, attention, appsNotice, recent);
+  const diagnostics = el("details", "v3-home-diagnostics v6-home-diagnostics");
+  const detailGrid = el("div", "v6-home-detail-grid");
+  detailGrid.append(known, stats, trend, cloak, health);
+  diagnostics.append(el("summary", "v3-disclosure-label", "Phone details and report"), detailGrid, download);
+  element.append(activity, links, diagnostics);
   let controller = new AbortController();
+  let destroyed = false;
+  let checkingHealth = false;
+  let apps: PhoneApp[] | null = null;
+  let runs: RunSummary[] | null = null;
+  let appsSettled = false;
+  let runsSettled = false;
+  let runsOutdated = false;
+  let knownSettled = false;
+  let cloakSettled = false;
+  let knowledge: KnowledgeSummary | null = null;
+  let cloakOverview: CloakIdentities | null = null;
+  attention.dataset.attention = "checking";
+  setChildren(attention, el("h2", "card-title", "Needs attention"), loadingState("Checking apps…"));
+  setChildren(featured, loadingState("Loading runs…"));
+  setChildren(known, el("h2", "card-title", "Knowledge"), loadingState("Checking knowledge…"));
+  setChildren(cloak, el("h2", "card-title", "Cyclone Cloak profiles"), loadingState("Checking profile bindings…"));
+  renderHealthIdle();
 
   const load = async (): Promise<void> => {
     controller.abort();
     controller = new AbortController();
     const signal = controller.signal;
-    attention.dataset.attention = "checking";
-    setChildren(attention, el("h2", "card-title", "Needs attention"), loadingState("Checking apps…"));
-    setChildren(recent, el("h2", "card-title", "Latest runs"), loadingState("Loading runs…"));
-    setChildren(known, el("h2", "card-title", "Knowledge"), loadingState("Asking the phone…"));
-    setChildren(cloak, el("h2", "card-title", "Cyclone Cloak profiles"), loadingState("Checking profile bindings…"));
-    const [apps, runs, knowledge, cloakOverview] = await Promise.all([
-      loadApps(ctx.client, device.id, signal).then((c) => c.apps).catch(() => null),
-      listRuns(ctx.client, device.id, "all", 100, signal).catch(() => null),
-      getKnowledge(ctx.client, device.id, signal).catch(() => null),
-      profilesApi.cloakIdentities(ctx.client, device.id, signal).catch(() => null),
+    refresh.setAttribute("aria-busy", "true");
+    let fetchedApps: PhoneApp[] | null = null;
+    let fetchedRuns: RunSummary[] | null = null;
+    let fetchedKnowledge: KnowledgeSummary | null = null;
+    await Promise.all([
+      loadApps(ctx.client, device.id, signal).then((c) => c.apps).catch(() => null).then((value) => {
+        if (signal.aborted) return;
+        fetchedApps = value;
+        appsNotice.textContent = value === null && apps !== null ? "Apps could not refresh. Showing the last loaded data." : "";
+        if (value !== null || !appsSettled) apps = value;
+        appsSettled = true;
+        renderAttention(apps, runsOutdated ? null : runs, runsSettled);
+        renderStats(apps, runs);
+      }),
+      listRuns(ctx.client, device.id, "all", 100, signal).catch(() => null).then((value) => {
+        if (signal.aborted) return;
+        fetchedRuns = value;
+        runNotice.textContent = value === null && runs !== null ? "Runs could not refresh. Showing the last loaded data." : "";
+        runsOutdated = value === null;
+        const wasSettled = runsSettled;
+        runsSettled = true;
+        if (value !== null || !wasSettled) {
+          runs = value;
+          renderRuns(runs);
+          renderTrend(runs);
+        }
+        if (appsSettled) renderAttention(apps, value, true);
+        renderStats(apps, runs);
+      }),
+      getKnowledge(ctx.client, device.id, signal).catch(() => null).then((value) => {
+        if (signal.aborted) return;
+        fetchedKnowledge = value;
+        if (value !== null || !knownSettled) {
+          knowledge = value;
+          renderKnowledge(knowledge);
+        } else if (knowledge) {
+          renderKnowledge(knowledge, true);
+        }
+        knownSettled = true;
+      }),
+      profilesApi.cloakIdentities(ctx.client, device.id, signal).catch(() => null).then((value) => {
+        if (signal.aborted) return;
+        if (value !== null || !cloakSettled) {
+          cloakOverview = value;
+          renderCloakProfiles(cloakOverview);
+        } else if (cloakOverview) {
+          renderCloakProfiles(cloakOverview);
+          cloak.append(el("p", "muted v6-home-notice", "Profile bindings could not refresh. Showing the last loaded data."));
+        }
+        cloakSettled = true;
+      }),
     ]);
     if (signal.aborted) return;
-    latest = homeReport(ctx.version, { name: device.name, mobileVersion: device.mobileVersion ?? null }, apps, runs, knowledge, Date.now());
+    latest = homeReport(ctx.version, { name: device.name, mobileVersion: device.mobileVersion ?? null }, fetchedApps, fetchedRuns, fetchedKnowledge, Date.now());
     download.disabled = false;
-    renderStats(apps, runs);
-    renderAttention(apps, runs);
-    renderRuns(runs);
-    renderTrend(runs);
-    renderKnowledge(knowledge);
-    renderCloakProfiles(cloakOverview);
-    renderHealthIdle();
+    refresh.removeAttribute("aria-busy");
   };
 
   // Plan 57 P3: each profile's health and the phone's profile debug file. On demand: the phone collects it fresh.
@@ -216,11 +285,15 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   }
 
   async function checkHealth(): Promise<void> {
+    if (checkingHealth) return;
+    checkingHealth = true;
     setChildren(health, el("h2", "card-title", "Profiles health"), loadingState("Collecting the debug file on the phone…"));
     const result = await profilesApi.debug(ctx.client, device.id).then((value) => ({ value }), (error: unknown) => ({ error }));
+    checkingHealth = false;
+    if (destroyed) return;
     if ("error" in result) {
-      setChildren(health, el("h2", "card-title", "Profiles health"),
-        el("p", "muted", "The phone couldn't send its profile debug file. Update Cyclone on the phone, then try again."));
+      renderHealthIdle();
+      health.append(el("p", "muted", "The phone couldn't send its profile debug file. Try again when it's ready."));
       return;
     }
     renderHealth(result.value);
@@ -365,24 +438,29 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     );
   }
 
-  function renderAttention(apps: PhoneApp[] | null, runs: RunSummary[] | null): void {
+  function renderAttention(apps: PhoneApp[] | null, runs: RunSummary[] | null, settled: boolean): void {
+    attention.hidden = false;
     const title = el("h2", "card-title", "Needs attention");
     if (!apps) {
       attention.dataset.attention = "unavailable";
+      if (attention.nextElementSibling !== appsNotice) activity.insertBefore(attention, appsNotice);
       setChildren(attention, title, el("p", "muted", "The phone did not list its apps. Try Refresh."));
       return;
     }
     const rows = attentionList(apps, runs ?? [], device.id);
     if (!rows.length) {
+      if (!settled) {
+        attention.dataset.attention = "checking";
+        setChildren(attention, title, loadingState("Checking runs…"));
+        return;
+      }
       attention.dataset.attention = runs && apps.length ? "clear" : "partial";
-      const copy = !runs ? "No app issues reported. Runs could not be checked."
-        : apps.length === 0 ? "No apps were reported. Open Apps to check what's available."
-        : "No app or run issues in the latest data.";
-      setChildren(attention, runs && apps.length ? el("h2", "card-title", "No current issues") : title, el("p", "muted", copy));
+      // The exact Runs notice already carries failed/partial state. Do not duplicate it under “Needs attention”.
+      attention.hidden = true;
       return;
     }
     const list = el("ul", "home-list");
-    for (const row of rows.slice(0, 8)) {
+    for (const row of rows.slice(0, 3)) {
       const item = el("li", "home-row");
       item.dataset.placeId = row.placeId;
       const open = el("a", "home-link");
@@ -392,37 +470,68 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
       list.append(item);
     }
     attention.dataset.attention = "actionable";
+    if (attention.nextElementSibling !== featured) activity.insertBefore(attention, featured);
     setChildren(attention, title, list);
-    if (rows.length > 8) attention.append(el("p", "muted", `and ${rows.length - 8} more in Apps`));
+    if (rows.length > 3) {
+      const more = el("a", "home-more", `See ${rows.length - 3} more in Apps`);
+      more.href = routeHref({ name: "apps", filter: "attention" });
+      attention.append(more);
+    }
+  }
+
+  function runLink(run: RunSummary, prominent = false): HTMLAnchorElement {
+    const open = el("a", prominent ? "home-link v6-home-feature-link" : "home-link");
+    open.href = routeHref({ name: "run", runId: run.runId, deviceId: device.id });
+    const names = el("span", "device-names");
+    names.append(el("span", "device-name", run.goal || "Run"),
+      el("span", "muted", prominent ? `${device.name} · ${relativeTime(run.startedAt)}` : relativeTime(run.startedAt)));
+    open.append(names, chip(run.expected ? "Expected" : statusLabel(run.status), run.expected ? "neutral" : statusTone(run.status)));
+    if (prominent) open.append(icon("chevron"));
+    return open;
   }
 
   function renderRuns(runs: RunSummary[] | null): void {
-    const title = el("h2", "card-title", "Latest runs");
+    const active = document.activeElement;
+    const runHref = active?.tagName === "A" && (featured.contains(active) || recent.contains(active))
+      ? (active as HTMLAnchorElement).href : null;
+    recent.hidden = true;
     if (!runs) {
-      setChildren(recent, title, el("p", "muted", "Runs are not available from this phone yet."));
+      setChildren(featured, el("h2", "card-title", "Runs"), el("p", "muted", "Runs are not available from this phone yet."));
       return;
     }
     if (!runs.length) {
-      setChildren(recent, title, el("p", "muted", "No runs yet. Ask the phone something from the Phone page."));
+      const open = el("a", "home-more", "Open Phone");
+      open.href = routeHref({ name: "phone", deviceId: device.id });
+      setChildren(featured, el("h2", "card-title", "No runs yet"), open);
       return;
     }
+    const ordered = [...runs].sort((a, b) => b.startedAt - a.startedAt || a.runId.localeCompare(b.runId));
+    const current = ordered.find((run) => run.status === "running" || run.status === "suspended");
+    const focusRun = current ?? ordered[0]!;
+    const title = current?.status === "suspended" ? "Waiting run" : current ? "Current run" : "Latest run";
+    setChildren(featured, el("h2", "card-title", title), runLink(focusRun, true));
     const list = el("ul", "home-list");
-    for (const run of [...runs].sort((a, b) => b.startedAt - a.startedAt).slice(0, 6)) {
+    for (const run of ordered.filter((run) => run.runId !== focusRun.runId).slice(0, 3)) {
       const item = el("li", "home-row");
-      const open = el("a", "home-link");
-      open.href = routeHref({ name: "run", runId: run.runId, deviceId: device.id });
-      const names = el("span", "device-names");
-      names.append(el("span", "device-name", run.goal || "Run"), el("span", "muted", relativeTime(run.startedAt)));
-      open.append(names, chip(run.expected ? "Expected" : statusLabel(run.status), run.expected ? "neutral" : statusTone(run.status)));
-      item.append(open);
+      item.append(runLink(run));
       list.append(item);
     }
     const all = el("a", "home-more", "All runs");
     all.href = routeHref({ name: "runs" });
-    setChildren(recent, title, list, all);
+    if (list.childNodes.length) {
+      setChildren(recent, el("h2", "card-title", "Recent runs"), list, all);
+    } else {
+      setChildren(recent, all);
+    }
+    recent.hidden = false;
+    if (runHref) {
+      const replacement = [...featured.querySelectorAll("a"), ...recent.querySelectorAll("a")]
+        .find((link) => link.href === runHref);
+      (replacement ?? all).focus({ preventScroll: true });
+    }
   }
 
-  function renderKnowledge(summary: KnowledgeSummary | null): void {
+  function renderKnowledge(summary: KnowledgeSummary | null, stale = false): void {
     const title = el("h2", "card-title", "Knowledge");
     if (!summary) {
       setChildren(known, title, el("p", "muted", "Update Cyclone on the phone to see what it knows."));
@@ -445,9 +554,10 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     const more = el("a", "home-more", "Open Knowledge");
     more.href = routeHref({ name: "knowledge" });
     setChildren(known, title, facts, more);
+    if (stale) known.append(el("p", "muted v6-home-notice", "Knowledge could not refresh. Showing the last loaded data."));
   }
 
   refresh.addEventListener("click", () => void load());
   void load();
-  return { element, destroy: () => controller.abort() };
+  return { element, destroy: () => { destroyed = true; controller.abort(); } };
 }

@@ -3,6 +3,7 @@
  * attention, partial, unmapped), how fresh that map is, and what is happening now. The phone owns the list
  * (`apps.list`), the runs (`runs.list`) and the mapping job (`mapping.status`); Glass only groups and links.
  */
+import { appIdentityIcon } from "../ui/appIdentity.js";
 import type { GlassContext } from "../app.js";
 import { APPS_QUERY_LIMIT, routeHref, type AppsFilter, type AppsSort, type Route } from "../core/router.js";
 import {
@@ -103,9 +104,8 @@ export function createAppsPage(ctx: GlassContext, route: Route): GlassPage {
 
   const element = el("div", "page page-apps");
   const refresh = actionButton("Refresh", { icon: "refresh" });
-  element.append(pageHeader("Apps", "Every app on this phone: what Cyclone knows, how fresh it is, and what it is doing.", [refresh]));
-
   const gate = deviceGate(ctx);
+  element.append(pageHeader("Apps", undefined, gate || !ctx.device ? [] : [refresh]));
   if (gate || !ctx.device) {
     element.append(gate ?? el("div"));
     return { element, destroy() {} };
@@ -403,7 +403,7 @@ function appRow(app: PhoneApp, known: AppKnowledge, facts: FleetFacts): HTMLAnch
   row.dataset.knowledge = known;
 
   const who = el("span", "col-app");
-  const avatar = el("span", `app-avatar${app.kind === "chrome-origin" ? " web" : ""}`, (app.label[0] ?? "?").toUpperCase());
+  const avatar = appIdentityIcon(app.placeId);
   const names = el("span", "app-names");
   const sub = app.kind === "chrome-origin" ? `Web · ${app.origin ?? ""}` : `${app.packageName ?? ""}${app.installedVersion ? ` · ${versionLabel(app.installedVersion)}` : ""}`;
   names.append(el("span", "app-name", app.label), el("span", "app-sub", sub));

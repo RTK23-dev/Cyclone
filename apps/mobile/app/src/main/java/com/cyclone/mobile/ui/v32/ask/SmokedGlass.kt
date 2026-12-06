@@ -72,7 +72,6 @@ enum class GlassTier { CONTENT, CHROME }
 val LocalAskBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /** Lite: the same rain, blurred once per frame for every content panel to share. Null in Full. */
-val LocalAskBlurredBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /** The shared shine phase (0..1, one sweep per [AskGlass.SHINE_MS]); read only while drawing. */
 val LocalAskShine = staticCompositionLocalOf<State<Float>?> { null }
@@ -100,8 +99,6 @@ fun Modifier.askGlass(
         shineOffset = shineOffset,
         shape = shape,
         tier = tier,
-        quality = LocalGlassQuality.current,
-        blurred = LocalAskBlurredBackdrop.current,
     )
 }
 
@@ -113,8 +110,8 @@ fun Modifier.askGlass(
  * R5 adds the [tier] and the [quality]:
  * - CHROME glass is darker, blurs more, bends more at the rim, catches a brighter highlight and casts a deeper shadow,
  *   so navigation always reads as the layer above the content.
- * - LITE content glass shows the rain blurred once for every panel ([blurred]), without its own lens or cast shadow.
- *   Chrome keeps the full recipe in both qualities.
+ * - Content glass is painted, so foreground text cannot be replayed by the refraction layer.
+ * - Chrome keeps the full recipe in both qualities.
  * - The shine is painted on its own layer above the glass, so its movement never re-runs the blur.
  */
 fun Modifier.smokedGlass(
@@ -125,46 +122,49 @@ fun Modifier.smokedGlass(
     shineOffset: Float = 0f,
     shape: CornerBasedShape = ContinuousRoundedRectangle(radius),
     tier: GlassTier = GlassTier.CONTENT,
-    quality: GlassQuality = GlassQuality.FULL,
-    blurred: Backdrop? = null,
 ): Modifier {
     val chrome = tier == GlassTier.CHROME
-    if (backdrop == null) {
+    if (!chrome) {
+        // Content glass must never replay a sampled render layer. On the Pixel 8 the
+        // live lens can mirror foreground glyphs into the upper edge of these cards.
+        // Paint just the frosted body and rim; real child text is drawn once above them.
+        // The tint remains translucent so a moving scene can still show through.
         return this
-            .background(if (chrome) AskGlass.PaintedChrome else AskGlass.Painted, shape)
-            .border(if (chrome) 1.dp else 0.8.dp, if (chrome) AskGlass.Hairline.copy(alpha = 0.3f) else AskGlass.Hairline, shape)
+            .background(
+                Brush.verticalGradient(
+                    0f to Color(0xEE202736),
+                    .48f to Color(0xF40E1521),
+                    1f to Color(0xF50C121B),
+                ),
+                shape,
+            )
+            .border(
+                .8.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = .30f), Color.White.copy(alpha = .05f), Color.White.copy(alpha = .17f))),
+                shape,
+            )
             .shineLayer(shine, shineOffset, shape)
     }
-    val lite = quality == GlassQuality.LITE && !chrome
-    val source = if (lite && blurred != null) blurred else backdrop
+    if (backdrop == null) {
+        return this
+            .background(AskGlass.PaintedChrome, shape)
+            .border(1.dp, AskGlass.Hairline.copy(alpha = 0.3f), shape)
+            .shineLayer(shine, shineOffset, shape)
+    }
     return drawBackdrop(
-        backdrop = source,
+        backdrop = backdrop,
         shape = { shape },
         effects = {
             vibrancy()
-            when {
-                chrome -> {
-                    blur(AskGlass.CHROME_BLUR_DP.dp.toPx())
-                    lens(AskGlass.CHROME_LENS_HEIGHT_DP.dp.toPx(), AskGlass.CHROME_LENS_AMOUNT_DP.dp.toPx())
-                }
-                // Lite content: the shared layer is already blurred; with no shared layer, a lighter blur and no lens.
-                lite -> if (blurred == null) blur(12.dp.toPx())
-                else -> {
-                    blur(AskGlass.BLUR_DP.dp.toPx())
-                    lens(AskGlass.LENS_HEIGHT_DP.dp.toPx(), AskGlass.LENS_AMOUNT_DP.dp.toPx())
-                }
-            }
+            blur(AskGlass.CHROME_BLUR_DP.dp.toPx())
+            lens(AskGlass.CHROME_LENS_HEIGHT_DP.dp.toPx(), AskGlass.CHROME_LENS_AMOUNT_DP.dp.toPx())
         },
-        highlight = { if (chrome) Highlight(width = 1.2.dp, alpha = 1f) else Highlight(width = 0.9.dp, alpha = 0.85f) },
-        shadow = when {
-            chrome -> ({ Shadow(radius = 26.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.45f)) })
-            lite -> null
-            else -> ({ Shadow(radius = 18.dp, offset = DpOffset(0.dp, 6.dp), color = Color.Black.copy(alpha = 0.32f)) })
-        },
+        highlight = { Highlight(width = 1.2.dp, alpha = 1f) },
+        shadow = { Shadow(radius = 26.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.45f)) },
         onDrawSurface = {
             drawRect(Color.Black.copy(alpha = smoke))
             // A faint top sheen: glass catches the light from above; chrome catches a little more.
-            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (chrome) 0.10f else 0.07f), 0.45f to Color.Transparent))
+            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 0.45f to Color.Transparent))
         },
     ).shineLayer(shine, shineOffset, shape)
 }

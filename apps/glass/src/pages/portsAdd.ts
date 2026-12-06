@@ -103,7 +103,7 @@ export function openAddPlugin(ctx: GlassContext, host: HTMLElement, options: { e
     meta.append(el("span", undefined, preview.manifest.version ? `Version ${preview.manifest.version}` : ""), el("code", "pt-code", preview.endpoint));
     if (preview.remote) meta.append(el("span", "pt-remote", "Remote"));
     titles.append(meta);
-    head.append(tile(name, title, "lg"), titles);
+    head.append(tile(name, "lg"), titles);
     card.append(head);
     if (preview.manifest.description) card.append(el("p", "pt-review-about", preview.manifest.description));
 

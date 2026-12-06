@@ -2,6 +2,7 @@
  * Phone: watch the phone live, take control from the PC, give it back, and give Cyclone a goal.
  * Every tap goes to the phone's PhoneToolExecutor through the gateway; GATE and PHONE_LOCKED still apply.
  */
+import { routeHref } from "../core/router.js";
 import type { GlassContext } from "../app.js";
 import { sendControl, type ControlBody } from "../services/control.js";
 import { FOREGROUND_SESSION_ID, phoneClient } from "../services/phone.js";
@@ -9,13 +10,13 @@ import { getHere } from "../services/knowledge.js";
 import { appName, roomLabel } from "../services/runs.js";
 import { el, setChildren } from "../ui/dom.js";
 import { actionButton, chip, pageHeader } from "../ui/components.js";
-import { createLiveView, type LiveView, type LiveViewOptions } from "../ui/liveView.js";
+import { createLiveView, type LiveViewOptions, type LiveViewPresentation } from "../ui/liveView.js";
 import { createAskPanel, type AskPanelDeps } from "./askPanel.js";
 import { listRuns, normalizeGoal } from "../services/runs.js";
 import { deviceGate } from "./deviceGate.js";
 import { liveViewProblem } from "../services/devices.js";
 import { keepBackgroundOn } from "../services/background.js";
-import type { GlassPage } from "./page.js";
+import type { GlassPage, PhonePreviewHandoff } from "./page.js";
 
 export interface PhonePageDeps {
   origin?: string;
@@ -28,12 +29,25 @@ export interface PhonePageDeps {
 
 type Owner = "AI" | "HUMAN";
 
-export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): GlassPage {
+export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}, focusId?: string, handoff?: PhonePreviewHandoff): GlassPage {
   const element = el("div", "page page-phone");
-  const header = pageHeader("Phone", "");
+  const header = pageHeader("Phone", focusId ? ctx.device?.name ?? "" : "");
+  const fleetActions = el("div", "fleet-focus-actions");
+  if (focusId) {
+    const back = el("a", "btn btn-ghost", ctx.device?.transport === "CLOUD" ? "Back to Cloud phones" : "Back to Devices");
+    back.href = routeHref(ctx.device?.transport === "CLOUD" ? { name: "cloudPhones" } : { name: "devices" });
+    fleetActions.append(back);
+    if (ctx.device) {
+      const manage = el("a", "btn btn-ghost", "Manage connection");
+      manage.href = routeHref({ name: "devices", manage: true, deviceId: focusId });
+      fleetActions.append(manage);
+    }
+    element.append(fleetActions);
+  }
   element.append(header);
   const gate = deviceGate(ctx);
   if (gate || !ctx.device) {
+    handoff?.view.destroy();
     const connection = el("section", "phone-connection-state");
     connection.setAttribute("aria-label", "Phone connection");
     connection.append(gate ?? el("div"));
@@ -61,11 +75,9 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
     }
   };
 
-  const live: LiveView = createLiveView({
-    client: ctx.client,
-    deviceId: device.id,
-    origin: deps.origin ?? globalThis.location?.origin ?? "http://127.0.0.1:8765",
-    rendererFactory: deps.rendererFactory,
+  const preview = handoff?.deviceId === device.id ? handoff : undefined;
+  if (handoff && !preview) handoff.view.destroy();
+  const presentation: LiveViewPresentation = {
     unavailableMessage: (state) => {
       const current = ctx.devices.find((d) => d.id === device.id) ?? device;
       // While reconnecting with USB fine, "Reconnecting…" alone is the truth; otherwise say what is wrong.
@@ -80,7 +92,13 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
         else await run({ kind: "swipe", x1: gesture.x, y1: gesture.y, x2: gesture.x2 ?? gesture.x, y2: gesture.y2 ?? gesture.y, duration_ms: gesture.durationMs ?? 300 });
       });
     },
+  };
+  const live = preview?.view ?? createLiveView({
+    ...presentation, client: ctx.client, deviceId: device.id,
+    origin: deps.origin ?? globalThis.location?.origin ?? "http://127.0.0.1:8765",
+    rendererFactory: deps.rendererFactory,
   });
+  if (preview) live.setPresentation(presentation);
 
   const ownerChip = el("span", "owner-chip");
   const controls = el("div", "phone-controls");
@@ -147,7 +165,7 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
     if (owner === "HUMAN") return true;
     if (takeover) return takeover;
     takeover = run({ kind: "take_human", sessionId: FOREGROUND_SESSION_ID }).then((ok) => {
-      if (ok) { owner = "HUMAN"; ownerConfirmed = true; }
+      if (ok) { owner = "HUMAN"; ownerConfirmed = true; live.setProfile("focus"); }
       render();
       return ok;
     }).finally(() => { takeover = null; });
@@ -306,15 +324,49 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
   layout.append(stage, side);
   element.append(layout);
   render();
+  const cancelMovement = preview ? liftPhonePreview(live.element, preview.from) : undefined;
+  let transferred = false;
 
   return {
     element,
+    takePhonePreview(id) {
+      if (!preview || transferred || id !== device.id || live.state() !== "LIVE" || document.hidden) return null;
+      const from = live.element.getBoundingClientRect();
+      if (from.width <= 0 || from.height <= 0) return null;
+      cancelMovement?.();
+      live.setInteractive(false);
+      transferred = true;
+      return {deviceId:device.id,view:live,from};
+    },
     destroy() {
-      live.destroy();
+      cancelMovement?.();
+      if (!transferred) live.destroy();
       ask.destroy();
       hereTimer.clearInterval(hereHandle);
     },
   };
+}
+
+/** Animate the same canvas in its new layout. No screenshots, overlays containing pixels, or second feed. */
+function liftPhonePreview(node: HTMLElement, from: PhonePreviewHandoff["from"]): (() => void) | undefined {
+  if (typeof node.animate !== "function" || typeof globalThis.requestAnimationFrame !== "function" ||
+      globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  let animation: Animation | undefined;
+  node.classList.add("fleet-preview-moving");
+  const clear = () => node.classList.remove("fleet-preview-moving");
+  const frame = globalThis.requestAnimationFrame(() => {
+    const target = node.getBoundingClientRect();
+    if (!node.isConnected || !target.width || !target.height || from.top + from.height < 0 ||
+        from.top >= globalThis.innerHeight) { clear(); return; }
+    const translate = `translate(${from.left - target.left}px, ${from.top - target.top}px)`;
+    const scale = `scale(${from.width / target.width}, ${from.height / target.height})`;
+    animation = node.animate([
+      { transformOrigin: "0 0", transform: `${translate} ${scale}` },
+      { transformOrigin: "0 0", transform: "none" },
+    ], { duration: 230, easing: "cubic-bezier(.2,.72,.28,1)" });
+    void animation.finished.then(clear, clear);
+  });
+  return () => { globalThis.cancelAnimationFrame(frame); animation?.cancel(); clear(); };
 }
 
 export function controlCopy(code: string): string {

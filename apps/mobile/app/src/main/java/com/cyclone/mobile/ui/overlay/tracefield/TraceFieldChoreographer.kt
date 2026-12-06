@@ -36,6 +36,7 @@ sealed interface TraceEvent {
     data object Resume : TraceEvent
     data object Handoff : TraceEvent
     data object Done : TraceEvent
+    data object InstantVerified : TraceEvent
     data object Stop : TraceEvent
     data class Background(val active: Boolean) : TraceEvent
 }
@@ -124,6 +125,7 @@ class TraceFieldChoreographer(
 
     private var rippleX = 0f
     private var rippleY = 0f
+    private var instantPulseAt = Double.NEGATIVE_INFINITY
     private var rippleStart = Double.NEGATIVE_INFINITY
     private var rippleScale = 1f
     private var flow = 0f
@@ -135,11 +137,13 @@ class TraceFieldChoreographer(
     fun onEvent(event: TraceEvent, now: Double) {
         if (event is TraceEvent.Background) {
             backgroundActive = event.active
+            if (event.active) instantPulseAt = Double.NEGATIVE_INFINITY
             return
         }
         if (mode == TraceFieldMode.OFF) return
         when (event) {
             is TraceEvent.Wake -> {
+                instantPulseAt = Double.NEGATIVE_INFINITY
                 taskActive = true
                 seed = seedOf("wake:$now")
                 lx = event.x; ly = event.y
@@ -224,6 +228,12 @@ class TraceFieldChoreographer(
                 director.handoff(flowTime)
                 enter(TracePhase.HANDOFF, now)
             }
+            TraceEvent.InstantVerified -> {
+                if (!reduceMotion && mode == TraceFieldMode.FIELD && phase == TracePhase.OFF && !backgroundActive) {
+                    instantPulseAt = now
+                    seed = seedOf("instant:$now")
+                }
+            }
             TraceEvent.Done -> {
                 if (!taskActive && phase == TracePhase.OFF) return
                 taskActive = false
@@ -231,6 +241,7 @@ class TraceFieldChoreographer(
                 if (reduceMotion) enter(TracePhase.FADE, now) else enter(TracePhase.DONE, now)
             }
             TraceEvent.Stop -> {
+                instantPulseAt = Double.NEGATIVE_INFINITY
                 if (phase == TracePhase.OFF) { taskActive = false; return }
                 taskActive = false
                 if (phase != TracePhase.DONE) enter(TracePhase.FADE, now)
@@ -308,6 +319,10 @@ class TraceFieldChoreographer(
             if (abs(flowVelocity) < dp(4f)) flowVelocity = 0f
         }
 
+        val instantAge = now - instantPulseAt
+        val instantPulse = !reduceMotion && phase == TracePhase.OFF && !backgroundActive &&
+            mode == TraceFieldMode.FIELD && instantAge >= 0.0 && instantAge < INSTANT_PULSE_S
+        val instantP = (instantAge / INSTANT_PULSE_S).toFloat().coerceIn(0f, 1f)
         val rippleAge = now - rippleStart
         val rippleOn = !reduceMotion && rippleAge in 0.0..RIPPLE_S
         val rippleP = (rippleAge / RIPPLE_S).toFloat().coerceIn(0f, 1f)
@@ -321,7 +336,7 @@ class TraceFieldChoreographer(
         } else -1f
         val edgeHead = ((now / EDGE_LAP_S) % 1.0).toFloat()
 
-        val visible = intensity > VISIBLE_EPS || edge > VISIBLE_EPS || lensTarget > 0f || edgeTarget > 0f ||
+        val visible = instantPulse || intensity > VISIBLE_EPS || edge > VISIBLE_EPS || lensTarget > 0f || edgeTarget > 0f ||
             sceneLevel > VISIBLE_EPS || sceneTarget > 0f
         val lensSettled = abs(lx - tx) < 0.5f && abs(ly - ty) < 0.5f && abs(lhw - thw) < 0.5f &&
             abs(intensity - lensTarget) < 0.002f && abs(warmth - warmTarget) < 0.002f &&
@@ -333,16 +348,18 @@ class TraceFieldChoreographer(
             visible = visible,
             animating = animating,
             phase = phase,
-            intensity = intensity,
+            intensity = if (instantPulse) 0.76f else intensity,
             lensX = lx,
             lensY = ly,
             lensHalfW = lhw * breathe,
             lensHalfH = lhh * breathe,
             lensCorner = lcorner * breathe,
-            rippleX = rippleX,
-            rippleY = rippleY,
-            rippleRadius = dp(150f) * rippleScale * easeOut(rippleP),
-            rippleStrength = if (rippleOn && mode == TraceFieldMode.FIELD) (1f - rippleP) * intensity else 0f,
+            rippleX = if (instantPulse) width / 2f else rippleX,
+            // Keep the acknowledgement above the IME instead of drawing behind it.
+            rippleY = if (instantPulse) height * 0.42f else rippleY,
+            rippleRadius = if (instantPulse) dp(6f + 36f * easeOut(instantP)) else dp(150f) * rippleScale * easeOut(rippleP),
+            rippleStrength = if (instantPulse) 0.7f * (1f - instantP) else
+                if (rippleOn && mode == TraceFieldMode.FIELD) (1f - rippleP) * intensity else 0f,
             scanY = scanP * height,
             scanStrength = if (scanOn && mode == TraceFieldMode.FIELD) 0.85f * intensity * sin(PI * scanP).toFloat().coerceAtLeast(0.25f) else 0f,
             flow = flow,
@@ -350,7 +367,7 @@ class TraceFieldChoreographer(
             scramble = if (scrambling) 1f else 0f,
             glyphClock = glyphClock.toFloat(),
             warmth = warmth,
-            focus = focus,
+            focus = if (instantPulse) 0f else focus,
             flowTime = flowTime.toFloat(),
             edge = edge,
             edgeHead = edgeHead,
@@ -359,7 +376,7 @@ class TraceFieldChoreographer(
             sceneTo = scene.to.shaderIndex,
             sceneFront = scene.front,
             sceneRadial = if (scene.radial) 1f else 0f,
-            sceneLevel = sceneLevel,
+            sceneLevel = if (instantPulse) 0f else sceneLevel,
         )
     }
 
@@ -419,6 +436,7 @@ class TraceFieldChoreographer(
         const val VERIFY_WINDOW_S = 2.5
         const val ACT_S = 0.6
         const val RIPPLE_S = 0.32
+        const val INSTANT_PULSE_S = 0.34
         const val TARGET_HOLD_S = 3.0
         const val DONE_S = 2.6
         const val DONE_RAIN_S = 0.6

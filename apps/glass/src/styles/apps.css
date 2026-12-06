@@ -151,12 +151,16 @@ a.app-row:hover .fleet-action {
   border-radius: var(--radius-md);
   display: grid;
   place-items: center;
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-muted));
   color: var(--accent-text);
-  font-weight: 700;
 }
 
-.app-avatar.web {
+.app-avatar > .app-identity-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.app-avatar:is(.web, [data-app-icon="apps"]) {
   background: var(--surface-muted);
   color: var(--text-muted);
 }
@@ -164,8 +168,12 @@ a.app-row:hover .fleet-action {
 .app-avatar.lg {
   width: 48px;
   height: 48px;
-  font-size: var(--text-xl);
   border-radius: var(--radius-lg);
+}
+
+.app-avatar.lg > .app-identity-icon {
+  width: 24px;
+  height: 24px;
 }
 
 .app-names {

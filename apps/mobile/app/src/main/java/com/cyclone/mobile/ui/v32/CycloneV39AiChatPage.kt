@@ -108,9 +108,8 @@ import com.cyclone.mobile.ui.v32.ask.AskLogoPanel
 import com.cyclone.mobile.ui.v32.ask.AskMenuDrawer
 import com.cyclone.mobile.ui.v32.ask.AskModelSheet
 import com.cyclone.mobile.ui.v32.ask.AskRainField
-import com.cyclone.mobile.ui.v32.ask.AskScrim
+import com.cyclone.mobile.ui.v32.ask.AskStageShade
 import com.cyclone.mobile.ui.v32.ask.AskVideoField
-import com.cyclone.mobile.ui.v32.ask.AskGreetingPool
 import com.cyclone.mobile.ui.v32.ask.LocalAskBackdrop
 import com.cyclone.mobile.ui.v32.ask.LocalAskWorld
 import com.cyclone.mobile.ui.v32.ask.LocalAskShine
@@ -228,6 +227,9 @@ internal fun V39AiChatPage(
     }
     val hasKey = remember(refreshTick) { OpenRouterSecretStore.hasKey(context) }
     val previewRoute = remember(composer, attached) { RequestIntentRouter.route(composer, hasAttachment = attached) }
+    val localNoAction = !attached && remember(composer) {
+        com.cyclone.mobile.mind.local.LocalInstantPlan.explicitNegation(composer)
+    }
     val emptyCanvas = session.messages.isEmpty() && !session.busy && task == null && !foregroundWorking
 
     val dictation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -278,7 +280,14 @@ internal fun V39AiChatPage(
             return
         }
 
-        if (com.cyclone.mobile.ai.OpenRouterCatalogStore.activeId(context).isBlank()) {
+        if (!attached && com.cyclone.mobile.mind.local.LocalInstantPlan.explicitNegation(normalized)) {
+            session.append(V39ChatRole.USER, normalized)
+            session.append(V39ChatRole.CYCLONE, "No action taken.")
+            composer = ""
+            return
+        }
+        val phoneNative = !attached && com.cyclone.mobile.mind.local.LocalInstantPlan.isNativeRequest(normalized)
+        if (!phoneNative && com.cyclone.mobile.ai.OpenRouterCatalogStore.activeId(context).isBlank()) {
             message = "Choose models in Settings → Model & API first."
             return
         }
@@ -439,7 +448,7 @@ internal fun V39AiChatPage(
     LaunchedEffect(Unit) { AskBackground.load(context) }
 
     // R5: inside the app the glass world owns the rain (with the scene while this page is in front), the backdrop,
-    // the shine and the quality; the page only adds its greeting pool. Standing alone it still draws its own.
+    // the shade, shine and quality. Standing alone it still draws its own.
     val world = LocalAskWorld.current
     CompositionLocalProvider(
         LocalAskBackdrop provides if (world) LocalAskBackdrop.current else backdrop,
@@ -451,20 +460,13 @@ internal fun V39AiChatPage(
             .fillMaxSize()
             .then(if (world) Modifier else Modifier.background(Color(0xFF050608))),
     ) {
-        if (world) {
-            if (homeCanvas) AskGreetingPool(Modifier.matchParentSize())
-        } else {
-            // The owner may pick a video from their phone instead (logo panel › Background video); the rain is the default.
+        if (!world) {
+            // The owner may pick a local video. The app world applies the same shade behind its bottom navigation.
             val video = backgroundVideo
             if (video != null) AskVideoField(video, Modifier.matchParentSize().layerBackdrop(backdrop))
             else AskRainField(Modifier.matchParentSize().layerBackdrop(backdrop))
-            AskScrim(Modifier.matchParentSize(), greeting = homeCanvas)
+            AskStageShade(Modifier.matchParentSize(), customVideo = video != null)
         }
-        // Treat the cinematic field as ambience, never as the reading surface.
-        // An explicitly selected owner video stays visible in the empty state.
-        Box(Modifier.matchParentSize().background(
-            Color(0xFF111722).copy(alpha = if (homeCanvas && backgroundVideo != null) 0.64f else 0.88f),
-        ))
         com.cyclone.mobile.ui.overlay.glass.FollowPhoneLight()
 
         Column(
@@ -499,7 +501,6 @@ internal fun V39AiChatPage(
             if (homeCanvas) {
                 AskHome(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onSuggestion = { composer = it },
                     onSeeAll = {
                         openedFromRecent = false
                         openRun = null
@@ -591,7 +592,7 @@ internal fun V39AiChatPage(
                 label = "Ask Cyclone retraction",
             ) { minimized ->
                 if (minimized) {
-                val minimizedSendEnabled = composer.isNotBlank() && liveMission != null || composer.isNotBlank() && when (previewRoute.intent) {
+                val minimizedSendEnabled = composer.isNotBlank() && (liveMission != null || localNoAction) || composer.isNotBlank() && when (previewRoute.intent) {
                     RequestIntent.PHONE_TASK -> true
                     RequestIntent.CHAT -> hasKey && !session.busy
                 }
@@ -664,12 +665,12 @@ internal fun V39AiChatPage(
                     TextButton(onClick = { chatJob?.cancel() }) { Text("Stop reply") }
                 }
             }
-            val sendEnabled = composer.isNotBlank() && liveMission != null || composer.isNotBlank() && when (previewRoute.intent) {
+            val sendEnabled = composer.isNotBlank() && (liveMission != null || localNoAction) || composer.isNotBlank() && when (previewRoute.intent) {
                 RequestIntent.PHONE_TASK -> true
                 RequestIntent.CHAT -> hasKey && !session.busy
             }
             askOptions?.takeIf { composer.isNotBlank() }?.let { options -> CycloneAskOptions(options, ::chooseAsk) }
-            // Plan 27: the same glass Ask bar as the overlay.
+            // Use the same single-action capsule as Home.
             GlassComposerBar(
                 text = composer,
                 onTextChanged = { composer = it },
@@ -682,6 +683,7 @@ internal fun V39AiChatPage(
                 onVoiceStop = { voiceOpen = false },
                 onSend = { submit() },
                 sendEnabled = sendEnabled,
+                addSelected = toolsOpen,
                 busy = session.busy,
                 voiceActive = voiceOpen,
                 modifier = Modifier.padding(bottom = 12.dp),

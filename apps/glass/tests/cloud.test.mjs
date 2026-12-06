@@ -50,6 +50,9 @@ test("adding a VMOS account sends the keys once and never shows them again", asy
   inputs[0].value = "AKID";
   inputs[1].value = "SECRET-123";
   assert.equal(inputs[1].type, "password");
+  const install = view.element.querySelectorAll("input").find(i=>i.type==="checkbox");
+  assert.equal(install.checked, false, "installation is opt-in");
+  install.checked = true;
   button(view.element, "Add").click();
   await flush();
   const sent = gw.calls.find((call) => call.method === "POST" && call.path === "/v1/cloud/accounts");

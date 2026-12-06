@@ -65,7 +65,8 @@ test("navigation swaps pages; app routes keep Apps active", async () => {
   location.hash = "#/settings";
   app["onHashChange"]();
   assert.match(root.querySelector(".page-title").textContent, /Settings/);
-  assert.match(root.textContent, /None in Glass/);
+  assert.match(root.textContent, /Gateway connected/);
+  assert.doesNotMatch(root.textContent, /Cyclone Mobile runs every decision/);
   location.hash = "#/apps/package%3Acom.google.android.gm/map";
   app["onHashChange"]();
   assert.equal(root.querySelector(".nav-item.active").dataset.section, "apps");
@@ -107,11 +108,13 @@ test("like WhatsApp Web: with no connected phone, Glass opens on Devices; with o
   await s.app.start();
   assert.match(s.root.querySelector(".page-title").textContent, /Home/);
   s.app.stop();
-  // A phone that is not connected yet sends the user to Devices from any page.
+  // A phone that is not connected yet links directly to the exact phone’s management view.
   s = start({ devices: [{ deviceId: "d2", name: "Galaxy", state: "UNPAIRED", paired: false }], hash: "#/apps" });
   await s.app.start();
   assert.match(s.root.textContent, /not connected to Glass yet/);
   assert.match(s.root.textContent, /Connect this phone/);
+  s.root.querySelectorAll("button").find((button) => button.textContent.includes("Connect this phone")).click();
+  assert.equal(s.location.hash, "#/devices/manage/d2");
   s.app.stop();
 });
 

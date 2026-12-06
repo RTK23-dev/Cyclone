@@ -72,11 +72,13 @@ test("connections: sign in opens the server's page, and rules are saved as ticke
   try {
     await flush();
     assert.match(page.element.textContent, /Sign in needed/);
-    assert.match(page.element.textContent, /1 used today/);
+    assert.ok(page.element.querySelector(".cc-connection-stages"), "only the selected connection is inspected");
     buttons(page, "Sign in")[0].click();
     await flush();
     assert.equal(opened[0].url, "https://auth.example.com/authorize?state=abc");
     assert.match(opened[0].features, /noopener/);
+    page.element.querySelectorAll(".cc-connection-select").find((node) => node.dataset.connection === HIGGS.id).click();
+    assert.match(page.element.textContent, /1 used today/);
     const boxes = page.element.querySelectorAll("input").filter((i) => i.type === "checkbox");
     const del = boxes.find((b) => b.value === "delete_account");
     assert.equal(del.checked, false, "nothing is allowed until ticked");
@@ -93,6 +95,30 @@ test("connections: sign in opens the server's page, and rules are saved as ticke
     page.destroy();
     delete globalThis.open;
   }
+});
+
+test("connection inventory leads, preserves exact selection, and add is disclosure only", async () => {
+  installMiniDom();
+  const blocker = { ...HIGGS, id: "con_second", name: "Needs a key", status: "needs_key", auth: "header", signedIn: false, tools: [], allowed: [] };
+  const gateway = fakeGateway(routes({ "GET /v1/cc/connections": () => ({ connections: [HIGGS, blocker] }) }));
+  const page = createCommandPage(ctx(gateway.fetch), "connections");
+  try {
+    await flush();
+    const rows = page.element.querySelectorAll(".cc-connection-select");
+    assert.deepEqual(rows.map((node) => node.dataset.connection), [blocker.id, HIGGS.id]);
+    assert.match(page.element.querySelector(".cc-connection-stages").textContent, /Access.*Key needed/);
+    rows[1].click();
+    assert.match(page.element.querySelector(".cc-connection-stages").textContent, /Access.*Signed in/);
+    assert.match(page.element.querySelector(".cc-connection-stages").textContent, /Connection checks.*No checks recorded/);
+    const panel = page.element.querySelector(".cc-integration-add");
+    assert.equal(panel.hidden, true);
+    buttons(page, "Add a connection")[0].click();
+    assert.equal(panel.hidden, false);
+    buttons(page, "Close setup")[0].click();
+    assert.equal(panel.hidden, true);
+    assert.equal(page.element.querySelector('.cc-connection-select[aria-pressed="true"]').dataset.connection, HIGGS.id);
+    assert.equal(gateway.calls.filter((c) => c.method !== "GET").length, 0, "selection and disclosure never run or add anything");
+  } finally { page.destroy(); }
 });
 
 test("a spend approval shows the exact call and is approved by its id; a login request only points to the vault", async () => {

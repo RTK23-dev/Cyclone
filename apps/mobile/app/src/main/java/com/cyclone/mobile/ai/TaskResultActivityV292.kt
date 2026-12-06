@@ -18,25 +18,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +38,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.cyclone.mobile.ui.CycloneTheme
+import com.cyclone.mobile.ui.v32.CycloneBackRow
+import com.cyclone.mobile.ui.v32.CycloneGlassSurface
+import com.cyclone.mobile.ui.v32.CycloneLiquidTextAction
+import com.cyclone.mobile.ui.v32.CycloneSectionTitle
+import com.cyclone.mobile.ui.v32.CycloneSignatureSystemBars
+import com.cyclone.mobile.ui.v32.CycloneSpacing
+import com.cyclone.mobile.ui.v32.CycloneV32Theme
+import com.cyclone.mobile.ui.v32.cyclonePageInsets
+import com.cyclone.mobile.ui.v32.ask.AskGlass
+import com.cyclone.mobile.ui.v32.ask.AskGlassWorld
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -118,15 +125,20 @@ class TaskResultActivityV292 : ComponentActivity() {
         val sessionId = intent.getStringExtra(EXTRA_SESSION_ID).orEmpty()
         val exportImmediately = intent.getBooleanExtra(EXTRA_EXPORT, false)
         setContent {
-            CycloneTheme {
-                TaskResultScreenV292(
-                    sessionId = sessionId,
-                    onClose = { finish() },
-                    onDownload = { filename ->
-                        exportSessionId = sessionId
-                        createDiagnosticDocument.launch(filename)
-                    },
-                )
+            CycloneV32Theme(glass = true) {
+                CycloneSignatureSystemBars(enabled = true, glass = true)
+                AskGlassWorld(aiStage = false) {
+                    Box(Modifier.fillMaxSize().background(Color(0xF2111720))) {
+                        TaskResultScreenV292(
+                            sessionId = sessionId,
+                            onClose = { finish() },
+                            onDownload = { filename ->
+                                exportSessionId = sessionId
+                                createDiagnosticDocument.launch(filename)
+                            },
+                        )
+                    }
+                }
             }
         }
         if (exportImmediately && sessionId.isNotBlank()) {
@@ -139,7 +151,6 @@ class TaskResultActivityV292 : ComponentActivity() {
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownload: (String) -> Unit) {
     val session = AgentTraceRuntime.store.session(sessionId)
@@ -151,61 +162,70 @@ private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownl
         events.count { it.kind == "PLAN" && it.code == "model.page_decision" },
     )
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Task result", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(CycloneIcons.ArrowBack, "Back") } },
-            )
-        },
-    ) { padding ->
+    val learning = visible.lastOrNull { it.kind == "LEARNING" || it.kind.startsWith("LEARNING_") }
+    var showDiagnosticDetails by rememberSaveable(sessionId) { mutableStateOf(false) }
+    Scaffold(containerColor = Color.Transparent) { padding ->
         LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = cyclonePageInsets(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { V4TraceOutcomeHeader(session) }
+            item(key = "navigation") { CycloneBackRow("Back", onClose) }
+            item(key = "title") { Text("Task result", style = MaterialTheme.typography.headlineLarge) }
+            item(key = "result") { V4TraceOutcomeHeader(session) }
             if (session != null) {
-                item {
-                    Card(shape = RoundedCornerShape(20.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("What you are seeing", fontWeight = FontWeight.SemiBold)
-                            Text("Cyclone records compact model-visible context, explicit decisions, requested tools, Android results, verification and recovery evidence. Provider-private hidden chain-of-thought and secrets are never recorded.", style = MaterialTheme.typography.bodySmall)
+                item(key = "diagnostics") {
+                    TaskResultPanel {
+                        Text("Run diagnostics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOf("$liveTurns turns", "${metrics.toolCalls} tools", "${metrics.failures} failures", "${metrics.recoveries} recovery events").joinToString(" \u00B7 "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        CycloneLiquidTextAction(
+                            label = "Download diagnostic log",
+                            onClick = { onDownload(AgentRunDiagnosticV39.suggestedFilename(session)) },
+                        )
+                        TextButton(onClick = { showDiagnosticDetails = !showDiagnosticDetails }) {
+                            Text(if (showDiagnosticDetails) "Hide what gets recorded" else "What gets recorded")
+                        }
+                        if (showDiagnosticDetails) {
                             Text(
-                                "$liveTurns turns · ${metrics.toolCalls} tools · ${metrics.failures} failures · ${metrics.recoveries} recovery events",
+                                "The log shows what the model saw, its decisions, requested tools, Android results, verification and recovery. It excludes private reasoning and secrets.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            OutlinedButton(
-                                onClick = { onDownload(AgentRunDiagnosticV39.suggestedFilename(session)) },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Icon(CycloneIcons.Download, null)
-                                Spacer(Modifier.size(7.dp))
-                                Text("Download diagnostic log")
-                            }
                         }
                     }
                 }
             }
-            items(visible, key = { it.id }) { event -> TraceEventCardV292(event) }
-            item {
-                val learning = visible.filter { it.kind == "LEARNING" || it.kind.startsWith("LEARNING_") }.lastOrNull()
-                if (learning != null) {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(20.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.Top) {
-                            Icon(CycloneIcons.Memory, null)
-                            Spacer(Modifier.size(8.dp))
-                            Column {
-                                Text("Compiled into Cyclone Brain", fontWeight = FontWeight.Bold)
-                                Text(learning.displayText, style = MaterialTheme.typography.bodySmall)
-                                learning.detail?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            }
+            if (visible.isNotEmpty()) item(key = "timeline-header") { CycloneSectionTitle("Activity timeline") }
+            items(visible, key = { "event:${it.id}" }) { event -> TraceEventCardV292(event) }
+            if (learning != null) {
+                item(key = "learning") {
+                    TaskResultPanel {
+                        Row(horizontalArrangement = Arrangement.spacedBy(CycloneSpacing.Small), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(CycloneIcons.Memory, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text("Compiled into Cyclone Brain", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        }
+                        Text(learning.displayText, style = MaterialTheme.typography.bodyMedium)
+                        learning.detail?.takeIf(String::isNotBlank)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TaskResultPanel(content: @Composable () -> Unit) {
+    CycloneGlassSurface(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(CycloneSpacing.Content),
+            verticalArrangement = Arrangement.spacedBy(CycloneSpacing.Small),
+        ) { content() }
     }
 }
 
@@ -213,37 +233,35 @@ private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownl
 @Composable
 internal fun V4TraceOutcomeHeader(session: AiTraceSession?) {
     val kind = V4TraceOutcomeCopy.kind(session?.status)
-    val color = when (kind) {
-        V4TraceOutcomeKind.COMPLETE -> MaterialTheme.colorScheme.secondaryContainer
-        V4TraceOutcomeKind.ACTIVE -> MaterialTheme.colorScheme.tertiaryContainer
-        V4TraceOutcomeKind.FAILED -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+    val tint = when (kind) {
+        V4TraceOutcomeKind.COMPLETE -> AskGlass.Done
+        V4TraceOutcomeKind.ACTIVE -> MaterialTheme.colorScheme.primary
+        V4TraceOutcomeKind.FAILED -> AskGlass.Problem
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Card(colors = CardDefaults.cardColors(containerColor = color), shape = RoundedCornerShape(26.dp)) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                when (kind) {
-                    V4TraceOutcomeKind.COMPLETE -> Icon(CycloneIcons.CheckCircle, null, modifier = Modifier.size(28.dp))
-                    V4TraceOutcomeKind.ACTIVE -> Icon(CycloneIcons.AutoAwesome, null, modifier = Modifier.size(28.dp))
-                    V4TraceOutcomeKind.FAILED -> Icon(CycloneIcons.Error, null, modifier = Modifier.size(28.dp))
-                    else -> Unit
-                }
-                Text(V4TraceOutcomeCopy.title(session?.status), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    TaskResultPanel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CycloneSpacing.Small)) {
+            when (kind) {
+                V4TraceOutcomeKind.COMPLETE -> Icon(CycloneIcons.CheckCircle, null, modifier = Modifier.size(22.dp), tint = tint)
+                V4TraceOutcomeKind.ACTIVE -> Icon(CycloneIcons.AutoAwesome, null, modifier = Modifier.size(22.dp), tint = tint)
+                V4TraceOutcomeKind.FAILED -> Icon(CycloneIcons.Error, null, modifier = Modifier.size(22.dp), tint = tint)
+                else -> Unit
             }
-            session?.result?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-            session?.goal?.takeIf(String::isNotBlank)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            session?.endedAt?.let { Text(formatTraceTime(it), style = MaterialTheme.typography.labelSmall) }
+            Text(V4TraceOutcomeCopy.title(session?.status), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
+        session?.result?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        session?.goal?.takeIf(String::isNotBlank)?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        session?.endedAt?.let { Text(formatTraceTime(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
 @Composable
 private fun TraceEventCardV292(event: AiTraceEvent) {
     val indicator = when (event.ok) {
-        true -> Color(0xFF2E9B63)
-        false -> MaterialTheme.colorScheme.error
+        true -> AskGlass.Done
+        false -> AskGlass.Problem
         null -> MaterialTheme.colorScheme.primary
     }
     val title = when (event.kind) {
@@ -266,16 +284,15 @@ private fun TraceEventCardV292(event: AiTraceEvent) {
         "STOPPED" -> "Failed / stopped"
         else -> event.kind.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase)
     }
-    Card(shape = RoundedCornerShape(18.dp)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 4.dp).size(10.dp).background(indicator, CircleShape))
-            Spacer(Modifier.size(9.dp))
+    CycloneGlassSurface(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(CycloneSpacing.Content), horizontalArrangement = Arrangement.spacedBy(CycloneSpacing.Small), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 6.dp).size(7.dp).background(indicator, CircleShape))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(title, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CycloneSpacing.Small)) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(formatTraceClock(event.timestampMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(event.displayText)
+                Text(event.displayText, style = MaterialTheme.typography.bodyMedium)
                 event.code?.takeIf { it.isNotBlank() && event.ok == false }?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }

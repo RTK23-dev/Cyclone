@@ -56,7 +56,7 @@
 .brand-switch .brand-names { flex: 1; min-width: 0; }
 .brand-switch .brand-name, .brand-switch .brand-version { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-switch .brand-names { display: flex; flex-direction: column; }
-.brand-swap { color: var(--text-faint); font-size: var(--text-md); opacity: 0; transition: opacity 120ms ease; }
+.brand-swap { flex: 0 0 14px; inline-size: 14px; block-size: 14px; color: var(--text-faint); opacity: 0; transition: opacity 120ms ease; }
 .brand-switch:hover .brand-swap, .brand-switch:focus-visible .brand-swap { opacity: 1; }
 
 /* ------------------------------------------------------------------ the workspace sidebar */
@@ -103,8 +103,11 @@
 .ws-page-link { flex: 1; min-width: 0; padding-left: 2px; }
 .ws-page-icon { width: 18px; text-align: center; flex: 0 0 18px; font-size: 14px; }
 .ws-page-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ws-page-more, .ws-page-add { opacity: 0; }
-.ws-page:hover .ws-page-more, .ws-page:hover .ws-page-add, .ws-page:focus-within .ws-page-more, .ws-page:focus-within .ws-page-add { opacity: 1; }
+.ws-page-more { opacity: 0; margin-inline-end: 2px; }
+.ws-page:is(:hover, :focus-within) .ws-page-more, .ws-page-more[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .ws-page-more { opacity: 1; } }
+/* These two rails meet the scrollport edges. Keep their visible focus ring inside. */
+.workbench-app .ws-sidebar :is(.ws-page-more, .ws-caret):focus { outline-offset: -2px; }
 .ws-rename { flex: 1; min-width: 0; font: inherit; font-size: var(--text-md); padding: 2px 6px; border: 1px solid var(--accent); border-radius: 4px; background: var(--surface); color: var(--ws-ink); }
 .ws-menu {
   margin: 2px 0 4px calc(var(--depth, 0) * 14px + 22px); background: var(--surface); border: 1px solid var(--ws-line); border-radius: var(--radius-md);
@@ -112,7 +115,7 @@
 }
 .ws-menu-item { text-align: left; border: 0; background: transparent; padding: 6px 10px; border-radius: 6px; font: inherit; font-size: var(--text-md); color: var(--ws-ink); cursor: pointer; }
 .ws-menu-item:hover { background: var(--ws-hover); }
-.ws-new-page { color: var(--ws-faint); }
+.ws-heading-row .ws-mini[hidden] { display: none; }
 .ws-plus { width: 16px; text-align: center; font-size: 16px; }
 .ws-nav-bottom { border-top: 1px solid var(--ws-line); padding-top: var(--space-2); }
 /* Plan 76 run 1b: the live channel's state, shown only after 3 seconds offline. */
@@ -417,3 +420,11 @@ a.ws-crumb:hover { background: var(--ws-hover); color: var(--ws-ink); }
 .ws-depth-5 { margin-left: calc(var(--space-5, 24px) * 5); }
 .ws-depth-6 { margin-left: calc(var(--space-5, 24px) * 6); }
 .ws-depth-7 { margin-left: calc(var(--space-5, 24px) * 7); }
+
+.ws-pages-state {
+  margin: 4px 8px 6px;
+  color: var(--ws-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.ws-pages-state .ws-pages-retry { font: inherit; margin: 2px 0 0 -7px; }

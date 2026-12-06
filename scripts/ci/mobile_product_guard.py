@@ -15,7 +15,7 @@ OVERLAY_COMPOSER = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/ui/o
 TASK_PRESENTATION = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/runtime/background/TaskPresentationSnapshot.kt"
 TASK_PANEL = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/ui/v32/CycloneAskTaskPanel.kt"
 MINIMIZED_COMPOSER = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/ui/v32/CycloneMinimizedComposerBar.kt"
-GLASS_COMPOSER = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/ui/v32/InAppGlass.kt"
+GLASS_COMPOSER = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/ui/v32/CycloneHomeComposer.kt"
 BRAIN_V39 = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/ui/v32/CycloneV39BrainPage.kt"
 MANIFEST = ROOT / "apps/mobile/app/src/main/AndroidManifest.xml"
 MAIN = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/MainActivity.kt"
@@ -116,6 +116,7 @@ REQUIRED_MINIMIZED_COMPOSER = (
     "onExpand = onExpand",
 )
 REQUIRED_GLASS_COMPOSER = (
+    "internal fun GlassComposerBar(",
     "BasicTextField(",
     "SignatureGlyph.ADD",
     "SignatureGlyph.MIC",
@@ -168,7 +169,7 @@ def check() -> list[str]:
         (APP, REQUIRED_APP),
         (FEATURES, REQUIRED_FEATURES),
         (SETTINGS_426, REQUIRED_SETTINGS_426),
-        (AI_CHAT, REQUIRED_AI_CHAT),
+        (AI_CHAT, (*REQUIRED_AI_CHAT, "GlassComposerBar(")),
         (INTELLIGENCE, REQUIRED_INTELLIGENCE),
         (OVERLAY_COMPOSER, REQUIRED_OVERLAY_COMPOSER),
         (TASK_PRESENTATION, REQUIRED_TASK_PRESENTATION),

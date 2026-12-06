@@ -1,0 +1,64 @@
+/* Cloud inventory: object rows first, provider administration second. */
+.v6-cloud {
+  display: grid;
+  gap: var(--space-3);
+}
+.v6-cloud .cloud-head {
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.v6-cloud-setup[hidden], .v6-cloud-setup:empty { display: none; }
+.v6-cloud-setup .cloud-form { max-width: 100%; }
+.v6-cloud-setup .cloud-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.v6-cloud-inventory, .v6-cloud-providers, .v6-cloud-provider-list {
+  display: grid;
+  gap: var(--space-2);
+}
+.v6-cloud .v6-cloud-list {
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: clip;
+  background: var(--surface);
+}
+.v6-cloud-list .cloud-phone {
+  background: transparent;
+  border-radius: 0;
+  padding: var(--space-3) var(--space-4);
+  min-inline-size: 0;
+}
+.v6-cloud-list .cloud-phone + .cloud-phone { border-block-start: 1px solid var(--border); }
+.v6-cloud-list .cloud-phone-name { white-space: normal; overflow-wrap: anywhere; }
+.v6-cloud-list .cloud-phone-message, .v6-cloud-empty { margin: 0; }
+.v6-cloud-list .cloud-phone-message, .v6-cloud .cloud-warn { overflow-wrap: anywhere; }
+.v6-cloud-list .cloud-phone-top { flex-wrap: wrap; }
+.v6-cloud-list .cloud-phone-text { flex: 1 1 12rem; }
+.v6-cloud-open { inline-size: max-content; }
+.v6-cloud-disclosure { min-inline-size: 0; }
+.v6-cloud-summary {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.v6-cloud-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.v6-cloud-controls { display: grid; gap: var(--space-2); padding-block-start: var(--space-2); }
+.v6-cloud-provider-list .cloud-account { padding: var(--space-2) var(--space-3); min-inline-size: 0; }
+.v6-cloud-provider-list .cloud-account:has(.cloud-warn) { gap: var(--space-2); }
+.v6-cloud-provider-list:empty { display: none; }
+.v6-cloud .cloud-address { flex-wrap: wrap; }
+@media (max-width: 460px) {
+  .v6-cloud-list .cloud-phone { padding-inline: var(--space-3); }
+  .v6-cloud-list .cloud-phone-text { flex-basis: 100%; }
+}
+.v6-cloud[hidden], .v6-cloud-preview-title[hidden] { display: none; }
+.v6-cloud-preview-title { margin-block: 0 var(--space-3); }
+.v6-cloud-management { margin-block: 0 var(--space-5); }
+@media (max-width: 460px) {
+  .v6-cloud-list .cloud-phone-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); }
+  .v6-cloud-list .cloud-phone-top > .chip { align-self: start; }
+  .v6-cloud-list .v6-cloud-open { grid-column: 1 / -1; }
+}

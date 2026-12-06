@@ -198,8 +198,8 @@ internal fun ProfileTitle(title: String, subtitle: String? = null, trailing: (@C
 
 /** A section label on the blue, with an optional action word on the right. */
 @Composable
-internal fun ProfileSectionLabel(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun ProfileSectionLabel(title: String, action: String? = null, topInset: Dp = 6.dp, onAction: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = topInset), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).padding(horizontal = 4.dp), color = AskGlass.Muted, fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold, maxLines = 1, style = TextStyle(shadow = AskTextShadow))
         if (action != null && onAction != null) {

@@ -9,6 +9,7 @@ const PATHS = {
   settings: ["M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z", "M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"],
   map: ["M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13", "M9 4v13", "M15 7v13"],
   search: ["M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0", "M21 21l-6 -6"],
+  switch: ["M4 7h16m-4 -4l4 4l-4 4", "M20 17h-16m4 -4l-4 4l4 4"],
   refresh: ["M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4", "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"],
   play: ["M7 4v16l13 -8z"],
   pause: ["M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z", "M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"],
@@ -197,6 +198,11 @@ export function identitySlot<T extends "span" | "div">(tag: T, cls: string, lega
   paintPageIcon(node, legacy, fallback);
   node.setAttribute("aria-hidden", "true");
   return node;
+}
+
+/** A page's icon as one of ours: the mapped glyph, or the fallback for an emoji we have no glyph for (lists that never show emoji). */
+export function pageIconName(legacy: string | null | undefined, fallback: IconName = "document"): IconName {
+  return (legacy ? lookupPageIcon(legacy)?.[0] : undefined) ?? fallback;
 }
 
 function lookupPageIcon(legacy: string): readonly [IconName, string] | undefined {

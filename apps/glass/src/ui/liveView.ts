@@ -2,7 +2,7 @@
  * Live phone view over the gateway's video WebSocket (USB H.264 with JPEG fallback).
  *
  * Profiles matter: `thumbnail` only watches, `focus` is the gateway's "a human is at the controls" stream.
- * The dedicated Phone page keeps `focus` active while AI or the owner controls input.
+ * Phone focus can inherit an existing thumbnail stream, then request the focus profile for human input.
  */
 import { mapPointerGesture } from "../core/coordinates.js";
 import type { GatewayClient } from "../services/gateway.js";
@@ -19,15 +19,20 @@ export interface LiveGesture {
   durationMs?: number;
 }
 
-export interface LiveViewOptions {
-  client: GatewayClient;
-  deviceId: string;
-  origin: string;
+export interface LiveViewPresentation {
+  compact?: boolean;
   onGesture(gesture: LiveGesture): void;
   onState?(state: StreamUiState): void;
-  rendererFactory?: (input: VideoRendererFactoryInput) => VideoRenderer;
   /** The specific reason to show when the stream is unavailable (defaults to a generic hint). */
   unavailableMessage?: (state: StreamUiState) => string | null;
+}
+
+export interface LiveViewOptions extends LiveViewPresentation {
+  client: GatewayClient;
+  deviceId: string;
+  initialProfile?: StreamProfile;
+  origin: string;
+  rendererFactory?: (input: VideoRendererFactoryInput) => VideoRenderer;
   /** Retry timer (tests); live view never gives up while the page is open. */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
@@ -39,6 +44,8 @@ export const LIVE_RETRY_MS = 5_000;
 export interface LiveView {
   element: HTMLElement;
   setProfile(profile: StreamProfile): void;
+  /** Change the host surface without changing the renderer, frame, or connection. */
+  setPresentation(next: LiveViewPresentation): void;
   /** Allow pointer input on a live frame; the page may claim human control first. */
   setInteractive(interactive: boolean): void;
   state(): StreamUiState;
@@ -61,10 +68,12 @@ export function createLiveView(options: LiveViewOptions): LiveView {
   image.alt = "";
   image.hidden = true;
   const overlay = el("div", "live-overlay");
-  overlay.setAttribute("role", "status");
+  if (!options.compact) overlay.setAttribute("role", "status");
   element.append(canvas, image, overlay);
 
-  let profile: StreamProfile = "focus";
+  let profile: StreamProfile = options.initialProfile ?? "focus";
+  let presentation: LiveViewPresentation = options;
+  let keepFrameDuringUpgrade = false;
   let renderer: VideoRenderer | null = null;
   let current: StreamUiState = "CONNECTING";
   let interactive = false;
@@ -77,7 +86,9 @@ export function createLiveView(options: LiveViewOptions): LiveView {
   let destroyed = false;
 
   const setState = (state: StreamUiState): void => {
+    if (destroyed) return;
     current = state;
+    if (state !== "CONNECTING") keepFrameDuringUpgrade = false;
     if (state === "LIVE") {
       const width = canvas.hidden ? image.naturalWidth : canvas.width;
       const height = canvas.hidden ? image.naturalHeight : canvas.height;
@@ -86,12 +97,13 @@ export function createLiveView(options: LiveViewOptions): LiveView {
         element.classList.toggle("landscape", width > height);
       }
     }
-    const reason = state === "UNAVAILABLE" || state === "RECONNECTING" ? options.unavailableMessage?.(state) : null;
+    const reason = state === "UNAVAILABLE" || state === "RECONNECTING" ? presentation.unavailableMessage?.(state) : null;
     overlay.textContent =
       state === "UNAVAILABLE" ? `${reason || STATE_COPY.UNAVAILABLE} Retrying on its own…` : state === "RECONNECTING" && reason ? `Reconnecting… ${reason}` : STATE_COPY[state];
-    overlay.hidden = state === "LIVE";
+    if (presentation.compact) overlay.textContent = ({CONNECTING: "Opening preview…", LIVE: "", RECONNECTING: "Reconnecting…", SLEEPING: "Screen asleep", STREAM_ERROR: "Preview interrupted", UNAVAILABLE: "Preview unavailable"})[state];
+    overlay.hidden = state === "LIVE" || (state === "CONNECTING" && keepFrameDuringUpgrade);
     element.dataset.state = state.toLowerCase();
-    options.onState?.(state);
+    presentation.onState?.(state);
     // Like a remote-desktop client: an unavailable stream is reopened on its own until the page closes.
     if (state === "UNAVAILABLE" && retry === null && !destroyed) {
       retry = setTimer(() => {
@@ -140,8 +152,8 @@ export function createLiveView(options: LiveViewOptions): LiveView {
       0,
     );
     if (!gesture) return;
-    if (gesture.type === "tap") options.onGesture({ type: "tap", x: gesture.x, y: gesture.y });
-    else options.onGesture({ type: "swipe", x: gesture.x1, y: gesture.y1, x2: gesture.x2, y2: gesture.y2, durationMs: gesture.durationMs });
+    if (gesture.type === "tap") presentation.onGesture({ type: "tap", x: gesture.x, y: gesture.y });
+    else presentation.onGesture({ type: "swipe", x: gesture.x1, y: gesture.y1, x2: gesture.x2, y2: gesture.y2, durationMs: gesture.durationMs });
   });
   element.addEventListener("pointercancel", () => { pointer = null; });
 
@@ -151,9 +163,20 @@ export function createLiveView(options: LiveViewOptions): LiveView {
   return {
     element,
     setProfile(next) {
-      if (next === profile) return;
+      if (destroyed || next === profile) return;
+      keepFrameDuringUpgrade = current === "LIVE";
+      if (retry !== null) clearTimer(retry);
+      retry = null;
       profile = next;
       start();
+    },
+    setPresentation(next) {
+      if (destroyed) return;
+      pointer = null;
+      presentation = next;
+      if (next.compact) overlay.removeAttribute("role");
+      else overlay.setAttribute("role", "status");
+      setState(current);
     },
     setInteractive(value) {
       interactive = value;

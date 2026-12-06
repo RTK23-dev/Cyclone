@@ -205,7 +205,7 @@ export function createPluginsInstall(ctx: GlassContext, host: HTMLElement, say: 
   function openCard(card: PluginCard): void {
     const sheet = openSheet(host, "modal", `Install ${card.title}`);
     const badge = card.verified ? chip("Checked by Cyclone", "success") : chip("Unverified", "warning");
-    const lead = tile(card.name, card.title);
+    const lead = tile(card.name);
     sheet.panel.append(sheetHeader(card.update ? `Update ${card.title}` : card.title,
       card.update ? `${card.update.from} → ${card.version}` : `Version ${card.version}`, () => sheet.close(), lead));
     const body = el("div", "pl-card");
@@ -292,7 +292,7 @@ export function createPluginsInstall(ctx: GlassContext, host: HTMLElement, say: 
     node.dataset.name = p.name;
     const head = el("div", "pl-row-head");
     const tone = p.state === "running" ? "success" : ["crashed", "failed", "broken", "revoked"].includes(p.state) ? "danger" : "warning";
-    head.append(tile(p.name, p.title, "sm"), el("strong", undefined, p.title), el("span", "pl-fine", p.version),
+    head.append(tile(p.name, "sm"), el("strong", undefined, p.title), el("span", "pl-fine", p.version),
       chip(STATE_LABEL[p.state] ?? p.state, tone), p.verified ? chip("Checked", "success") : chip("Unverified", "warning"));
     node.append(head);
     if (p.detail) node.append(el("p", "pl-fine", p.detail));
@@ -376,7 +376,7 @@ export function createPluginsInstall(ctx: GlassContext, host: HTMLElement, say: 
       : el("p", "pt-note pt-note-error", d.index.state === "expired" ? "The list is out of date. Cyclone keeps using it for blocked plugins." : (d.index.error || "The list couldn't be loaded."));
     const items = d.index.plugins.map((p) => {
       const line = el("div", "card pl-row");
-      line.append(tile(p.name, p.name, "sm"), el("strong", undefined, p.name), el("span", "pl-fine", `${p.repo} · ${p.latest}`));
+      line.append(tile(p.name, "sm"), el("strong", undefined, p.name), el("span", "pl-fine", `${p.repo} · ${p.latest}`));
       if (p.installed) line.append(chip("Installed", "success"));
       else {
         const b = secondary("Install");

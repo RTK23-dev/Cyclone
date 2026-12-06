@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -125,12 +124,11 @@ internal fun AskHeader(
 }
 
 /**
- * Ask landing: example actions fill the composer, while recent outcomes keep their exact run identity.
+ * The AI landing keeps only recent outcomes above the composer. Each row opens its exact run.
  */
 @Composable
 internal fun AskHome(
     modifier: Modifier = Modifier,
-    onSuggestion: (String) -> Unit,
     onSeeAll: () -> Unit,
     onRun: (String) -> Unit,
 ) {
@@ -147,28 +145,6 @@ internal fun AskHome(
         modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Text("Ask Cyclone", color = AskGlass.Ink, fontSize = 31.sp, lineHeight = 36.sp,
-                fontWeight = FontWeight.SemiBold)
-            Text("Ask a question or describe what you want done.", color = AskGlass.Muted,
-                fontSize = 16.sp, lineHeight = 23.sp)
-        }
-
-        AskSectionLabel("Start with an example")
-        Column(
-            Modifier.fillMaxWidth()
-                .clip(ContinuousRoundedRectangle(22.dp))
-                .background(Color(0xE51E2938)),
-        ) {
-            AskCopy.SUGGESTIONS.forEachIndexed { index, suggestion ->
-                if (index > 0) AskDivider(Modifier.padding(start = 54.dp, end = 16.dp))
-                AskSuggestionChip(suggestion, Modifier.fillMaxWidth()) { onSuggestion(suggestion.seed) }
-            }
-        }
-
         if (recent.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AskSectionLabel(AskCopy.RUNS_LABEL, Modifier.weight(1f))
@@ -212,35 +188,6 @@ internal fun AskSectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun AskDivider(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(0.7.dp).background(AskGlass.Hairline))
-}
-
-@Composable
-private fun AskSuggestionChip(suggestion: AskCopy.Suggestion, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier
-            .heightIn(min = 58.dp)
-            .clickable(role = Role.Button, onClickLabel = "Write in the Ask bar", onClick = onClick)
-            .semantics { contentDescription = "${suggestion.title}. ${suggestion.detail}" }
-            .padding(horizontal = 13.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
-            Icon(suggestionIcon(suggestion.icon), null, Modifier.size(17.dp), tint = AskGlass.Ink)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(suggestion.title, color = AskGlass.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(suggestion.detail, color = AskGlass.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-private fun suggestionIcon(name: String): ImageVector = when (name) {
-    "calendar" -> CycloneIcons.CalendarMonth
-    "messages" -> CycloneIcons.Sms
-    "search" -> CycloneIcons.Search
-    else -> CycloneIcons.AutoAwesome
 }
 
 /** One run: a tile in its tone, the goal on one line, and how it ended. */

@@ -133,6 +133,7 @@ test("an API asks for its key the way its description says: in the address, or a
     await flush();
     assert.deepEqual(keys[0], { query: "api_key", value: "k-123" });
     assert.equal(key.value, "", "the typed key is cleared from the page");
+    page.element.querySelectorAll(".cc-connection-select").find((node) => node.dataset.connection === basic.id).click();
     byLabel(page, "User name").value = "sam";
     byLabel(page, "Password for the API").value = "pw-1";
     buttons(page, "Save")[0].click();
@@ -256,9 +257,14 @@ test("the steps editor chains two calls and hands the results to a phone as {ste
 test("a Try it result and its typed values survive the list being redrawn", async () => {
   const con = { ...BASE, id: "con_t0000001", name: "Shop", status: "ready", allowed: ["listOrders"], tools: [
     tool("listOrders", "read", { allowed: true, fields: [{ name: "status", type: "string", enum: [], required: false, description: "", default: null }] })] };
+  let latest = con;
   const { page } = await open([con], {
+    "GET /v1/cc/connections": () => ({ connections: [latest] }),
     "POST /v1/cc/connections/con_t0000001/call": ({ body }) => ({ id: "cal_1", connectionId: con.id, tool: body.tool, state: "done", summary: "", artifacts: [], arguments: body.arguments, result: { orders: ["ord-1001"] }, step: 0 }),
-    "POST /v1/cc/connections/con_t0000001/refresh": () => con,
+    "POST /v1/cc/connections/con_t0000001/refresh": () => {
+      latest = { ...con, probe: [{ step: "List tools", ok: true, detail: "Read a tool list" }] };
+      return latest;
+    },
   });
   try {
     const field = byLabel(page, "listOrders status");

@@ -157,6 +157,9 @@ object TraceFieldRuntime {
     fun acted(kind: TraceActKind, x: Float, y: Float, dx: Float = 0f, dy: Float = 0f) =
         publish(TraceEvent.Act(kind, x, y, dx, dy))
 
+    /** The verified, one-shot Instant acknowledgement never changes task or overlay state. */
+    fun instantVerified() = publish(TraceEvent.InstantVerified)
+
     fun recovering() = publish(TraceEvent.Recover)
 
     /** Opened an app or went back/home: the field draws First light. */

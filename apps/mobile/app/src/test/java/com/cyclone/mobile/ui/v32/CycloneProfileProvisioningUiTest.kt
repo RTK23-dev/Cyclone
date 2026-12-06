@@ -20,7 +20,7 @@ class CycloneProfileProvisioningUiTest {
         // Plan 57 W7: + always starts a new plan.
         assertTrue(page.contains("AskRoundChip(\"New profile\", { startNewProfile() }"))
         assertFalse(page.contains("NewProfileTile { startNewProfile() }"))
-        assertTrue(page.contains("ProfileSectionLabel(\"Active profile\")"))
+        assertTrue(page.contains("ProfileSectionLabel(\"Active profile\", topInset = 0.dp)"))
         assertTrue(page.contains("if (showDiagnostics)"))
         assertFalse(page.contains("{ setup = true }) {\n                            Icon(CycloneIcons.Add"))
     }

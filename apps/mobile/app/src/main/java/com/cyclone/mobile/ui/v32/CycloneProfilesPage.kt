@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -224,6 +225,7 @@ fun CycloneProfilesPage(context: Context, refreshTick: Int, onAsk: () -> Unit) {
     }
 
     val task by WorkspaceTasks.state.collectAsState()
+    val pendingRequests by WorkspaceTasks.requests.state.collectAsState()
     val profileSetup by ProfileSetupRuntime.state.collectAsState()
     val revision by Layer2Workspaces.engine.revision.collectAsState()
 
@@ -469,19 +471,7 @@ fun CycloneProfilesPage(context: Context, refreshTick: Int, onAsk: () -> Unit) {
             contentPadding = cyclonePageInsets(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                // R6: the large title, and + for a new profile, the one primary action here.
-                CyclonePageHeader(
-                    title = "Profiles",
-                    subtitle = "Keep your apps and activity in the right space.",
-                    trailing = {
-                        AskRoundChip("New profile", { startNewProfile() }, size = 48.dp, shineOffset = 0.2f) {
-                            Icon(CycloneIcons.Add, null, Modifier.size(24.dp), tint = AskGlass.Ink)
-                        }
-                    },
-                )
-            }
-            item { CyclonePendingRequests() }
+            if (pendingRequests.isNotEmpty()) item(key = "pending-requests") { CyclonePendingRequests() }
 
             profileSetup.issue?.takeIf { !profileSetup.busy && !profileSetup.ready }?.let { issue ->
                 item {
@@ -493,28 +483,45 @@ fun CycloneProfilesPage(context: Context, refreshTick: Int, onAsk: () -> Unit) {
             if (error.isNotBlank()) item { ProfileNotice(error, ProfileNoticeKind.PROBLEM) }
 
             val currentProfile = allProfiles.firstOrNull { it.current }
-            currentProfile?.let { current ->
-                item(key = "active-profile-${current.key}") {
-                    ProfileSectionLabel("Active profile")
-                    ProfileGroup {
-                        ProfileRow(
-                            current.label, { showProfile(current) },
-                            leading = { ProfileIconTile(CycloneIcons.Person, Color(0xFF526D91)) },
-                            value = "In use",
-                        )
+            item(key = "current-profile") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (currentProfile != null) {
+                            Box(Modifier.weight(1f)) { ProfileSectionLabel("Active profile", topInset = 0.dp) }
+                        }
+                        AskRoundChip("New profile", { startNewProfile() }, size = 44.dp, shineOffset = 0.2f) {
+                            Icon(CycloneIcons.Add, null, Modifier.size(22.dp), tint = AskGlass.Ink)
+                        }
+                    }
+                    if (currentProfile != null) {
+                        ProfileGroup {
+                            ProfileRow(
+                                currentProfile.label, { showProfile(currentProfile) },
+                                leading = { ProfileIconTile(CycloneIcons.Person, Color(0xFF526D91)) },
+                                trailing = { ProfileStatus("In use", AskGlass.Done) },
+                            )
+                        }
                     }
                 }
             }
+
             val otherProfiles = allProfiles.filter { it.key != currentProfile?.key }
-            if (otherProfiles.isNotEmpty()) item { ProfileSectionLabel("Other profiles") }
-            items(otherProfiles.chunked(profileColumns), key = { row -> row.joinToString { it.key } }) { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { profile ->
-                        Box(Modifier.weight(1f)) {
-                            ProfileIdentityCard429(profile, profile.recordId?.let(looks::get)) { showProfile(profile) }
+            val profileRows = otherProfiles.chunked(profileColumns)
+            itemsIndexed(profileRows, key = { _, row -> row.joinToString { it.key } }) { index, row ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (index == 0) ProfileSectionLabel("Other profiles")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { profile ->
+                            Box(Modifier.weight(1f)) {
+                                ProfileIdentityCard429(profile, profile.recordId?.let(looks::get)) { showProfile(profile) }
+                            }
                         }
+                        repeat(profileColumns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(profileColumns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             if (currentProfile == null && otherProfiles.isEmpty()) {
@@ -523,14 +530,16 @@ fun CycloneProfilesPage(context: Context, refreshTick: Int, onAsk: () -> Unit) {
             if (carried != null || carryFailed) item { ProfileCarryNote(carried, carryFailed) }
 
             if (activeProfiles.isNotEmpty()) {
-                item { ProfileSectionLabel("Working now") }
-                item {
-                    ProfileGroup {
-                        activeProfiles.forEachIndexed { index, profile ->
-                            if (index > 0) ProfileRowDivider()
-                            val exactTask = task?.takeIf { current -> profile.workspaces.any { it.id == current.workspaceId } }
-                            ActiveProfileCard429(context, profile, exactTask) {
-                                if (exactTask != null) UiTask(exactTask).open(context) else showProfile(profile)
+                item(key = "working-profiles") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProfileSectionLabel("Working now")
+                        ProfileGroup {
+                            activeProfiles.forEachIndexed { index, profile ->
+                                if (index > 0) ProfileRowDivider()
+                                val exactTask = task?.takeIf { current -> profile.workspaces.any { it.id == current.workspaceId } }
+                                ActiveProfileCard429(context, profile, exactTask) {
+                                    if (exactTask != null) UiTask(exactTask).open(context) else showProfile(profile)
+                                }
                             }
                         }
                     }

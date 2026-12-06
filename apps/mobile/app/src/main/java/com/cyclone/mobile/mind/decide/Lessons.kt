@@ -16,7 +16,7 @@ enum class PhoneModelUse(val wire: String, val label: String) {
 }
 
 /** Who settled a request's route (alpha 89). */
-enum class Decider { GRAMMAR, ANSWER, RULES, PHONE, DECISIONS, SETTING, FALLBACK }
+enum class Decider { GRAMMAR, ANSWER, RULES, PHONE, DECISIONS, SETTING, FALLBACK, NEEDLE }
 
 /** What became of a routed request: the proof a decision was right or wrong. */
 enum class Outcome {

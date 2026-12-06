@@ -254,7 +254,7 @@
   flex-direction: column;
   gap: 4px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--text-faint);
+
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
@@ -273,28 +273,24 @@
 }
 
 .map-card.tone-mapped {
-  border-left-color: var(--success);
+
   background: color-mix(in srgb, var(--success-soft) 45%, var(--surface));
 }
 
-.map-card.tone-partial {
-  border-left-color: var(--accent);
-}
-
 .map-card.tone-stale {
-  border-left-color: var(--warning);
+
   background: color-mix(in srgb, var(--warning-soft) 55%, var(--surface));
 }
 
 .map-card.tone-blocked,
 .map-card.tone-danger {
-  border-left-color: var(--danger);
+
   background: color-mix(in srgb, var(--danger-soft) 55%, var(--surface));
 }
 
 .map-card.tone-dark {
   border-style: dashed;
-  border-left-style: solid;
+
   background: transparent;
 }
 
@@ -977,10 +973,7 @@
 .dictionary-tools { display: flex; justify-content: flex-end; }
 .dictionary-kind { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); }
 .dictionary-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.dictionary-set { border-left: 3px solid var(--border-strong); padding: var(--space-2) var(--space-3); }
-.dictionary-set.status-confirmed { border-left-color: var(--success, #1f9d55); }
-.dictionary-set.status-locked { border-left-color: var(--accent, #5b5bd6); }
-.dictionary-set.status-candidate { border-left-color: var(--warning, #c98a00); }
+.dictionary-set {  padding: var(--space-2) var(--space-3); }
 .dictionary-set.status-rejected, .dictionary-set.status-merged, .dictionary-set.status-retired { opacity: 0.65; }
 .dictionary-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dictionary-name { font-size: var(--text-md); }

@@ -27,15 +27,13 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
   const element = el("div", "page page-ports");
   const header = el("header", "pt-page-head");
   const titles = el("div", "pt-page-titles");
-  const eyebrow = el("div", "pt-eyebrow");
-  eyebrow.append(icon("port"), el("span", undefined, "Cyclone Ports"));
   const intro = {
     plugins: ["Plugins", "See which tools are ready, paused or waiting for you."],
     map: ["Port map", "Check which tool answers each port and where a dependency needs attention."],
     activity: ["Port activity", "Review recent plugin messages and their outcomes."],
     install: ["Install a plugin", "Review the author, requested capabilities, and required access before installing."],
   } as const;
-  titles.append(eyebrow, el("h1", "pt-page-title", intro[view][0]), el("p", "pt-page-lead", intro[view][1]));
+  titles.append(el("h1", "pt-page-title", intro[view][0]), el("p", "pt-page-lead", intro[view][1]));
   const add = primary("Add plugin", "plus");
   add.addEventListener("click", () => openAdd());
   header.append(titles, add);
@@ -171,7 +169,7 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
       text.append(el("strong", undefined, `${p.title}: ${info.label.toLowerCase()}`), el("span", undefined, info.explain));
       const open = secondary(info.actionLabel || "Open");
       open.addEventListener("click", () => openPlugin(p.name));
-      row.append(tile(p.name, p.title, "sm"), text, open);
+      row.append(tile(p.name, "sm"), text, open);
       box.append(row);
     }
     return box;
@@ -203,7 +201,7 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
     const line = el("div", "pt-card-line");
     line.append(statusPill(p), el("span", "pt-card-addr", p.endpoint.replace(/^https?:\/\//, "")));
     who.append(el("span", "pt-card-title", p.title), line);
-    top.append(tile(p.name, p.title), who);
+    top.append(tile(p.name), who);
     const about = p.description ? el("p", "pt-card-about", p.description) : null;
     const chips = el("div", "pt-chips");
     for (const s of p.serves.slice(0, 6)) {
@@ -259,7 +257,7 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
       } else if (c.servedBy.length) {
         const stack = el("span", "pt-stack");
         for (const n of c.servedBy.slice(0, 3)) {
-          const t = tile(n, titleOf(n), "sm");
+          const t = tile(n, "sm");
           t.title = titleOf(n);
           stack.append(t);
         }
@@ -311,7 +309,7 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
       const top = el("div", "pt-card-top");
       const who = el("div", "pt-card-who");
       who.append(el("span", "pt-card-title", s.title), el("span", "pt-card-addr", s.endpoint.replace("http://", "")));
-      top.append(tile(s.title.toLowerCase().replace(/\s+/g, "-"), s.title), who);
+      top.append(tile(s.title.toLowerCase().replace(/\s+/g, "-")), who);
       const chips = el("div", "pt-chips");
       for (const port of s.ports) {
         const chip = el("span", "pt-chip");

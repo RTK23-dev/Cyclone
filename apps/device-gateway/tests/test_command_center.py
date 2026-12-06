@@ -301,3 +301,29 @@ def test_contract_validates_the_phone_s_status():
         validate_android_response("cc.status", {**value, "moment": {**moment, "typedValue": "x"}}, {"missionId": "mabcdefg1"})
     with pytest.raises(DesktopRuntimeError):
         validate_android_response("cc.start", {"accepted": True, "missionId": "../x"}, {})
+
+
+def test_saved_service_workspace_is_authenticated_and_synced_without_secrets(setup):
+    from types import SimpleNamespace
+    center, *_ = setup
+    app = FastAPI()
+    app.include_router(create_command_router(SimpleNamespace(command=center), TOKEN))
+    client = TestClient(app)
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    base = "/v1/cc/signup/mapped-apps"
+    center.create_account({"service": "com.instagram.android", "handle": "demo", "ownerBasis": "mine",
+                           "notes": "private context at demo@example.test"})
+    index = client.get(base, headers=auth)
+    assert index.status_code == 200
+    assert index.json()["apps"] == [{"package": "com.instagram.android", "app": "Instagram", "complete": False,
+                                      "mapped": False, "count": 1, "tableId": None}]
+    route = base + "/workspace?service=com.instagram.android"
+    assert client.post(route).status_code in (401, 403)
+    opened = client.post(route, headers=auth)
+    assert opened.status_code == 200, opened.text
+    tid = opened.json()["apps"][0]["tableId"]
+    assert isinstance(tid, str) and tid
+    contents = center.tables.get(tid)
+    assert "private context" not in repr(contents) and "demo@example.test" not in repr(contents)
+    assert {"Table", "List"} <= {view["name"] for view in contents["views"]}
+    assert client.post(route, headers=auth).json()["apps"][0]["tableId"] == tid

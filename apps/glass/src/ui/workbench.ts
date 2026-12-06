@@ -13,6 +13,8 @@ function titleCase(value: string): string {
 }
 
 export function desktopPath(route: Route): { parent: { label: string; route: Route } | null; label: string } {
+  if (route.name === "cloudPhones") return { parent: { label: "Devices", route: { name: "devices" } }, label: "Cloud phones" };
+  if (route.name === "phone") return { parent: route.deviceId ? {label: "Devices", route: {name: "devices"}} : null, label: "Phone" };
   if (route.name === "app") return { parent: { label: "Apps", route: { name: "apps" } }, label: titleCase(route.tab) };
   if (route.name === "run") return { parent: { label: "Runs", route: { name: "runs" } }, label: "Run details" };
   if (route.name === "command") {
@@ -65,15 +67,15 @@ export function createWorkbench(picker: HTMLElement, actions: Actions) {
     setSidebarVisible(visible: boolean) {
       toggle.setAttribute("aria-expanded", String(visible));
     },
-    setRoute(route: Route, mode: Mode) {
+    setRoute(route: Route, mode: Mode, parentOverride?: Route) {
       glass.setAttribute("aria-pressed", String(mode === "glass"));
       command.setAttribute("aria-pressed", String(mode === "command"));
       const crumb = desktopPath(route);
       const current = el("span", "workbench-current", crumb.label);
       current.setAttribute("aria-current", "page");
       if (crumb.parent) {
-        const link = el("a", "workbench-parent", crumb.parent.label);
-        link.href = routeHref(crumb.parent.route);
+        const link = el("a", "workbench-parent", parentOverride?.name === "cloudPhones" ? "Cloud phones" : crumb.parent.label);
+        link.href = routeHref(parentOverride ?? crumb.parent.route);
         setChildren(path, link, icon("chevron"), current);
       } else {
         setChildren(path, current);

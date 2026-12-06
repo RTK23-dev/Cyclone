@@ -224,7 +224,7 @@ export function createPortsActivity(ctx: GlassContext, host: HTMLElement, say: (
       const words = el("div", "pa-lane-words");
       words.append(el("span", "pa-lane-text", activityText(a)));
       const meta = el("span", "pa-lane-meta");
-      if (a.plugin && a.plugin !== "ports") meta.append(tile(a.plugin, titleOf(a.plugin), "sm"), el("span", undefined, titleOf(a.plugin)));
+      if (a.plugin && a.plugin !== "ports") meta.append(tile(a.plugin, "sm"), el("span", undefined, titleOf(a.plugin)));
       meta.append(el("span", undefined, [a.latencyMs != null ? `${a.latencyMs} ms` : "", relativeTime(a.at)].filter(Boolean).join(" · ")));
       words.append(meta);
       item.append(el("span", "pa-lane-dot"), glyph, words);

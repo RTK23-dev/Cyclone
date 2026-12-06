@@ -39,7 +39,7 @@ object DecisionStats {
     }
 
     /** Settled without a network call: the grammar, the phone's own answers, the rules and the phone model. */
-    private val LOCAL = setOf(Decider.GRAMMAR, Decider.ANSWER, Decider.RULES, Decider.PHONE, Decider.SETTING)
+    private val LOCAL = setOf(Decider.GRAMMAR, Decider.ANSWER, Decider.RULES, Decider.PHONE, Decider.SETTING, Decider.NEEDLE)
     private const val DAY_MS = 24 * 3600 * 1000L
 
     fun percentile(values: List<Long>, p: Int): Long? {

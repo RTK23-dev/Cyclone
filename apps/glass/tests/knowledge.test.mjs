@@ -108,7 +108,7 @@ test("Scenarios board: entry on the left, then columns by doors away", async () 
   assert.deepEqual(navigated.at(-1).route, [HOME, MENU]);
 });
 
-test("Screens: every room with doors in and out; a row opens it on the map", async () => {
+test("Screens: selection shows confidence and guarded status before locating the room", async () => {
   const atlas = {
     place: { placeId: GM, kind: "package", label: "Gmail", packageName: "com.google.android.gm" },
     persona: "mapping",
@@ -122,20 +122,22 @@ test("Screens: every room with doors in and out; a row opens it on the map", asy
   };
   const { page, navigated } = open("screens", { "GET /v1/devices/d1/atlas": () => atlas });
   await flush();
-  const text = page.element.textContent;
-  assert.match(text, /2 screens · 1 doors/);
-  assert.match(text, /Guarded/);
-  assert.match(text, /40%/);
-  const rows = page.element.querySelectorAll("button.screen-row");
+  assert.match(page.element.textContent, /2 screens/);
+  const rows = page.element.querySelectorAll(".app-evidence-screen-select");
   assert.equal(rows.length, 2);
-  assert.equal(rows[0].dataset.screenId, HOME, "most doors out first");
+  assert.equal(rows[0].dataset.screenId, HOME, "labels are sorted alphabetically");
   rows[1].click();
+  assert.equal(navigated.length, 0);
+  const pane = page.element.querySelector(".app-evidence-screen-pane");
+  assert.match(pane.textContent, /Guarded/);
+  assert.match(pane.textContent, /40%/);
+  pane.querySelector("button").click();
   assert.deepEqual(navigated.at(-1).route, [MENU]);
   const find = page.element.querySelector(".search-input");
   find.value = "menu";
   find.dispatchEvent({ type: "input" });
-  assert.equal(rows[0].hidden, true, "Home is filtered out");
-  assert.equal(rows[1].hidden, false);
+  assert.equal(rows[0].parentElement.hidden, true, "Home is filtered out");
+  assert.equal(rows[1].parentElement.hidden, false);
 });
 
 test("Runs tab: only runs that entered this app, with the map share; old phones are explained", async () => {

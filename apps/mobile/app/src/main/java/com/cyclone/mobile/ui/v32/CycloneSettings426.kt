@@ -626,6 +626,13 @@ private fun Permissions426Card(context: Context) {
                 if (!microphone) (context as? Activity)?.let { ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.RECORD_AUDIO), 322) }
                 else open426(context, CyclonePermissionSetup.appDetails(context))
             }
+            val assistant = com.cyclone.mobile.setup.SetupCard.ASSISTANT_SHORTCUT
+            if (assistant in com.cyclone.mobile.setup.SetupState.cards(context)) {
+                val selected = com.cyclone.mobile.setup.SetupState.isOn(context, assistant)
+                CyclonePermissionRow(CycloneIcons.Mic, "Assistant shortcut", "Open Cyclone with your phone’s Assistant gesture.", selected, "Set up") {
+                    com.cyclone.mobile.setup.SetupState.open(context, assistant)
+                }
+            }
             Settings426InfoRow(CycloneIcons.ScreenShare, "Screen sharing asks every session", "Android capture consent remains temporary and explicit.")
         }
     }

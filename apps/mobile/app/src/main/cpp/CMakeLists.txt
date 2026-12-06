@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.22)
+project(cyclone_needle LANGUAGES CXX)
+
+if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
+    # Non-arm64 devices keep the ordinary Cyclone route without loading Needle.
+    add_library(cyclone_needle SHARED unsupported_abi.cpp)
+    target_link_options(cyclone_needle PRIVATE -Wl,-z,max-page-size=16384)
+    return()
+endif()
+set(CACTUS_VENDOR "${CMAKE_CURRENT_SOURCE_DIR}/cactus")
+file(SHA256 "${CACTUS_VENDOR}/libcactus.a" CACTUS_DIGEST)
+file(SHA256 "${CACTUS_VENDOR}/cactus.h" CACTUS_HEADER_DIGEST)
+if(NOT CACTUS_DIGEST STREQUAL "c46f6455475f7af2c03490ad4f2723f5fe928c90096e1b23aaec4b00493b59ea"
+    OR NOT CACTUS_HEADER_DIGEST STREQUAL "79d1afac0ae2945590b55253de71a69c4e8ac79bd4e7d5d53bafd4ece36bab1b")
+    message(FATAL_ERROR "Cactus 4.2.2 Android vendor artifact hash mismatch")
+endif()
+add_library(cactus_vendor STATIC IMPORTED)
+set_target_properties(cactus_vendor PROPERTIES IMPORTED_LOCATION "${CACTUS_VENDOR}/libcactus.a")
+add_library(cyclone_needle SHARED cyclone_needle.cpp)
+target_compile_features(cyclone_needle PRIVATE cxx_std_17)
+target_compile_options(cyclone_needle PRIVATE -fvisibility=hidden -ffunction-sections -fdata-sections)
+target_link_options(cyclone_needle PRIVATE -Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,-z,max-page-size=16384)
+target_link_libraries(cyclone_needle PRIVATE cactus_vendor android log m)

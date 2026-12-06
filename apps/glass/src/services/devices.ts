@@ -28,6 +28,20 @@ export interface GlassDevice {
   connection: ConnectionVerdict | null;
 }
 
+/** A display-only qualifier. Consumers still select the stable device ID. */
+export function phoneDisplayLabel(device: GlassDevice, fleet: readonly GlassDevice[]): string {
+  const alike = fleet.filter((entry) => entry.name === device.name).sort((a,b) => a.id.localeCompare(b.id));
+  if (alike.length < 2) return device.name;
+  const connection = (d: GlassDevice) => d.connectionLabel || d.transport || "";
+  const channel = connection(device);
+  const sameChannel = alike.filter((entry) => connection(entry) === channel);
+  if (channel && sameChannel.length===1) return `${device.name} · ${channel}`;
+  if (device.model && device.model!==device.name && sameChannel.filter((entry)=>entry.model===device.model).length===1) {
+    return [device.name,channel,device.model].filter(Boolean).join(" · ");
+  }
+  return [device.name,channel,`${alike.findIndex((entry)=>entry.id===device.id)+1} of ${alike.length}`].filter(Boolean).join(" · ");
+}
+
 export type ConnectionActionKind = "connect" | "install" | "start_app" | "open_accessibility" | "open_cyclone";
 
 /** The first broken link of the connection, in plain words, with at most one action. */

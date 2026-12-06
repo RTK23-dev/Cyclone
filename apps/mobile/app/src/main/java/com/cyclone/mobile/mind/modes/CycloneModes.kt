@@ -144,6 +144,8 @@ object CycloneModes {
     private fun primeNow(context: Context, text: String) {
         val settings = settings(context)
         if (settings.speed != Speed.AUTO || settings.engine == DecisionEngine.CLASSIC || MindMissions.live.value != null) return
+        if (com.cyclone.mobile.mind.local.NeedleRuntime.isReady() &&
+            com.cyclone.mobile.mind.local.LocalInstantPlan.isNativeRequest(text)) return
         val bar = com.cyclone.mobile.mind.pilot.FastMode.sureness(context).bar
         // The same world the request will see: run() reads the screen when a box may be asked or the words need labels.
         val box = com.cyclone.mobile.mind.decide.Decisions.box(context)
@@ -212,7 +214,10 @@ object CycloneModes {
             // The screen is read only when the command needs its labels ("tap Pokémon GO"), opens something (alpha 143:
             // the router must know which app is in front before it says X isn't here) or Auto may ask a box; a gesture
             // reads it once, right before the move.
-            val screen = if (blocker == null && (box != null || InstantGrammar.needsScreen(request) || InstantGrammar.opens(request)))
+            val facts = facts(context)
+            val contextDependent = InstantGrammar.needsScreen(request) || InstantGrammar.opens(request)
+            val deterministic = !contextDependent && ModeRouter.stage0(request, GrammarWorld(), facts) != null
+            val screen = if (blocker == null && (contextDependent || (box != null && !deterministic)))
                 trace.time("read the screen", "read") { hands.look() } else null
             val world = GrammarWorld(screen?.labels.orEmpty(), device.apps().map { it.label to it.packageName }, screen?.packageName?.takeIf { it.isNotBlank() })
             val phone = if (settings.speed == Speed.AUTO) runCatching {
@@ -227,7 +232,16 @@ object CycloneModes {
                     save = { r -> com.cyclone.mobile.mind.decide.EngineStore.save(context, r) })
             } else null
             val triage = if (settings.speed == Speed.AUTO && classic) com.cyclone.mobile.mind.decide.Decisions.triage(context) else null
-            val route = trace.time("route", "route") { ModeRouter.route(request, world, facts(context), settings.speed, box, bar, phone, triage, engine) }
+            val local: ((String, GrammarWorld, Double) -> Route?)? = if (settings.speed == Speed.AUTO) { text, available, threshold ->
+                if (running.stopped) null else com.cyclone.mobile.mind.local.LocalInstantPlan.beforeFallback(text, available, threshold) { prompt, tools ->
+                    kotlinx.coroutines.runBlocking { com.cyclone.mobile.mind.local.NeedleRuntime.complete(context, prompt, tools) }
+                }
+            } else null
+            val route = trace.time("route", "route") { ModeRouter.route(request, world, facts, settings.speed, box, bar, phone, triage, engine, local) }
+            if (running.stopped) {
+                done(ModeResult(Mode.IGNORE, null, false))
+                return
+            }
             routed = route
             // Plan 58: in Classic, the provider that isn't deciding answers the same questions beside it, never acting. The
             // engines already ask both.
@@ -273,7 +287,7 @@ object CycloneModes {
                         trace.step("handed to the Mind: $why")
                         return mission(context, request, null, Mode.MIND, RunBaton(request, listOf(Mode.INSTANT), emptyList(), why), done)
                     }
-                    if (chrome) OverlayChromeRuntime.missionWorking(running.id, InstantCopy.working(command))
+                    // Verified Instant work owns no visual chrome; only a safety/cancel window may ask for attention.
                     confirmWindow = { text, ms -> window(running, text, ms, chrome) }
                     // Plan 63: in the engines, Instant's follow-up questions (the shutter, the call button) go to OpenAI Decisions
                     // with the screenshot; Classic keeps the one provider.
@@ -285,18 +299,17 @@ object CycloneModes {
                         running.stopped && !outcome.cancelled -> {
                             learn(com.cyclone.mobile.mind.decide.Outcome.FAILED)
                             trace.step("stopped by the owner")
-                            if (chrome) OverlayChromeRuntime.missionFinished(running.id, false, "Stopped")
                             done(ModeResult(Mode.INSTANT, null, true))
                         }
                         promotion != null -> {
                             learn(com.cyclone.mobile.mind.decide.Outcome.PROMOTED)
                             handedOver = true
+                            OverlayChromeRuntime.dismissInstantSafetyWindow(running.id)
                             trace.step("handed up to ${promotion.to.name.lowercase()}: ${promotion.reason}")
                             mission(context, request, null, promotion.to, outcome.baton(request), done)
                         }
                         outcome.cancelled -> {
                             learn(com.cyclone.mobile.mind.decide.Outcome.CANCELLED)
-                            if (chrome) OverlayChromeRuntime.missionFinished(running.id, true, "Cancelled")
                             done(ModeResult(Mode.INSTANT, "Cancelled.", true))
                         }
                         else -> {
@@ -307,9 +320,10 @@ object CycloneModes {
                                 outcome.done -> com.cyclone.mobile.mind.decide.Outcome.NONE
                                 else -> com.cyclone.mobile.mind.decide.Outcome.FAILED
                             })
-                            // Plan 70: done is a hop, no words; what didn't happen says so in a few words.
-                            if (chrome) OverlayChromeRuntime.missionFinished(running.id, true, InstantCopy.done(outcome),
-                                ending = outcome.done to (if (outcome.done) null else InstantCopy.done(outcome)))
+                            OverlayChromeRuntime.dismissInstantSafetyWindow(running.id)
+                            if (outcome.done && outcome.verified && !running.stopped && current === running) {
+                                com.cyclone.mobile.ui.overlay.tracefield.TraceFieldRuntime.instantVerified()
+                            }
                             done(ModeResult(Mode.INSTANT, if (voice && settings.silentSuccess) null else InstantCopy.done(outcome), true))
                         }
                     }
@@ -322,9 +336,11 @@ object CycloneModes {
             // Never lose a request: anything unexpected goes to the Mind.
             if (!handedOver) {
                 handedOver = true
+                OverlayChromeRuntime.dismissInstantSafetyWindow(running.id)
                 mission(context, request, null, Mode.MIND, null, done)
             }
         } finally {
+            OverlayChromeRuntime.dismissInstantSafetyWindow(running.id)
             OverlayChromeRuntime.detachMission(running)
             if (current === running) current = null
         }

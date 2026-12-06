@@ -1,6 +1,14 @@
 package com.cyclone.mobile
 
 import android.Manifest
+import android.app.KeyguardManager
+import android.app.role.RoleManager
+import android.os.Build
+import android.os.Process
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -34,6 +42,7 @@ import com.cyclone.mobile.ui.v32.CycloneMobileV32App
 
 class MainActivity : ComponentActivity() {
     private var rescueRedirect = false
+    private var assistantVoicePending = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (com.cyclone.mobile.runtime.safe.SafeRuntime(this).needsStartupCheck()) {
@@ -53,6 +62,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         initializeCyclone()
+        com.cyclone.mobile.mind.local.NeedleRuntime.prepare(applicationContext)
         migrateModelDefault()
         migrateCanonicalLearning()
         TaskResultNotifierV292.ensureChannel(this)
@@ -66,7 +76,7 @@ class MainActivity : ComponentActivity() {
         }
         handlePairingIntent(intent)
         handleOverlayVoiceIntent(intent)
-        handleAssistantIntent(intent)
+        handleAssistantIntent(intent, fromNewIntent = false)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -74,13 +84,14 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handlePairingIntent(intent)
         handleOverlayVoiceIntent(intent)
-        handleAssistantIntent(intent)
+        handleAssistantIntent(intent, fromNewIntent = true)
     }
 
     override fun onResume() {
         super.onResume()
         if (rescueRedirect) return
         initializeCyclone()
+        com.cyclone.mobile.mind.local.NeedleRuntime.prepare(applicationContext)
         CycloneV31Runtime.servicesOrNull()?.refreshHealth()
     }
     override fun onStop() {
@@ -128,23 +139,56 @@ class MainActivity : ComponentActivity() {
      * Android owns the assistant role and hardware gesture. Cyclone merely handles ACTION_ASSIST
      * when the user has selected it as the system assistant. No raw Power-key interception exists.
      */
-    private fun handleAssistantIntent(value: Intent?) {
+    private fun handleAssistantIntent(value: Intent?, fromNewIntent: Boolean) {
         if (value?.action != Intent.ACTION_ASSIST) return
         value.action = Intent.ACTION_MAIN
+        val roles = getSystemService(RoleManager::class.java)
+        if (roles?.isRoleHeld(RoleManager.ROLE_ASSISTANT) != true) return
+        if (getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) return
         if (!OverlayChromeRuntime.isAttached()) {
-            Toast.makeText(
-                this,
-                "Enable Cyclone phone control first, then the assistant gesture can open Ask Cyclone over other apps.",
-                Toast.LENGTH_LONG,
-            ).show()
+            Toast.makeText(this, "Set up Cyclone phone control to use the assistant shortcut.", Toast.LENGTH_SHORT).show()
             return
         }
-        OverlayChromeRuntime.dispatch(OverlayUserAction.ASK_CYCLONE)
-        moveTaskToBack(true)
-        // Start listening only when microphone permission already exists. Otherwise the overlay's
-        // mic button remains available and can drive the normal permission flow.
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            OverlayChromeRuntime.beginVoiceInput()
+        // ACTION_ASSIST is exported for Android role discovery. An arbitrary application can forge
+        // the action, but it must not be able to turn on the microphone by launching this activity.
+        val trustedSystem = if (Build.VERSION.SDK_INT >= 35) runCatching {
+            val caller = if (fromNewIntent) currentCaller else initialCaller
+            val uid = caller?.uid ?: return@runCatching false
+            uid == Process.SYSTEM_UID || packageManager.checkSignatures(Process.SYSTEM_UID, uid) == PackageManager.SIGNATURE_MATCH ||
+                // Pixel dispatches through the preinstalled SystemUI package under its own UID.
+                (caller.getPackage() == "com.android.systemui" &&
+                    packageManager.getApplicationInfo("com.android.systemui", 0).let { info ->
+                        info.uid == uid && info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+                    })
+        }.getOrDefault(false) else false
+        android.util.Log.d("CycloneAssistant", if (trustedSystem) "System gesture confirmed" else "Opening typed assistant only")
+        if (!trustedSystem || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            OverlayChromeRuntime.dispatch(OverlayUserAction.ASK_CYCLONE)
+            return
+        }
+        assistantVoicePending = true
+        if (hasWindowFocus()) window.decorView.post(::openAssistantVoiceWhenVisible)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) openAssistantVoiceWhenVisible()
+    }
+
+    private fun openAssistantVoiceWhenVisible() {
+        if (!assistantVoicePending || !hasWindowFocus() || isFinishing) return
+        assistantVoicePending = false
+        if (getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) return
+        val service = CycloneAccessibilityService.instance ?: return
+        android.util.Log.d("CycloneAssistant", "Starting voice while visible")
+        com.cyclone.mobile.ui.overlay.DriverOverlay.openFromSystemAssistant(service)
+        // Android only allows a new microphone foreground service to start while visible. Keep
+        // this activity in front until the existing live-voice path actually holds that service.
+        lifecycleScope.launch {
+            val held = withTimeoutOrNull(1_800) {
+                com.cyclone.mobile.voice.VoiceService.foreground.first { it }
+            } == true
+            if (held && hasWindowFocus() && !isFinishing) moveTaskToBack(true)
         }
     }
 

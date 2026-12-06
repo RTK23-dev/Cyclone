@@ -67,7 +67,6 @@ fun CycloneHomeComposer(
     var text by rememberSaveable { mutableStateOf("") }
     var tools by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var focused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val voice = if (presentationOnly) null else rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -96,22 +95,6 @@ fun CycloneHomeComposer(
         // the AI workspace; phone autonomy lives in Settings. The capsule is the Ask Cyclone glass.
         // R4: on Home's rain the capsule is the AI page's smoked Ask bar (dots and shine); elsewhere the teal glass.
         val askBackdrop = com.cyclone.mobile.ui.v32.ask.LocalAskBackdrop.current
-        val capsule: @Composable (@Composable () -> Unit) -> Unit = { inner ->
-            if (askBackdrop != null) {
-                Box(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                        .askGlass(33.dp, GlassTier.CHROME, 0.7f, com.kyant.capsule.ContinuousCapsule)
-                        .askWhorls(),
-                    contentAlignment = Alignment.Center,
-                ) { inner() }
-            } else {
-                CycloneSignatureGlass(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                    focused = focused,
-                    refract = true,
-                ) { inner() }
-            }
-        }
         // The + drawer rises above the Ask bar (never under it), on the same glass as the bar's sheets.
         if (!presentationOnly) androidx.activity.compose.BackHandler(tools) { tools = false }
         androidx.compose.animation.AnimatedVisibility(
@@ -152,67 +135,27 @@ fun CycloneHomeComposer(
                 )
             }
         }
-        capsule {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SignatureAction(
-                    SignatureGlyph.ADD,
-                    "Add attachment",
-                    onClick = { tools = !tools },
-                    selected = tools,
-                )
-
-                BasicTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp, max = 72.dp)
-                        .padding(horizontal = 8.dp, vertical = 12.dp)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focused = it.isFocused }
-                        .semantics { contentDescription = "Home request composer" },
-                    cursorBrush = SolidColor(if (askBackdrop != null) Color.White else SignatureTeal),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (askBackdrop != null) Color.White else SignatureInk),
-                    maxLines = 2,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { send() }),
-                    decorationBox = { field ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                            if (text.isEmpty()) {
-                                Text(
-                                    "Ask Cyclone…",
-                                    color = if (askBackdrop != null) com.cyclone.mobile.ui.v32.ask.AskGlass.Muted else SignatureMuted,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            field()
-                        }
-                    },
-                )
-
-                if (text.isBlank()) {
-                    SignatureAction(
-                        SignatureGlyph.MIC,
-                        "Dictate request",
-                        onClick = {
-                            runCatching {
-                                voice?.launch(
-                                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM),
-                                )
-                            }.onFailure { error = "Voice is unavailable. You can type your request." }
-                        },
+        GlassComposerBar(
+            text = text,
+            onTextChanged = { text = it },
+            placeholder = "Ask Cyclone.",
+            onAdd = { tools = !tools },
+            onVoice = {
+                runCatching {
+                    voice?.launch(
+                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM),
                     )
-                } else {
-                    SignatureAction(SignatureGlyph.SEND, "Send request", onClick = { send() }, selected = true)
-                }
-            }
-        }
+                }.onFailure { error = "Voice is unavailable. You can type your request." }
+            },
+            onSend = { send() },
+            sendEnabled = text.isNotBlank(),
+            busy = false,
+            voiceActive = false,
+            addSelected = tools,
+            fieldDescription = "Home request composer",
+            focusRequester = focusRequester,
+        )
 
         if (error.isNotBlank()) {
             Text(
@@ -221,6 +164,113 @@ fun CycloneHomeComposer(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
+        }
+    }
+}
+
+/** The same Ask Cyclone capsule on Home and in AI chat, with a single trailing action. */
+@Composable
+internal fun GlassComposerBar(
+    text: String,
+    onTextChanged: (String) -> Unit,
+    placeholder: String,
+    onAdd: () -> Unit,
+    onVoice: () -> Unit,
+    onSend: () -> Unit,
+    onVoiceStop: () -> Unit = {},
+    sendEnabled: Boolean,
+    busy: Boolean,
+    voiceActive: Boolean,
+    modifier: Modifier = Modifier,
+    fieldDescription: String = "Ask Cyclone composer",
+    maxLines: Int = 2,
+    onExpand: (() -> Unit)? = null,
+    addSelected: Boolean = false,
+    focusRequester: FocusRequester? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val askBackdrop = com.cyclone.mobile.ui.v32.ask.LocalAskBackdrop.current
+    val capsule: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+        if (askBackdrop != null) {
+            Box(
+                modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    .askGlass(33.dp, GlassTier.CHROME, 0.7f, com.kyant.capsule.ContinuousCapsule)
+                    .askWhorls(),
+                contentAlignment = Alignment.Center,
+            ) { inner() }
+        } else {
+            CycloneSignatureGlass(
+                modifier = modifier.fillMaxWidth().heightIn(min = 64.dp),
+                focused = focused,
+                refract = true,
+            ) { inner() }
+        }
+    }
+    capsule {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SignatureAction(
+                SignatureGlyph.ADD,
+                "Add attachment",
+                onClick = onAdd,
+                enabled = !busy,
+                selected = addSelected,
+            )
+
+            BasicTextField(
+                value = text,
+                onValueChange = onTextChanged,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp, max = 72.dp)
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = fieldDescription },
+                cursorBrush = SolidColor(if (askBackdrop != null) Color.White else SignatureTeal),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (askBackdrop != null) Color.White else SignatureInk),
+                maxLines = maxLines,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank() && sendEnabled) onSend() }),
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (text.isEmpty()) {
+                            Text(
+                                placeholder,
+                                color = if (askBackdrop != null) com.cyclone.mobile.ui.v32.ask.AskGlass.Muted else SignatureMuted,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        field()
+                    }
+                },
+            )
+
+            if (text.isBlank()) {
+                SignatureAction(
+                    SignatureGlyph.MIC,
+                    if (voiceActive) "Stop dictation" else "Dictate request",
+                    onClick = if (voiceActive) onVoiceStop else onVoice,
+                    enabled = !busy,
+                    selected = voiceActive,
+                )
+            } else {
+                SignatureAction(SignatureGlyph.SEND, "Send request", onClick = onSend, enabled = sendEnabled, selected = sendEnabled)
+            }
+            onExpand?.let { expand ->
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = expand)
+                        .semantics { contentDescription = "Expand chat" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(CycloneIcons.KeyboardArrowUp, null, Modifier.size(20.dp), tint = SignatureInk)
+                }
+            }
         }
     }
 }

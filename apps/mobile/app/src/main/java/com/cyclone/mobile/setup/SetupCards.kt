@@ -51,6 +51,11 @@ enum class SetupCard(
         "voice", "Talk to Cyclone",
         "Tap the mic and say what you need. Cyclone only listens while the mic is on.",
     ),
+    ASSISTANT_SHORTCUT(
+        "assistant_shortcut", "Use the Assistant shortcut",
+        "Choose Cyclone as your assistant. On Pixel: System → Gestures → Press and hold the power button → Hold for Assistant.",
+        minSdk = 29,
+    ),
     DRIVER(
         "driver", "Drive with Cyclone",
         "Cyclone hears you only after you tap the orb, and keeps nothing it hears. Paying or deleting waits until you stop.",
@@ -89,6 +94,7 @@ object SetupCopy {
         SetupCard.CALENDAR -> "calendar"
         SetupCard.CONTACTS -> "contacts"
         SetupCard.VOICE -> "voice"
+        SetupCard.ASSISTANT_SHORTCUT -> "assistant shortcut"
         SetupCard.DRIVER -> "driver mode"
     }
 }

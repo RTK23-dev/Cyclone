@@ -9,6 +9,15 @@ import org.junit.Test
 class SetupCardsTest {
     private val all = SetupFlow.cards(35)
 
+    @Test fun assistantShortcutRequiresRoleSupportAndCanBeSkipped() {
+        val shortcut = SetupCard.ASSISTANT_SHORTCUT
+        assertFalse(shortcut in SetupFlow.cards(28))
+        assertTrue(shortcut in SetupFlow.cards(29))
+        assertEquals(shortcut, SetupFlow.next(listOf(shortcut), emptySet(), emptySet()))
+        assertNull(SetupFlow.next(listOf(shortcut), emptySet(), setOf(shortcut)))
+        assertNull(SetupFlow.next(listOf(shortcut), setOf(shortcut), emptySet()))
+    }
+
     @Test fun backgroundCardOnlyOnAndroid15() {
         assertTrue(SetupCard.BACKGROUND in SetupFlow.cards(35))
         assertFalse(SetupCard.BACKGROUND in SetupFlow.cards(34))

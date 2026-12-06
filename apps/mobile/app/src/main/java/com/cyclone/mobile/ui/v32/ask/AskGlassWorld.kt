@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -36,8 +35,6 @@ import com.cyclone.mobile.ui.overlay.glass.GlassPalette
 import com.cyclone.mobile.ui.overlay.glass.LocalGlassPalette
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawPlainBackdrop
-import com.kyant.backdrop.effects.blur
 
 /** True under [AskGlassWorld]: pages then take the backdrop, shine and quality from the app instead of their own. */
 val LocalAskWorld = staticCompositionLocalOf { false }
@@ -104,9 +101,7 @@ internal fun AskGlassWorldSurface(
     }
     val resolved by VisualQuality.resolved.collectAsState()
     val quality = previewQuality ?: resolved
-    val lite = quality == GlassQuality.LITE
     val backdrop = rememberLayerBackdrop()
-    val shared = rememberLayerBackdrop()
     val shine = rememberInfiniteTransition(label = "Glass world shine").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -126,26 +121,12 @@ internal fun AskGlassWorldSurface(
     CompositionLocalProvider(
         LocalAskWorld provides true,
         LocalAskBackdrop provides backdrop,
-        LocalAskBlurredBackdrop provides if (lite) shared else null,
         LocalAskShine provides shine,
         LocalGlassQuality provides quality,
         LocalGlassPalette provides GlassPalette.SMOKE,
         LocalAskCalm provides !aiStage,
     ) {
         Box(modifier.fillMaxSize().background(if (aiStage) AskWorld.Canvas else AskCalm.Bottom).nestedScroll(scrollHold)) {
-            if (lite) {
-                // The shared blur sits under the rain, so it is never seen itself: it only records the blurred rain
-                // for the content panels above to sample. One blur a frame instead of one per panel.
-                Box(
-                    Modifier.matchParentSize()
-                        .layerBackdrop(shared)
-                        .drawPlainBackdrop(
-                            backdrop = backdrop,
-                            shape = { RectangleShape },
-                            effects = { blur(AskGlass.LITE_SHARED_BLUR_DP.dp.toPx()) },
-                        ),
-                )
-            }
             // R6: the rain (and the scene or the owner's video) is the AI page's alone; every other page rests on the
             // calm blue, which never moves.
             val stageVideo = video?.takeIf { aiStage }
@@ -154,7 +135,8 @@ internal fun AskGlassWorldSurface(
                 stageVideo != null -> AskVideoField(stageVideo, Modifier.matchParentSize().layerBackdrop(backdrop))
                 else -> AskRainField(Modifier.matchParentSize().layerBackdrop(backdrop), withScene = true, quality = quality)
             }
-            if (aiStage) AskScrim(Modifier.matchParentSize())
+            // Paint below the Scaffold, not inside its inset content: the same tint reaches under the bottom bar.
+            if (aiStage) AskStageShade(Modifier.matchParentSize(), customVideo = stageVideo != null)
             content()
         }
     }
@@ -196,6 +178,26 @@ private fun AskFrameWatch(quality: GlassQuality) {
             }
         }
     }
+}
+
+/**
+ * The AI scene is always visible. A continuous navy gradient quiets the moving field without adding a separate
+ * panel behind the body; top and bottom have a little extra contrast for their chrome.
+ */
+@Composable
+internal fun AskStageShade(modifier: Modifier = Modifier, customVideo: Boolean = false) {
+    val navy = Color(0xFF0B1730)
+    val extra = if (customVideo) 0.12f else 0f
+    Box(
+        modifier.background(
+            Brush.verticalGradient(
+                0f to navy.copy(alpha = 0.48f + extra),
+                0.28f to navy.copy(alpha = 0.30f + extra),
+                0.66f to navy.copy(alpha = 0.31f + extra),
+                1f to navy.copy(alpha = 0.54f + extra),
+            ),
+        ),
+    )
 }
 
 /** The soft pool behind a greeting on the rain (Home, the AI page's empty canvas); the app scrim does the rest. */

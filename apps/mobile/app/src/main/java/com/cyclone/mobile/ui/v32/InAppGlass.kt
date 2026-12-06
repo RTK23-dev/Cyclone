@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,12 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cyclone.mobile.runtime.background.TaskPresentationProjector
@@ -54,14 +48,9 @@ import com.cyclone.mobile.ui.overlay.OverlayStackGeometry
 import com.cyclone.mobile.ui.overlay.OverlayWorkCard
 import com.cyclone.mobile.ui.overlay.PlaneRow
 import com.cyclone.mobile.ui.overlay.WorkIsland
-import com.cyclone.mobile.ui.overlay.glass.GlassRoundButton
 import com.cyclone.mobile.ui.overlay.glass.TiltGlassTheme
-import com.cyclone.mobile.ui.overlay.glass.VoiceOrbButton
 import com.cyclone.mobile.ui.overlay.glass.LocalGlassPalette
 import com.cyclone.mobile.ui.overlay.glass.tiltGlass
-import com.cyclone.mobile.ui.v32.ask.askWhorls
-import com.cyclone.mobile.ui.v32.ask.GlassTier
-import com.cyclone.mobile.ui.v32.ask.askGlass
 
 /**
  * Plan 27 inside the app: the same glass stack as the overlay. The plane pill sits above the task, the card folds into
@@ -161,78 +150,3 @@ internal fun InAppForegroundCard(snapshot: OverlayChromeSnapshot) {
         com.cyclone.mobile.ui.overlay.OverlayChromeRuntime.dispatch(com.cyclone.mobile.ui.overlay.OverlayUserAction.STOP_TASK)
     }
 }
-
-/**
- * The in-app Ask bar on the overlay's glass: + and send as lit round buttons, the words on a soft pill that fills the
- * space between them, and the voice button that becomes the glowing orb while voice mode is open. [onExpand] adds the
- * small open button of the folded composer.
- */
-@Composable
-internal fun GlassComposerBar(
-    text: String,
-    onTextChanged: (String) -> Unit,
-    placeholder: String,
-    onAdd: () -> Unit,
-    onVoice: () -> Unit,
-    onSend: () -> Unit,
-    onVoiceStop: () -> Unit = {},
-    sendEnabled: Boolean,
-    busy: Boolean,
-    voiceActive: Boolean,
-    modifier: Modifier = Modifier,
-    fieldDescription: String = "Ask Cyclone composer",
-    maxLines: Int = 4,
-    onExpand: (() -> Unit)? = null,
-) {
-    // R3: on the AI screen the bar is smoked glass over the rain, with the fingerprint dots in silver at both ends.
-    val askBackdrop = com.cyclone.mobile.ui.v32.ask.LocalAskBackdrop.current
-    val material = if (askBackdrop != null) {
-        // R5: the Ask bar is navigation glass (the darker chrome tier), above every content panel.
-        Modifier.askGlass(33.dp, GlassTier.CHROME, 0.7f, com.kyant.capsule.ContinuousCapsule).askWhorls()
-    } else {
-        Modifier.tiltGlass(33.dp)
-    }
-    val veil = if (askBackdrop != null) com.cyclone.mobile.ui.v32.ask.AskGlass.Veil else Color(0x4D04181D)
-    Box(modifier.fillMaxWidth().heightIn(min = 66.dp).then(material)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 66.dp).clip(ContinuousRoundedRectangle(33.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            GlassRoundButton("Add attachment", onAdd, enabled = !busy) { SignatureIcon(SignatureGlyph.ADD) }
-            BasicTextField(
-                value = text,
-                onValueChange = onTextChanged,
-                modifier = Modifier.weight(1f).heightIn(min = 46.dp, max = 104.dp)
-                    .clip(ContinuousRoundedRectangle(23.dp)).background(veil)
-                    .padding(horizontal = 18.dp, vertical = 12.dp)
-                    .semantics { contentDescription = fieldDescription },
-                maxLines = maxLines,
-                textStyle = TextStyle(color = if (askBackdrop != null) Color.White else SignatureInk, fontSize = 17.sp, lineHeight = 22.sp),
-                cursorBrush = SolidColor(if (askBackdrop != null) Color.White else Color(0xFF83DBD7)),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (sendEnabled) onSend() }),
-                decorationBox = { field ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (text.isEmpty()) Text(placeholder, color = SignatureInk, fontSize = 17.sp, maxLines = 1)
-                        field()
-                    }
-                },
-            )
-            // Voice mode is its own screen here, so the button opens it with a tap (no push to talk).
-            VoiceOrbButton(
-                listening = voiceActive, enabled = !busy, description = "Voice mode",
-                onStart = onVoice, onStop = onVoiceStop, pushToTalk = false,
-            ) { tint -> SignatureIcon(SignatureGlyph.MIC, color = tint) }
-            GlassRoundButton("Send request", onSend, enabled = sendEnabled) {
-                SignatureIcon(SignatureGlyph.SEND, color = SignatureInk.copy(alpha = if (sendEnabled) 1f else .45f))
-            }
-            onExpand?.let { expand ->
-                GlassRoundButton("Expand chat", expand, size = 36.dp) {
-                    Icon(CycloneIcons.KeyboardArrowUp, null, Modifier.size(20.dp), tint = SignatureInk)
-                }
-            }
-        }
-    }
-}
-

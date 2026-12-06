@@ -114,8 +114,9 @@ test("Runs page lists runs with how they ended and why, and filters on the phone
   const rows = page.element.querySelectorAll("a.run-row");
   assert.equal(rows.length, 2);
   assert.equal(rows[0].href, "#/runs/ai-run-1?device=d1");
-  assert.match(rows[0].textContent, /Waiting/);
-  assert.match(rows[0].textContent, /Login wall/);
+  assert.match(rows[0].textContent, /Sign-in needed/);
+  assert.equal(rows[0].querySelectorAll(".run-result .chip").length, 1);
+  assert.doesNotMatch(rows[0].textContent, /Waiting|Login wall/);
   assert.match(rows[0].textContent, /1 failed/);
   assert.match(rows[1].textContent, /Finished/);
   assert.equal(gateway.calls[0].query.limit, "100");
@@ -412,7 +413,7 @@ test("compare: the last good run of the same goal and where the routes split", a
   page.destroy();
 });
 
-test("Ask again sends the same sentence to the phone and opens the Phone page; mapping passes have no Ask again", async () => {
+test("Ask again sends the same sentence and opens that exact phone; mapping passes have no Ask again", async () => {
   installMiniDom();
   const navigated = [];
   const gateway = fakeGateway({
@@ -424,7 +425,7 @@ test("Ask again sends the same sentence to the phone and opens the Phone page; m
   [...page.element.querySelectorAll(".run-tools .btn")].find((b) => /Ask again/.test(b.textContent)).click();
   await flush();
   assert.equal(gateway.calls.find((c) => c.path.endsWith("/ask/start")).body.goal, V2.goal);
-  assert.deepEqual(navigated.at(-1), { name: "phone" });
+  assert.deepEqual(navigated.at(-1), { name: "phone", deviceId: "d1" });
   page.destroy();
 
   installMiniDom();
@@ -647,5 +648,15 @@ test("linked fault evidence does not overwrite a step's recorded outcome", async
   assert.match(detail, /Issue linked here/);
   assert.match(detail, /Worked/);
   assert.doesNotMatch(detail, /Where it broke/);
+  page.destroy();
+});
+
+test("waiting run opens the exact phone from its outcome and does not issue control requests", async () => {
+  installMiniDom();
+  const gateway = fakeGateway({ "GET /v1/devices/d1/runs/ai-run-1": () => ({ ...DETAIL, cause: null }) });
+  const page = createRunPage(ctx(gateway.fetch), { name: "run", runId: "ai-run-1", deviceId: "d1" });
+  await flush();
+  assert.equal(page.element.querySelector(".run-outcome-link").href, "#/phone/d1");
+  assert.ok(gateway.calls.every((call) => call.method === "GET"));
   page.destroy();
 });

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { installMiniDom } from "./helpers/mini-dom.mjs";
-import { fakeGateway, flush } from "./helpers/fakeGateway.mjs";
+import { fakeGateway, flush, json } from "./helpers/fakeGateway.mjs";
 import { GatewayClient } from "../.test-dist/services/gateway.js";
 import { activityText, checkLabel, monogram, parseOverview, parsePlugin, portAbout, portLabel, statusInfo } from "../.test-dist/services/ports.js";
 import { parseRoute, routeHref } from "../.test-dist/core/router.js";
@@ -79,6 +79,9 @@ test("first visit: a welcome with the kit's examples and the whole catalog", asy
   await flush();
   assert.ok(page.element.querySelector(".pt-welcome"));
   assert.deepEqual(texts(page.element, ".pt-starter-card .pt-card-title"), ["Run logger", "PC images", "SMS codes"]);
+  const starterTiles = page.element.querySelectorAll(".pt-starter-card .pt-tile");
+  assert.deepEqual(starterTiles.map((t) => t.dataset.pluginIcon), ["list", "gallery", "key"]);
+  assert.ok(starterTiles.every((t) => !t.textContent && t.querySelector("svg")));
   assert.equal(page.element.querySelectorAll(".pt-catalog-row").length, 3);
   assert.ok(texts(page.element, ".pt-vault").includes("Vault only"));
   page.destroy();
@@ -261,10 +264,14 @@ test("Port map: a conflict is settled with one choice, and an app gets its own m
   assert.equal(map.querySelectorAll(".pm-plugin").length, 3);
 
   code.querySelector(".pm-port-head").click();
-  const radios = map.querySelectorAll('.pm-port[data-port="code.in"] .pm-option');
+  const inspector = map.querySelector(".pm-inspector");
+  assert.match(inspector.querySelector(".pm-comparison-card").textContent, /Effective now.*Choose one plugin/);
+  const radios = inspector.querySelectorAll(".pm-option");
   assert.deepEqual(radios.map((r) => r.getAttribute("role")), ["radio", "radio", "radio", "radio"], "an in port takes one answer");
   radios.find((r) => r.textContent.includes("SMS codes")).click();
-  byLabel(map.querySelector('.pm-port[data-port="code.in"]'), "Save").click();
+  assert.match(inspector.querySelector(".pm-comparison-pending").textContent, /After saving.*SMS codes/);
+  assert.equal(gw.calls.filter((c) => c.method === "POST").length, 0, "selection only updates the preview");
+  byLabel(inspector, "Save for Everywhere").click();
   await flush();
   assert.deepEqual(gw.calls.find((c) => c.method === "POST").body, { scope: "default", port: "code.in", plugins: ["sms-codes"] });
   assert.match(map.querySelector('.pm-port[data-port="code.in"]').textContent, /Answered/);
@@ -276,8 +283,51 @@ test("Port map: a conflict is settled with one choice, and an app gets its own m
   assert.equal(gw.calls.filter((c) => c.path === "/v1/ports/bindings" && c.method === "GET").at(-1).query.scope, "app:com.instagram.android");
   assert.match(map.querySelector(".pm-scope.active").textContent, /com\.instagram\.android/);
   map.querySelector('.pm-port[data-port="code.in"] .pm-port-head').click();
-  assert.match(map.querySelector('.pm-port[data-port="code.in"] .pm-option').textContent, /Same as Everywhere/);
+  assert.match(map.querySelector(".pm-inspector .pm-option").textContent, /Same as Everywhere/);
+  assert.match(map.querySelector(".pm-inspector .pm-comparison-pending").textContent, /Inherited from Everywhere/);
+  assert.ok(byLabel(map.querySelector(".pm-inspector"), "Save for this app"));
+  assert.notEqual(map.querySelector(".pm-graph").open, true, "the graph starts folded");
   page.destroy();
+});
+
+test("Port map keeps saved and pending routes separate after a failed save", async () => {
+  installMiniDom();
+  const gw = fakeGateway({
+    "GET /v1/ports/bindings": ({ query }) => bindingsView(query.scope, ["sms-codes"]),
+    "GET /v1/cc/routines": () => ({ routines: [] }),
+    "POST /v1/ports/bindings": () => json({ detail: "Gateway busy" }, 503),
+  });
+  const page = createPortsPage(ctx(gw.fetch), "map");
+  try {
+    await flush();
+    page.element.querySelector('.pm-port[data-port="code.in"] .pm-port-head').click();
+    const inspector = page.element.querySelector(".pm-inspector");
+    const option = (key) => inspector.querySelectorAll(".pm-option").find((item) => item.dataset.option === key);
+    assert.match(inspector.querySelector(".pm-comparison-card").textContent, /Effective now.*SMS codes/);
+    option("off").click();
+    assert.match(inspector.querySelector(".pm-comparison-pending").textContent, /After saving.*Off/);
+    assert.equal(gw.calls.filter((c) => c.method === "POST").length, 0);
+    byLabel(inspector, "Save for Everywhere").click();
+    await flush();
+    assert.deepEqual(gw.calls.find((c) => c.method === "POST").body, { scope: "default", port: "code.in", plugins: [] });
+    assert.match(inspector.querySelector(".pm-comparison-card").textContent, /Effective now.*SMS codes/);
+    assert.match(inspector.querySelector(".pm-comparison-pending").textContent, /After saving.*Off/);
+    assert.equal(byLabel(inspector, "Save for Everywhere").disabled, false);
+    byLabel(inspector, "Cancel").click();
+    assert.match(page.element.querySelector(".pm-inspector").textContent, /Select a port/);
+  } finally { page.destroy(); }
+});
+
+test("port preview follows the gateway policy for inheritance, conflict and partial delivery", async () => {
+  const { predictBinding } = await import("../.test-dist/pages/portsMap.js");
+  const input = bindingsView("default").ports[1];
+  assert.deepEqual(predictBinding(input, "default", null), { state: "conflict", effective: [], source: "automatic" });
+  assert.equal(predictBinding(input, "app:com.test.notes", null), null, "absent inheritance is not a no-plugin claim");
+  const inherited = { state: "ok", effective: ["sms-codes"], source: "default" };
+  assert.deepEqual(predictBinding({ ...input, inherits: inherited }, "app:com.test.notes", null), inherited);
+  const out = { ...input, way: "out", candidates: [CANDS[0], { ...CANDS[1], live: false }] };
+  assert.deepEqual(predictBinding(out, "app:com.test.notes", ["sms-codes", "mail-codes"]), { state: "unavailable", effective: ["sms-codes"], source: "app:com.test.notes" });
+  assert.deepEqual(predictBinding(out, "default", null), { state: "ok", effective: ["sms-codes"], source: "automatic" });
 });
 
 test("the Plugins view lists port conflicts under Needs you", async () => {

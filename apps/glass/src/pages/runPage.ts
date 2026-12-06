@@ -60,7 +60,7 @@ const OUTCOME_TONE: Record<RunStep["outcome"], Tone> = {
 };
 
 export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "run" }>, deps: RunPageDeps = {}): GlassPage {
-  const element = el("div", "page page-run");
+  const element = el("div", "page page-run v6-run-receipt");
   const back = link("", "#/runs", "back-link");
   back.append(icon("back"), el("span", undefined, "Runs"));
   element.append(back);
@@ -103,18 +103,24 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
     let selected = run.steps.find((step) => step.index === candidate)?.index ?? run.steps.at(-1)?.index ?? 0;
     const timeline = el("ol", "timeline");
     const detail = el("section", "step-detail");
+    detail.setAttribute("aria-label", "Evidence for the selected step");
 
     const header = el("header", "run-header");
     const titles = el("div", "run-titles");
     titles.append(el("h1", "page-title run-title", run.goal));
     const meta = el("div", "run-meta");
+    const phoneName = ctx.device?.name || "Selected phone";
+    const duplicateName = ctx.devices.filter((device) => device.name === phoneName).length > 1;
+    const source = el("span", "run-device v6-run-source");
+    source.append(icon("phone"), el("span", undefined, duplicateName ? `${phoneName} · ${deviceId}` : phoneName));
     meta.append(
       chip(statusLabel(run.status), statusTone(run.status)),
-      el("span", "run-device", ctx.device?.name || "Selected phone"),
+      source,
       el("span", "muted", `Started ${relativeTime(run.startedAt)}`),
     );
     titles.append(meta);
     const download = actionButton("Download report", { icon: "download" });
+    download.dataset.runFocus = "download";
     download.addEventListener("click", () => {
       const save = deps.saveFile ?? saveWithBlob;
       save(`cyclone-run-${run.runId}.json`, JSON.stringify(run, null, 2));
@@ -129,6 +135,7 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
     if (run.expected !== null && run.status !== "completed") {
       const expected = run.expected;
       const mark = actionButton(expected ? "Count it again" : "Mark as expected", { variant: "ghost" });
+      mark.dataset.runFocus = "mark-expected";
       mark.title = "Expected runs stay in Runs but stop counting against scenario health.";
       mark.addEventListener("click", async () => {
         mark.disabled = true;
@@ -143,12 +150,13 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
       actionBody.append(mark);
     }
     const again = actionButton("Ask again", { icon: "send", variant: "ghost" });
+    again.dataset.runFocus = "ask-again";
     again.title = "Send the same sentence to the phone. It runs on the phone exactly as before.";
     again.addEventListener("click", async () => {
       again.disabled = true;
       try {
         await phoneClient(ctx, deviceId, deps.fetch).askStart(run.goal);
-        ctx.navigate({ name: "phone" });
+        ctx.navigate({ name: "phone", deviceId });
       } catch (error) {
         again.disabled = false;
         const e = error as { code?: string; message?: string };
@@ -159,6 +167,7 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
     if (run.goal && run.status !== "running" && run.model !== "cyclone-mapper") actionBody.append(again);
     if (run.status !== "running" && run.model !== "cyclone-mapper") {
       const learn = actionButton("Learn", { variant: "ghost" });
+      learn.dataset.runFocus = "learn";
       learn.title = "Learn every screen, control and move this run saw, so the next run on these apps starts knowing where things are.";
       learn.addEventListener("click", async () => {
         learn.disabled = true;
@@ -219,6 +228,7 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
       const causeActions = el("div", "cause-actions");
       if (run.cause.stepIndex != null) {
         const go = actionButton(`Go to step ${run.cause.stepIndex + 1}`, { icon: "chevron" });
+        go.dataset.runFocus = "cause-step";
         go.addEventListener("click", () => {
           select(run.cause!.stepIndex!);
           const title = detail.querySelector<HTMLElement>(".step-title");
@@ -230,11 +240,13 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
         const rooms = [failing?.roomId, failing?.roomAfter].filter((room): room is string => !!room);
         if (failing?.placeId && rooms.length && MAP_CAUSES.has(run.cause.kind)) {
           const fix = actionButton("Open the room on the map", { icon: "map", variant: "primary" });
+          fix.dataset.runFocus = "cause-map";
           fix.addEventListener("click", () => ctx.navigate({ name: "app", placeId: failing.placeId!, tab: "map", route: rooms, runId: run.runId, runDeviceId: deviceId }));
           causeActions.append(fix);
         }
         if (failing?.placeId && run.cause.kind === "stale-door") {
           const versions = actionButton("See app versions", { icon: "refresh" });
+          versions.dataset.runFocus = "cause-versions";
           versions.addEventListener("click", () => ctx.navigate({ name: "app", placeId: failing.placeId!, tab: "versions" }));
           causeActions.append(versions);
         }
@@ -254,11 +266,13 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
         cancelled: ["Run stopped", "Review the last recorded step to see how far it got."],
       }[run.status];
       current.append(el("h2", "cause-headline", copy[0]), el("p", "cause-detail", run.result || copy[1]));
-      if (run.status === "running" || run.status === "suspended") current.append(link("Open Phone", "#/phone", "run-outcome-link"));
+      if (run.status === "running" || run.status === "suspended") {
+        const open = link("Open this phone", routeHref({ name: "phone", deviceId }), "run-outcome-link");
+        open.dataset.runFocus = "outcome-phone";
+        current.append(open);
+      }
       parts.push(current);
     }
-
-    parts.push(headerActions);
 
     if (run.clauses.length) {
       const clauses = card("clauses-card");
@@ -299,7 +313,7 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
     if (run.stepsTruncated) left.append(el("p", "muted", `Showing the first ${run.steps.length} steps.`));
     left.append(timeline);
     layout.append(left, detail);
-    parts.push(layout, advanced);
+    parts.push(layout, headerActions, advanced);
     setChildren(body, ...parts);
 
     const renderTimeline = (): void => {
@@ -370,7 +384,8 @@ export function createRunPage(ctx: GlassContext, route: Extract<Route, { name: "
       evidenceToggle.dataset.runFocus = "step-evidence";
       full.append(evidenceToggle, replayStrip(step), facts);
       full.addEventListener("toggle", () => { stepEvidenceOpen = full.open; });
-      const outcome = step.verification || step.recovery || (step.events[0]?.text ?? "");
+      const failedEvent = step.outcome === "failed" ? [...step.events].reverse().find((event) => event.ok === false && event.text) : undefined;
+      const outcome = step.verification || failedEvent?.text || step.recovery || (step.events[0]?.text ?? "");
       setChildren(
         detail,
         head,

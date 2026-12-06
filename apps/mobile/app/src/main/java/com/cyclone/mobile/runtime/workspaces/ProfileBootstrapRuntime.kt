@@ -371,6 +371,8 @@ internal object ProfileBootstrapRuntime {
             run("/system/bin/cmd", "appops", "set", "--user", "$target", PKG, "SCHEDULE_EXACT_ALARM", "allow")
         if (context.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(PKG))
             run("/system/bin/cmd", "deviceidle", "whitelist", "+$PKG")
+        // Mirror the owner's explicit assistant choice into a newly provisioned Cyclone profile only.
+        // Never change power-button policy or select an assistant on the parent user.
         if (context.getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT))
             run("/system/bin/cmd", "role", "add-role-holder", "--user", "$target", android.app.role.RoleManager.ROLE_ASSISTANT, PKG)
         val ownAccessibility = Settings.Secure.getString(context.contentResolver, "enabled_accessibility_services").orEmpty()

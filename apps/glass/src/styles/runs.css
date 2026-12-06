@@ -92,22 +92,6 @@ a.run-row:hover {
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
-.cause-card {
-  border-left: 4px solid var(--warning);
-}
-
-.cause-card.cause-danger {
-  border-left-color: var(--danger);
-}
-
-.cause-card.cause-neutral {
-  border-left-color: var(--text-faint);
-}
-
-.cause-card.cause-success {
-  border-left-color: var(--success);
-}
-
 .cause-top,
 .step-head {
   display: flex;

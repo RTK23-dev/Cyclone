@@ -35,7 +35,7 @@ class CycloneConversationSystem472Test {
         assertTrue(page.contains("CycloneMinimizedComposerBar("))
         assertFalse(page.contains("CycloneCollapsedAskPill("))
         // Plan 27: the folded composer is the glass Ask bar: type, add, voice and send, plus open.
-        val glass = source("ui/v32/InAppGlass.kt")
+        val glass = source("ui/v32/CycloneHomeComposer.kt")
         assertTrue(minimized.contains("GlassComposerBar("))
         assertTrue(minimized.contains("onExpand = onExpand"))
         assertTrue(glass.contains("BasicTextField("))

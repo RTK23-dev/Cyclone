@@ -2,6 +2,8 @@ package com.cyclone.mobile.setup
 
 import android.Manifest
 import android.app.Activity
+import android.app.role.RoleManager
+import android.provider.Settings
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,7 +18,11 @@ import com.cyclone.mobile.runtime.background.BackgroundSetupActivity
  * screen or permission dialog for it. It never changes a setting itself.
  */
 object SetupState {
-    fun cards(context: Context): List<SetupCard> = SetupFlow.cards(Build.VERSION.SDK_INT, com.cyclone.mobile.voice.DriverMode.enabled(context))
+    fun cards(context: Context): List<SetupCard> =
+        SetupFlow.cards(Build.VERSION.SDK_INT, com.cyclone.mobile.voice.DriverMode.enabled(context)).filter {
+            it != SetupCard.ASSISTANT_SHORTCUT ||
+                context.getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_ASSISTANT) == true
+        }
 
     fun done(context: Context): Set<SetupCard> = cards(context).filterTo(mutableSetOf()) { isOn(context, it) }
 
@@ -30,6 +36,8 @@ object SetupState {
         SetupCard.CALENDAR -> CyclonePermissionSetup.calendarEnabled(context) && CyclonePermissionSetup.calendarWriteEnabled(context)
         SetupCard.CONTACTS -> CyclonePermissionSetup.contactsEnabled(context)
         SetupCard.VOICE -> context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        SetupCard.ASSISTANT_SHORTCUT ->
+            context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
         SetupCard.DRIVER -> com.cyclone.mobile.voice.DriverMode.enabled(context) &&
             context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
@@ -42,6 +50,16 @@ object SetupState {
      */
     fun open(context: Context, card: SetupCard): Boolean {
         val on = isOn(context, card)
+        if (card == SetupCard.ASSISTANT_SHORTCUT) {
+            val roles = context.getSystemService(RoleManager::class.java)
+            val activity = context as? Activity
+            if (!on && activity != null && roles?.isRoleAvailable(RoleManager.ROLE_ASSISTANT) == true) {
+                if (runCatching {
+                        activity.startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), REQUEST_CODE)
+                    }.isSuccess) return true
+            }
+            return start(context, Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
         // Driver mode is Cyclone's own setting: the owner's tap on this card turns it on (Settings → Driver mode turns
         // it off); Android's microphone dialog follows when the microphone is not allowed yet.
         if (card == SetupCard.DRIVER) {

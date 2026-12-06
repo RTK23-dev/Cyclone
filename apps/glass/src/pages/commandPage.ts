@@ -31,10 +31,18 @@ import {
 import { getMarket, type MarketListing } from "../services/market.js";
 import { el, setChildren } from "../ui/dom.js";
 import { actionButton, card, chip, emptyState, errorState, loadingState, pageHeader, segmented, statTile } from "../ui/components.js";
+import { icon } from "../ui/icons.js";
+import { createWorkspaceResults } from "./workspaceResults.js";
+import { createQueueScreenPreview } from "./queueScreenPreview.js";
+import { phoneDisplayLabel } from "../services/devices.js";
+import { approvalOpen, taskQueue, taskDevice, taskIsOpen, type QueueFilter, type QueueItem } from "./taskQueueModel.js";
 import { relativeTime } from "../ui/format.js";
 import type { GlassPage } from "./page.js";
 import { createVaultView, type VaultView } from "./vaultView.js";
 import { createAccountsView, type AccountsView } from "./accountsView.js";
+import { createMappedApps } from "./mappedApps.js";
+import { createV6Accounts } from "./v6Accounts.js";
+import { createPcAccountFlow, type PcAccountFlow } from "./pcAccountFlow.js";
 import { vaultApi } from "../services/vault.js";
 import { checkGoalRefs, createConnectionsView, createMakeEditor, type ConnectionsView } from "./connectionsView.js";
 import { createNumbersView, type NumbersView } from "./numbersView.js";
@@ -85,6 +93,7 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   scheduleRefresh?: (refresh: () => void, ms: number) => () => void;
 } = {}): GlassPage {
   const workspace = options.workspace === true;
+  const combinedQueue = workspace && (tab === "tasks" || tab === "approvals");
   const element = el("div", workspace ? "page page-command ws-db" : "page page-command");
   element.dataset.v3Command = tab;
   const stats = el("div", "cc-stats");
@@ -94,40 +103,77 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   const data: Data = { overview: null, accounts: [], tasks: [], routines: [], results: [], approvals: [] };
   let destroyed = false;
   let loaded = false;
+  let accountsLoaded = false;
+  let loadNumber = 0;
   let error: Error | null = null;
   let devices = ctx.devices;
+  let devicesError = Boolean(ctx.devicesError);
   let fleetView: FleetView | null = null;
 
   const tabs = segmented<CommandTab>(TABS, tab, (id) => ctx.navigate({ name: "command", tab: id }));
+  let accountLaunch: HTMLElement | null = null;
+  let accountLaunchTrigger: HTMLButtonElement | null = null;
+  const setAccountLaunch = (open:boolean, restoreFocus=false) => {
+    if (!accountLaunch || !accountLaunchTrigger) return;
+    accountLaunch.hidden=!open;
+    accountLaunchTrigger.setAttribute("aria-expanded",String(open));
+    if (open) accountLaunch.querySelector<HTMLButtonElement>("button")?.focus();
+    else {
+      form.hidden=true;
+      if (restoreFocus) accountLaunchTrigger.focus();
+    }
+  };
+  const alternateHost = el("div", "v6-queue-alternate-content");
   let taskLayout: "table" | "board" | "calendar" = "table";
   let month = new Date();
   if (workspace) {
-    const [title, subtitle, newLabel] = INFO[tab];
+    const [title, subtitle, newLabel] = INFO[combinedQueue ? "tasks" : tab];
     const actions: HTMLElement[] = [];
     if (newLabel) {
       const toggle = actionButton(newLabel, { variant: "primary" });
       form.hidden = true;
       form.id = "workspace-record-form";
-      toggle.setAttribute("aria-controls", form.id);
+      toggle.setAttribute("aria-controls", tab === "accounts" ? "v6-account-launch" : form.id);
       toggle.setAttribute("aria-expanded", "false");
+      if (tab === "accounts") accountLaunchTrigger=toggle;
       toggle.addEventListener("click", () => {
+        if (tab === "accounts" && accountLaunch) {
+          setAccountLaunch(accountLaunch.hidden);
+          return;
+        }
         form.hidden = !form.hidden;
         toggle.classList.toggle("active", !form.hidden);
         toggle.setAttribute("aria-expanded", String(!form.hidden));
       });
       actions.push(toggle);
     }
-    element.append(pageHeader(title, tab === "results" ? undefined : subtitle, actions), notice, form);
-    if (tab === "tasks") {
+    element.append(pageHeader(title, tab === "results" || tab === "accounts" || combinedQueue ? undefined : subtitle, actions), notice);
+    if (tab === "accounts") {
+      accountLaunch = el("div", "v6-account-launch");
+      accountLaunch.id = "v6-account-launch";
+      accountLaunch.hidden = true;
+      const escape = (event: KeyboardEvent) => {
+        if (event.key!=="Escape" || accountLaunch?.hidden) return;
+        event.preventDefault();
+        setAccountLaunch(false,true);
+      };
+      accountLaunch.addEventListener("keydown",escape);
+      form.addEventListener("keydown",escape);
+      element.append(accountLaunch);
+    }
+    element.append(form);
+    if (combinedQueue) {
       const layouts = segmented<"table" | "board" | "calendar">([{ id: "table", label: "Table" }, { id: "board", label: "Board" }, { id: "calendar", label: "Calendar" }], taskLayout, (id) => {
         taskLayout = id;
         layouts.set(id);
-        renderBody();
+        if (loaded && !error) setChildren(alternateHost, tasksView());
       });
       layouts.element.classList.add("ws-db-layouts");
-      element.append(layouts.element);
-    }
-    element.append(body);
+      const alternate = el("details", "v6-queue-alternate");
+      alternate.append(el("summary", undefined, "Other task layouts"), layouts.element, alternateHost);
+      alternate.addEventListener("toggle", () => { if (alternate.open && loaded && !error) setChildren(alternateHost, tasksView()); });
+      element.append(body, alternate);
+    } else element.append(body);
   } else {
     element.append(
       pageHeader("Command Center", "Your accounts, tasks and routines on every phone. Phones do the work; you approve what matters."),
@@ -148,6 +194,7 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
     if (!id) return "Any ready phone";
     return devices.find((d) => d.id === id)?.name ?? id;
   };
+  const receipts = tab === "results" && workspace ? createWorkspaceResults(ctx.client, deviceName) : null;
   const accountName = (id: string | null): string => {
     if (!id) return "—";
     const account = data.accounts.find((a) => a.id === id);
@@ -168,21 +215,34 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   }
 
   async function load(): Promise<void> {
+    const request = ++loadNumber;
+    if (workspace && tab === "accounts") {
+      try {
+        const accounts = await command.accounts(ctx.client);
+        if (destroyed || request !== loadNumber) return;
+        data.accounts = accounts; accountsLoaded = true; error = null;
+      } catch (err) { if (destroyed || request !== loadNumber) return; error = err as Error; }
+      if (!loaded) renderForm();
+      loaded = true; renderBody();
+      return;
+    }
     try {
       const [overview, accounts, approvals, main] = await Promise.all([
         command.overview(ctx.client),
         command.accounts(ctx.client),
         command.approvals(ctx.client),
-        tab === "tasks" ? command.tasks(ctx.client) : tab === "routines" ? command.routines(ctx.client) : tab === "results" ? command.results(ctx.client) : Promise.resolve(null),
+        (tab === "tasks" || combinedQueue) ? command.tasks(ctx.client) : tab === "routines" ? command.routines(ctx.client) : tab === "results" ? command.results(ctx.client) : Promise.resolve(null),
       ]);
+      if (destroyed || request !== loadNumber) return;
       data.overview = overview;
       data.accounts = accounts;
       data.approvals = approvals;
-      if (tab === "tasks") data.tasks = main as CcTask[];
+      if (tab === "tasks" || combinedQueue) data.tasks = main as CcTask[];
       if (tab === "routines") data.routines = main as CcRoutine[];
       if (tab === "results") data.results = main as CcResult[];
       error = null;
     } catch (err) {
+      if (destroyed || request !== loadNumber) return;
       error = err as Error;
     }
     const firstLoad = !loaded;
@@ -220,6 +280,13 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   let identitiesBox: IdentitiesView | null = null;
   let accountsBrowser: AccountsView | null = null;
   const accountsHost = el("div", "ac-all");
+  let catalog: ReturnType<typeof createV6Accounts> | null = null;
+  let mappedApps: ReturnType<typeof createMappedApps> | null = null;
+  let phoneTools: HTMLDetailsElement | null = null;
+  let identityTools: HTMLDetailsElement | null = null;
+  let pcTools: HTMLDetailsElement | null = null;
+  let accountTools: HTMLDetailsElement | null = null;
+  let pcFlow: PcAccountFlow | null = null;
   const approvalCards = new WeakMap<HTMLElement, { approval: CcApproval; deviceLabel: string }>();
 
   function approvalFocus(): { approval: CcApproval; deviceLabel: string; label: string | null } | null {
@@ -262,6 +329,198 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
     target?.scrollIntoView?.({ block: "nearest" });
   }
 
+  // Workspace inbox: both old URLs are kept, but they share one queue and one explicit selection.
+  const queue = el("section", "v6-task-queue");
+  const queueRows = el("div", "v6-queue-rows");
+  const queueList = el("section", "v6-queue-list");
+  const queueDetails = el("section", "v6-queue-detail");
+  const queueExtra = el("details", "v6-queue-alternate");
+  queueRows.setAttribute("aria-label", "Tasks and approvals");
+  queueDetails.id = "task-queue-details";
+  let queueFilter: QueueFilter = tab === "approvals" ? "attention" : "all";
+  let queueKey: string | null = null;
+  let queueListSnapshot: string | null = null;
+  let queueDetailSnapshot: string | null = null;
+  let queueBatchSnapshot: string | null = null;
+  const queueHeader = el("div", "v6-queue-header");
+  const queueInfo = el("div", "v6-queue-info");
+  const queueVisual = el("div", "v6-queue-visual");
+  const inspector = el("div", "v6-queue-inspector");
+  inspector.append(queueInfo, queueVisual);
+  let screenPreview: ReturnType<typeof createQueueScreenPreview> | null = null;
+  let queueExpireTimer: ReturnType<typeof setTimeout> | null = null;
+  let queueSurprise = false;
+  const queueTabs = segmented<QueueFilter>([
+    { id: "all", label: "All" }, { id: "attention", label: "Needs attention" }, { id: "running", label: "In progress" }, { id: "history", label: "Done" },
+  ], queueFilter, (filter) => {
+    queueFilter = filter;
+    if (!taskQueue(data.approvals, data.tasks, Date.now()).some((i) => i.key === queueKey && (filter === "all" || filter === i.filter))) {
+      queueKey = null;
+      queueSurprise = false;
+    }
+    renderQueue();
+  });
+  queueTabs.element.classList.add("v6-queue-filter");
+  const queueHeading = el("h2", "v6-queue-title", "Tasks and approvals");
+  queueHeading.tabIndex = -1;
+  queueList.append(queueHeading, queueRows);
+  const queueGrid = el("div", "v6-queue-grid");
+  queueGrid.append(queueList, queueDetails);
+  queue.append(queueTabs.element, queueGrid, queueExtra);
+
+  function approvalCurrent(a: CcApproval): boolean {
+    const matches = data.approvals.filter((item) => item.id === a.id && item.deviceId === a.deviceId);
+    return !destroyed && !error && matches.length === 1 && approvalOpen(matches[0], Date.now()) &&
+      JSON.stringify(a) === JSON.stringify(matches[0]);
+  }
+
+  function queueItemTarget(item: QueueItem): string {
+    if (item.approval?.kind === "spend") return "This PC";
+    const id = item.approval?.deviceId ?? (item.task ? taskDevice(item.task) : null);
+    if (!id) return item.task?.make ? "This PC" : item.task ? "Any ready phone" : "Source not recorded";
+    const device = devices.find((d) => d.id === id);
+    if (!device) return "Phone unavailable · " + id;
+    return phoneDisplayLabel(device, devices);
+  }
+
+  function queueRow(item: QueueItem): HTMLButtonElement {
+    const name = item.approval?.title ?? item.task?.title ?? "";
+    const target = queueItemTarget(item);
+    const button = el("button", `v6-queue-row v6-queue-row-${item.kind}`);
+    button.type = "button";
+    button.dataset.queueKey = item.key;
+    button.setAttribute("aria-controls", queueDetails.id);
+    button.setAttribute("aria-expanded", String(item.key === queueKey));
+    button.setAttribute("aria-label", `${item.label}: ${name} · ${target}`);
+    const mark = el("span", "v6-queue-mark");
+    mark.append(icon(item.kind === "approval" ? "shield" : item.kind === "needs" ? "hand" : "runs"));
+    const copy = el("span", "v6-queue-copy");
+    copy.append(el("span", "v6-queue-name", name), el("span", "v6-queue-meta", `${item.label} · ${target}`));
+    const chevron = icon("chevron");
+    button.append(mark, copy, chevron);
+    button.addEventListener("click", () => {
+      queueKey = queueKey === item.key ? null : item.key;
+      queueSurprise = false;
+      renderQueue();
+      const trigger = [...queueRows.querySelectorAll<HTMLButtonElement>(".v6-queue-row")].find((r) => r.dataset.queueKey === item.key);
+      if (queueKey) {
+        queueDetails.querySelector<HTMLElement>(".v6-queue-detail-title")?.focus?.({ preventScroll: true });
+        if (globalThis.matchMedia?.("(max-width: 760px)").matches) queueDetails.scrollIntoView?.({ block: "nearest" });
+      } else trigger?.focus?.({ preventScroll: true });
+    });
+    return button;
+  }
+
+  function within(node: HTMLElement, ancestor: HTMLElement): boolean {
+    for (let cursor: HTMLElement | null = node; cursor; cursor = cursor.parentElement) {
+      if (cursor === ancestor) return true;
+    }
+    return false;
+  }
+
+  function renderQueue(): void {
+    if (body.firstChild !== queue) setChildren(body, queue);
+    if (queueExpireTimer) clearTimeout(queueExpireTimer);
+    const now = Date.now();
+    const nextExpiry = Math.min(...data.approvals.filter((a) => !error && approvalOpen(a, now) && a.expiresAt !== null).map((a) => a.expiresAt!));
+    if (Number.isFinite(nextExpiry)) queueExpireTimer = setTimeout(renderQueue, Math.min(2147483647, Math.max(1, nextExpiry - now + 5)));
+    const items = error ? [] : taskQueue(data.approvals, data.tasks, now);
+    const visible = items.filter((i) => queueFilter === "all" || i.filter === queueFilter);
+    const selected = visible.find((i) => i.key === queueKey);
+    const oldFocus = globalThis.document?.activeElement as HTMLElement | null;
+    const rowFocus = oldFocus?.dataset?.queueKey;
+    if (queueKey && !selected) {
+      queueKey = null;
+      queueSurprise = true;
+      if (oldFocus && (within(oldFocus, queueRows) || within(oldFocus, queueDetails))) queueHeading.focus?.({ preventScroll: true });
+    }
+    queueTabs.set(queueFilter, { attention: items.filter((i) => i.filter === "attention").length });
+    const listSnapshot = JSON.stringify([visible.map((i) => [i.key, i.label, i.approval?.title ?? i.task?.title, queueItemTarget(i)]), queueKey, queueFilter, error?.message]);
+    if (listSnapshot !== queueListSnapshot) {
+      queueListSnapshot = listSnapshot;
+      if (error) setChildren(queueRows, errorState("Couldn't load tasks and approvals", error, () => void load()));
+      else if (!visible.length) setChildren(queueRows, el("p", "v6-queue-placeholder", queueFilter === "attention" ? "Nothing needs attention." : queueFilter === "all" ? "No tasks or approvals yet." : queueFilter === "running" ? "No work in progress." : "No finished tasks yet."));
+      else setChildren(queueRows, ...visible.map(queueRow));
+      if (rowFocus && visible.some((i) => i.key === rowFocus))
+        [...queueRows.querySelectorAll<HTMLButtonElement>(".v6-queue-row")].find((r) => r.dataset.queueKey === rowFocus)?.focus?.({ preventScroll: true });
+    }
+    const detailSnapshot = JSON.stringify([selected, selected && queueItemTarget(selected), error?.message, queueSurprise]);
+    if (detailSnapshot !== queueDetailSnapshot) {
+      const wasInside = !!oldFocus && within(oldFocus, queueDetails);
+      const oldKey = queueDetailSnapshot && (JSON.parse(queueDetailSnapshot)[0] as QueueItem | null)?.key;
+      queueDetailSnapshot = detailSnapshot;
+      if (!selected) {
+        screenPreview?.destroy();
+        screenPreview = null;
+        setChildren(queueDetails, el("p", "v6-queue-placeholder", error ? "Details are unavailable." : queueSurprise ? "That item is no longer waiting here." : "Select an item to see its details."));
+      } else {
+        const heading = el("h2", "v6-queue-detail-title", selected.approval?.title ?? selected.task?.title ?? "");
+        heading.tabIndex = -1;
+        const close = actionButton("Close details", { variant: "ghost", icon: "close" });
+        close.addEventListener("click", () => {
+          queueKey = null;
+          queueSurprise = false;
+          renderQueue();
+          [...queueRows.querySelectorAll<HTMLButtonElement>(".v6-queue-row")].find((r) => r.dataset.queueKey === selected.key)?.focus?.({ preventScroll: true });
+        });
+        const head = el("header", "v6-queue-detail-head");
+        const intro = el("div");
+        intro.append(el("p", "v6-queue-detail-kicker", selected.label), heading, el("p", "v6-queue-detail-target", queueItemTarget(selected)));
+        head.append(intro, close);
+        const info = selected.approval ? approvalCard(selected.approval) : queueTaskDetail(selected.task!);
+        if (!screenPreview) {
+          screenPreview = createQueueScreenPreview(ctx);
+          setChildren(queueVisual, screenPreview.element);
+        }
+        setChildren(queueInfo, info);
+        setChildren(queueHeader, head);
+        if (inspector.parentElement !== queueDetails) setChildren(queueDetails, queueHeader, inspector);
+        if (wasInside && oldKey === selected.key) heading.focus?.({ preventScroll: true });
+      }
+    }
+    if (selected && screenPreview) {
+      const a = selected.approval;
+      const t = selected.task;
+      const pc = a?.kind === "spend" || (!!t?.make && (!t.run || t.status === "making"));
+      const target = pc ? undefined : a ? a.deviceId || undefined : t ? taskDevice(t) ?? undefined : undefined;
+      const restricted = Boolean(t?.vaultItemId) || !!a && (a.kind === "secret" || a.kind === "login" || (a.kind === "approval" && !a.approvableHere) ||
+        a.fields.some((f) => /secret|password|credential|(?:one.time|pin|otp|passcode|token)/i.test(f.label + " " + f.kind)));
+      screenPreview.update(target, { restricted, pc, devices, devicesError });
+    }
+    const batchSnapshot = JSON.stringify(error ? null : data.approvals.filter((a) => approvalOpen(a, now) && batchKey(a)));
+    if (batchSnapshot !== queueBatchSnapshot) {
+      queueBatchSnapshot = batchSnapshot;
+      const title = el("summary", undefined, "Approval settings and batches");
+      timeoutsBox ??= timeoutsCard();
+      setChildren(queueExtra, title, ...(error ? [] : [approvalsView(true)]), timeoutsBox);
+    }
+    const alternate = alternateHost.parentElement as HTMLDetailsElement | null;
+    if (alternate?.open) {
+      if (error) setChildren(alternateHost, el("p", "v6-queue-placeholder", "Task layouts are unavailable."));
+      else setChildren(alternateHost, tasksView());
+    }
+  }
+
+  function queueTaskDetail(task: CcTask): HTMLElement {
+    const result = el("section", "v6-queue-task-detail");
+    const cause = task.cause || task.run?.summary || "";
+    if (cause) result.append(el("h3", undefined, task.status === "needs_you" || task.status === "waiting_device" ? "What’s holding it up" : "Latest update"), el("p", undefined, cause));
+    if (task.goal) result.append(el("h3", undefined, "Goal"), el("p", undefined, task.goal));
+    if (task.status === "scheduled" && task.dueAt) result.append(el("p", "muted", `Starts ${new Date(task.dueAt).toLocaleString()}`));
+    if (taskIsOpen(task)) {
+      const cancel = actionButton("Cancel task", { variant: "ghost" });
+      cancel.addEventListener("click", () => {
+        if (error || !data.tasks.some((fresh) => fresh.id === task.id && taskIsOpen(fresh) && taskDevice(fresh) === taskDevice(task))) {
+          say("This task changed. Review it again before cancelling.", "error");
+          return;
+        }
+        void act("Cancelling", () => command.cancelTask(ctx.client, task.id));
+      });
+      result.append(cancel);
+    }
+    return result;
+  }
+
   function renderBody(): void {
     // The vault manages itself (its own loading, locking and forms); polling never re-renders it.
     if (tab === "vault") {
@@ -291,19 +550,93 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
     }
     // Plan 43 (T5 + T6): phone → apps → accounts manages itself; the poll only redraws the list of all accounts.
     if (tab === "accounts") {
-      accountsBrowser ??= createAccountsView(ctx, () => data.accounts, say);
-      identitiesBox ??= createIdentitiesView(ctx, say);
       if (workspace) {
-        if (body.firstChild !== accountsHost) setChildren(body, accountsHost, identitiesBox.element, accountsBrowser.element);
-      } else if (body.firstChild !== identitiesBox.element) {
-        setChildren(body, identitiesBox.element, accountsBrowser.element, accountsHost);
+        if (!catalog) {
+          catalog = createV6Accounts(ctx, {
+            reload: () => void load(),
+            change: (id, status) => act("Saving account", () => command.saveAccount(ctx.client, { status }, id)),
+            remove: (id) => act("Removing account", () => command.deleteAccount(ctx.client, id)),
+          });
+          phoneTools = el("details", "v6-account-extras");
+          phoneTools.append(el("summary", undefined, "Phone apps and signup maps"));
+          phoneTools.addEventListener("toggle", () => {
+            if (!phoneTools?.open) return;
+            if (!accountsBrowser) {
+              accountsBrowser = createAccountsView({ ...ctx, devices }, () => data.accounts, say);
+              phoneTools.append(accountsBrowser.element);
+            }
+          });
+          identityTools = el("details", "v6-account-extras");
+          identityTools.append(el("summary", undefined, "Identities"));
+          identityTools.addEventListener("toggle", () => {
+            if (!identityTools?.open || identitiesBox) return;
+            identitiesBox = createIdentitiesView(ctx, say);
+            identityTools.append(identitiesBox.element);
+          });
+          pcTools = el("details", "v6-account-extras v6-account-pc");
+          pcTools.append(el("summary", undefined, "PC agents and saved sign-ups"));
+          const openPcFlow = () => {
+            if (pcFlow || !pcTools) return;
+            pcFlow = createPcAccountFlow(ctx, say);
+            pcTools.append(pcFlow.element);
+          };
+          pcTools.addEventListener("toggle", () => { if (pcTools?.open) openPcFlow(); });
+          accountTools = el("details", "v6-account-extras v6-account-toolbox");
+          accountTools.append(el("summary", undefined, "Account tools"), pcTools, phoneTools, identityTools);
+          const choosePc = actionButton("With a PC agent", {variant:"secondary",icon:"user"});
+          // Public alpha retains the saved-account UI. The real provider pilot runs in a separate local build.
+          choosePc.disabled = true;
+          choosePc.title = "PC sign-up providers are not enabled in this alpha.";
+          pcTools.hidden = true;
+          choosePc.addEventListener("click", () => {
+            setAccountLaunch(false);
+            if (pcTools) {
+              if (accountTools) accountTools.open = true;
+              pcTools.open = true;
+              openPcFlow();
+              pcFlow?.select("new");
+              pcTools.querySelector("summary")?.focus();
+              pcTools.scrollIntoView?.({block:"start"});
+            }
+          });
+          const choosePhone = actionButton("On a phone", {variant:"secondary",icon:"phone"});
+          choosePhone.addEventListener("click", () => {
+            setAccountLaunch(false);
+            if (phoneTools) {
+              if (accountTools) accountTools.open = true;
+              phoneTools.open = true;
+              phoneTools.querySelector("summary")?.focus();
+              phoneTools.scrollIntoView?.({block:"start"});
+            }
+          });
+          const record = actionButton("Record an existing account", {variant:"secondary",icon:"user"});
+          record.addEventListener("click", () => {form.hidden = false;form.querySelector("input")?.focus();});
+          accountLaunch?.append(choosePc,choosePhone,record);
+          mappedApps = createMappedApps(ctx);
+          const saved = actionButton("Use a saved phone setup", {variant:"secondary",icon:"layers"});
+          saved.addEventListener("click", () => { setAccountLaunch(false); mappedApps?.focus(); });
+          accountLaunch?.prepend(saved);
+          body.classList.add("v6-accounts-overview");
+          setChildren(body,mappedApps.element,catalog.element,accountTools);
+        }
+        mappedApps?.refresh();
+        catalog.update({accounts:data.accounts,devices,issue:!loaded ? "loading" : error ? accountsLoaded ? "stale" : "unavailable" : null});
+        if (!error) accountsBrowser?.refresh();
+      } else {
+        accountsBrowser ??= createAccountsView(ctx, () => data.accounts, say);
+        identitiesBox ??= createIdentitiesView(ctx, say);
+        if (body.firstChild !== identitiesBox.element) setChildren(body, identitiesBox.element, accountsBrowser.element, accountsHost);
+        if (!loaded) setChildren(accountsHost, loadingState("Loading accounts…"));
+        else if (error) setChildren(accountsHost, errorState("The Command Center is not reachable", error, () => void load()));
+        else {
+          setChildren(accountsHost, el("h2", "ac-all-title", "All accounts"), workspaceTable("Accounts", accountsView(), "accounts"));
+          accountsBrowser.refresh();
+        }
       }
-      if (!loaded) setChildren(accountsHost, loadingState("Loading accounts…"));
-      else if (error) setChildren(accountsHost, errorState("The Command Center is not reachable", error, () => void load()));
-      else {
-        setChildren(accountsHost, el("h2", "ac-all-title", "All accounts"), workspaceTable("Accounts", accountsView(), "accounts"));
-        accountsBrowser.refresh();
-      }
+      return;
+    }
+    if (combinedQueue && loaded) {
+      renderQueue();
       return;
     }
     if (!loaded) {
@@ -329,7 +662,7 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
 
   // Forms are drawn once, so polling never wipes what the owner is typing.
   function renderForm(): void {
-    if (tab === "tasks") setChildren(form, taskForm());
+    if (tab === "tasks" || combinedQueue) setChildren(form, taskForm());
     else if (tab === "routines") setChildren(form, routineForm());
     else if (tab === "accounts") setChildren(form, accountForm());
     else form.replaceChildren();
@@ -337,15 +670,16 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
 
   // ------------------------------------------------------------------ approvals
 
-  function approvalsView(): HTMLElement {
-    if (!data.approvals.length) {
+  function approvalsView(onlyBatch = false): HTMLElement {
+    const valid = onlyBatch ? data.approvals.filter((a) => approvalOpen(a, Date.now())) : data.approvals;
+    if (!valid.length) {
       return emptyState({ icon: "bell", title: "Nothing needs you", body: "When a phone asks a question or wants your approval, it shows up here and on the phone." });
     }
     const wrap = el("div", "cc-approvals");
     // Roadmap run 16: "Approve all N" for approvals of one kind, each fully shown above and answered for its own request.
-    for (const approval of data.approvals) wrap.append(approvalCard(approval));
+    if (!onlyBatch) for (const approval of valid) wrap.append(approvalCard(approval));
     const groups = new Map<string, CcApproval[]>();
-    for (const a of data.approvals) {
+    for (const a of valid) {
       const key = batchKey(a);
       if (key) groups.set(key, [...(groups.get(key) ?? []), a]);
     }
@@ -354,8 +688,15 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       const spend = key.startsWith("spend:");
       const label = spend ? `${items.length} calls to ${items[0].spend?.tool ?? "a connection"}` : `${items.length} ${items[0].gate ?? "approval"} approvals`;
       const bar = card("cc-approval cc-batch");
+      if (onlyBatch) for (const item of items) {
+        const review = approvalCard(item);
+        review.querySelector(".cc-actions")?.remove();
+        wrap.append(review);
+      }
+      const batchCurrent = () => !onlyBatch || (!error && items.every(approvalCurrent));
       const approve = actionButton(`Approve all ${items.length}`, { variant: "primary" });
       approve.addEventListener("click", () => {
+        if (!batchCurrent()) { say("These requests changed. Review them again.", "error"); return; }
         if (approve.dataset.confirm !== "1") {
           approve.dataset.confirm = "1";
           approve.replaceChildren(el("span", "btn-label", `Yes, approve these ${items.length} as shown above`));
@@ -368,7 +709,10 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
         });
       });
       const decline = actionButton(`Decline all ${items.length}`, { variant: "ghost" });
-      decline.addEventListener("click", () => void act("Declining all", () => command.answerBatch(ctx.client, items.map((i) => i.id), "decline")));
+      decline.addEventListener("click", () => {
+        if (!batchCurrent()) { say("These requests changed. Review them again.", "error"); return; }
+        void act("Declining all", () => command.answerBatch(ctx.client, items.map((i) => i.id), "decline"));
+      });
       const row = el("div", "cc-actions");
       row.append(approve, decline);
       bar.append(el("strong", undefined, label), el("p", "cc-hint", "Read each one above first: every one is approved exactly as it is shown."), row);
@@ -430,11 +774,16 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       box.append(send);
     }
     const actions = el("div", "cc-actions");
-    const answer = (label: string, body: Parameters<typeof command.answer>[2]) =>
-      act(label, async () => {
+    const answer = (label: string, body: Parameters<typeof command.answer>[2]) => {
+      if (combinedQueue && !approvalCurrent(a)) {
+        say("This request changed. Review it again before answering.", "error");
+        return;
+      }
+      return act(label, async () => {
         const result = await command.answer(ctx.client, a.id, body);
         if (!result?.handled) throw new Error(result?.detail || "The phone did not take that answer.");
       });
+    };
     if (!a.answerHere) {
       box.append(el("p", "cc-hint", a.kind === "secret" ? "Type this on the phone. Secrets never go through the PC." : "Take the phone to continue."));
       return box;
@@ -611,10 +960,19 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
       });
     });
     const grid = el("div", "cc-grid");
-    grid.append(title.wrap, labelled("Phone", phone), labelled("Account", account), labelled("Sign in with", vaultPick), labelled("Start at (empty = now)", at), labelled("Recipe", recipes));
     const actions = el("div", "cc-actions");
-    actions.append(create, loadRecipes);
-    box.append(grid, maker.element, labelled("Goal", goal), actions);
+    if (combinedQueue) {
+      const advanced = el("details", "v6-new-task-options");
+      const extra = el("div", "cc-grid");
+      extra.append(title.wrap, labelled("Account", account), labelled("Sign in with", vaultPick), labelled("Start at (empty = now)", at), labelled("Recipe", recipes));
+      advanced.append(el("summary", undefined, "More options"), extra, maker.element, loadRecipes);
+      actions.append(create);
+      box.append(labelled("Goal", goal), labelled("Phone", phone), advanced, actions);
+    } else {
+      grid.append(title.wrap, labelled("Phone", phone), labelled("Account", account), labelled("Sign in with", vaultPick), labelled("Start at (empty = now)", at), labelled("Recipe", recipes));
+      actions.append(create, loadRecipes);
+      box.append(grid, maker.element, labelled("Goal", goal), actions);
+    }
     return box;
   }
 
@@ -873,27 +1231,11 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   // ------------------------------------------------------------------ results
 
   function resultsView(): HTMLElement {
-    if (!data.results.length) return emptyState({ icon: "runs", title: "No results yet", body: "Every task a phone runs is listed here with how it ended." });
-    if (workspace) {
-      const list = el("div", "v4-workspace-results");
-      list.setAttribute("aria-label", "Task results");
-      for (const r of data.results) {
-        const row = el("article", "v4-workspace-result");
-        row.setAttribute("data-mgr-target", `task:${r.taskId}`);
-        const head = el("header", "v4-access-head");
-        head.append(el("h2", "card-title", r.title), chip({ running: "Running", succeeded: "Done", failed: "Failed", cancelled: "Cancelled" }[r.status], taskStatusTone(r.status)));
-        const context = el("p", "muted v4-result-context", `${r.deviceId ? deviceName(r.deviceId) : "Phone not recorded"} · ${relativeTime(r.startedAt)}`);
-        const reported = el("p", "v4-result-summary", r.summary || r.cause || (r.status === "running" ? "No result yet." : "No summary recorded."));
-        row.append(head, context, reported);
-        if (r.cause && r.summary && r.cause !== r.summary) row.append(el("p", "muted", r.cause));
-        const details = el("details", "v4-workspace-result-metrics");
-        details.append(el("summary", "v3-disclosure-label", "Run details"), el("p", "muted",
-          `${r.turns} steps · ${r.endedAt ? Math.max(1, Math.round((r.endedAt - r.startedAt) / 1000)) + " s" : "Still measuring"} · ${r.costUsd ? "$" + r.costUsd.toFixed(3) : "Cost not recorded"}`));
-        row.append(details);
-        list.append(row);
-      }
-      return list;
+    if (receipts) {
+      receipts.update(data.results);
+      return receipts.element;
     }
+    if (!data.results.length) return emptyState({ icon: "runs", title: "No results yet", body: "Every task a phone runs is listed here with how it ended." });
     const table = el("table", "cc-table");
     table.append(headRow("Task", "Outcome", "What happened", "Phone", "When", "Steps", "Time", "Cost"));
     for (const r of data.results) {
@@ -1015,18 +1357,24 @@ export function createCommandPage(ctx: GlassContext, tab: CommandTab, options: {
   return {
     element,
     destroy() {
+      if (queueExpireTimer) clearTimeout(queueExpireTimer);
+      screenPreview?.destroy();
       vaultView?.destroy();
       connectionsView?.destroy();
       fleetView?.destroy();
       numbersView?.destroy();
       healthView?.destroy();
       accountsBrowser?.destroy();
+      pcFlow?.destroy();
+      mappedApps?.destroy();
       destroyed = true;
       stopRefresh();
     },
     update(next) {
       devices = next.devices;
+      devicesError = Boolean(next.devicesError);
       accountsBrowser?.update(next.devices);
+      if (catalog || combinedQueue || receipts) renderBody();
     },
   };
 }

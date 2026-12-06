@@ -1,0 +1,5 @@
+Cactus Compute, Apache License 2.0. Cyclone uses a thin JNI adapter and has not modified the upstream binary.
+Runtime 4.2.2: https://huggingface.co/Cactus-Compute/cactus/tree/7a7cdaecce37d83bea9060a1b8be81daba02c00c/releases/4.2.2
+Upstream source revision: c5cd318b12aa2aa18192977a0b4ebccc70772e2d.
+Needle 3 data: https://huggingface.co/Cactus-Compute/needle3/tree/c95d25b4efa1e9601e785d92438e4ade0dbddbf8
+Model weights are not part of the application package.

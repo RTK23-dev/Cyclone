@@ -3,6 +3,7 @@
  * entry room to each destination, with health from the runs that went there; versions say which app versions the map
  * was learned on and which doors may be stale after an update. Glass lays them out and links into the Map and Runs.
  */
+import { appIdentityIcon } from "../ui/appIdentity.js";
 import { dictionaryView, type DictionaryViewState } from "../ui/dictionaryView.js";
 import { abilitiesView, tryItGoal } from "../ui/abilitiesView.js";
 import { loadManual, manualFileName } from "../services/manual.js";
@@ -26,7 +27,7 @@ import {
 import { listRuns, roomLabel, statusLabel as runStatusLabel, statusTone as runStatusTone, type RunSummary } from "../services/runs.js";
 import { phoneClient } from "../services/phone.js";
 import { toMapsDocument } from "../maps/atlasDocument.js";
-import { toViewModel, type AtlasViewModel, type Persona } from "../maps/atlasViewModel.js";
+import { toViewModel, type AtlasScreen, type AtlasViewModel, type Persona } from "../maps/atlasViewModel.js";
 import { coverageReport, deriveZones } from "../maps/zones.js";
 import { actionButton, card, chip, emptyState, errorState, loadingState, searchInput, segmented, statTile } from "../ui/components.js";
 import { runRow, runsError } from "./runsPage.js";
@@ -41,10 +42,64 @@ import { deviceGate } from "./deviceGate.js";
 import type { GlassPage } from "./page.js";
 
 type KnowledgeTab = Exclude<AppTab, "map">;
+type ScreensViewState = {
+  query: string;
+  persona: Persona;
+  selected: Partial<Record<Persona, string>>;
+  returnFocus?: string;
+};
+// UI-only return state, isolated by the in-memory gateway session, device and app.
+const screensByClient = new WeakMap<GlassContext["client"], Map<string, ScreensViewState>>();
+function screensState(client: GlassContext["client"], deviceId: string, placeId: string): ScreensViewState {
+  let views = screensByClient.get(client);
+  if (!views) screensByClient.set(client, views = new Map());
+  const key = JSON.stringify([deviceId, placeId]);
+  let view = views.get(key);
+  if (!view) {
+    if (views.size >= 24) views.delete(views.keys().next().value!);
+    views.set(key, view = { query: "", persona: "mapping", selected: {} });
+  }
+  return view;
+}
+
+function screenSeen(value: string | null): string | null {
+  const ms = value ? Date.parse(value) : NaN;
+  return Number.isFinite(ms) && ms > 0 ? relativeTime(ms) : null;
+}
+
+function pathKey(from: string, to: string): string {
+  return `${from}>${to}`;
+}
+
+function pathEvidence(
+  scenario: Scenario, versions: AppVersions | null, edges: Map<string, { guarded: boolean; outdated: boolean }>,
+): { label: string; tone: "success" | "warning" | "neutral"; detail: string } {
+  const relevant = scenario.route.slice(1).map((room, i) => edges.get(pathKey(scenario.route[i]!, room)));
+  if (scenario.danger || relevant.some((edge) => edge?.guarded)) {
+    return { label: "Review", tone: "warning", detail: "Includes a guarded action" };
+  }
+  if (scenario.health === "warning" || scenario.health === "critical") {
+    return { label: "Review", tone: "warning", detail: "Recent runs need review" };
+  }
+  if (scenario.health !== "passing" || !Number.isFinite(scenario.lastVerifiedAt) || (scenario.lastVerifiedAt ?? 0) <= 0) {
+    return { label: "Unknown", tone: "neutral", detail: "No confirmed run recorded" };
+  }
+  const installed = versions?.installedVersion?.versionName;
+  if (!scenario.appVersion || !installed) return { label: "Unknown", tone: "neutral", detail: "Version match not known" };
+  if (scenario.appVersion !== installed || relevant.some((edge) => edge?.outdated)) {
+    return { label: "Review", tone: "warning", detail: "Checked on a different version" };
+  }
+  if (relevant.some((edge) => !edge)) return { label: "Unknown", tone: "neutral", detail: "Some steps aren't in this map" };
+  if (staleDays(scenario.lastVerifiedAt, Date.now()) != null) {
+    return { label: "Review", tone: "warning", detail: `Last worked ${relativeTime(scenario.lastVerifiedAt)}; check again` };
+  }
+  return { label: "Verified", tone: "success", detail: `Last worked ${relativeTime(scenario.lastVerifiedAt)} · version ${scenario.appVersion}` };
+}
+
 const TAB_PURPOSE: Record<KnowledgeTab, [string, string]> = {
-  coverage: ["Map coverage", "See which routes are ready and where Cyclone still needs evidence."],
+  coverage: ["Coverage", ""],
   skills: ["Saved skills", "Check whether a learned route is verified or needs another look."],
-  screens: ["Known screens", "Review learned screens and locate them on the map."],
+  screens: ["Screens", ""],
   scenarios: ["Scenarios", "Compare paths to a destination and review the last recorded outcome."],
   versions: ["App changes", "Compare installed and recorded versions before relying on an old map."],
   runs: ["Runs in this app", "Open a recorded run to see its outcome and evidence for this phone."],
@@ -78,7 +133,7 @@ export function createAppKnowledgePage(
 ): GlassPage {
   const placeId = route.placeId;
   const element = el("div", "page page-app page-knowledge");
-  const back = link("", "#/apps", "back-link");
+  const back = link("", ctx.appsBackHref ?? "#/apps", "back-link");
   back.append(icon("back"), el("span", undefined, "Apps"));
   element.append(back);
   const gate = deviceGate(ctx);
@@ -93,12 +148,14 @@ export function createAppKnowledgePage(
   const [viewTitle, viewPurpose] = TAB_PURPOSE[route.tab];
   const intro = el("section", "v3-app-view-intro");
   element.dataset.appTab = route.tab;
-  intro.append(el("h2", "v3-section-title", viewTitle), el("p", "muted", viewPurpose));
+  intro.append(el("h2", "v3-section-title", viewTitle));
+  if (viewPurpose) intro.append(el("p", "muted", viewPurpose));
   element.append(header, appTabs(placeId, route.tab), intro, body);
   renderHeader(null);
   setChildren(body, loadingState(`Loading ${route.tab} from the phone…`));
   let scenarioView: "cards" | "board" = "cards";
-  let screensPersona: Persona = "mapping";
+  const screenView: ScreensViewState = route.tab === "screens" ? screensState(ctx.client, deviceId, placeId) : { query: "", persona: "mapping" as Persona, selected: {} };
+  let screensPersona: Persona = screenView.persona;
   let scenariosPersona: Persona = "mapping";
 
   function supporting(label: string, ...content: HTMLElement[]): HTMLDetailsElement {
@@ -109,7 +166,7 @@ export function createAppKnowledgePage(
   function renderHeader(app: PhoneApp | null): void {
     const title = el("div", "app-title-row");
     const label = app?.label ?? placeId.slice(placeId.indexOf(":") + 1);
-    const avatar = el("span", "app-avatar lg", (label[0] ?? "?").toUpperCase());
+    const avatar = appIdentityIcon(placeId, "header");
     const names = el("div", "app-names");
     names.append(el("h1", "page-title", label), el("p", "page-subtitle", app?.packageName ?? placeId));
     title.append(avatar, names);
@@ -411,7 +468,38 @@ export function createAppKnowledgePage(
     const note = el("p", "muted coverage-note",
       "Confidence, not a percentage of the app: Cyclone cannot know how big an app really is. Unconfirmed = known but not yet confirmed by a walk. " +
       "Blocked = doors the mapper refused because they could pay, send, delete, change a setting or touch security.");
-    setChildren(body, lanes, table, supporting("Coverage counts and definitions", tiles, note));
+    const paths = el("section", "app-evidence-paths");
+    paths.append(el("h3", "card-title", "Recorded paths"));
+    if (!placeId.startsWith("package:")) {
+      paths.append(el("p", "muted", "Path checks aren't available for websites yet."));
+    } else if (!scenarios) {
+      paths.append(el("p", "muted", "Couldn't load path checks."), link("Open Scenarios to retry", routeHref({ name: "app", placeId, tab: "scenarios" })));
+    } else if (!scenarios.scenarios.length) {
+      paths.append(el("p", "muted", "No recorded paths. The map can still contain known screens."));
+    } else {
+      const list = el("ul", "app-evidence-path-list");
+      const outdated = new Set(versions?.staleDoors.map((door) => door.edgeId));
+      const edges = new Map<string, { guarded: boolean; outdated: boolean }>();
+      for (const edge of model.edges) {
+        const key = pathKey(edge.fromScreenId, edge.toScreenId);
+        const previous = edges.get(key);
+        edges.set(key, { guarded: edge.risk.danger || !!previous?.guarded, outdated: outdated.has(edge.edgeId) || !!previous?.outdated });
+      }
+      for (const scenario of scenarios.scenarios) {
+        const evidence = pathEvidence(scenario, versions, edges);
+        const row = el("li", "app-evidence-path");
+        row.dataset.pathStatus = evidence.label.toLowerCase();
+        const words = el("div", "app-evidence-words");
+        words.append(el("strong", undefined, scenario.title), el("p", "muted", evidence.detail));
+        const trail = link("", routeHref({ name: "app", placeId, tab: "map", route: scenario.route }), "btn btn-ghost app-evidence-action");
+        trail.append(icon("map"), el("span", undefined, "Show path"));
+        trail.setAttribute("aria-label", `Show path: ${scenario.title}`);
+        row.append(words, chip(evidence.label, evidence.tone), trail);
+        list.append(row);
+      }
+      paths.append(list);
+    }
+    setChildren(body, paths, supporting("Map totals and confidence", lanes, table, tiles, note));
   }
 
   function coverageBar(value: number, tone: string): HTMLElement {
@@ -423,7 +511,7 @@ export function createAppKnowledgePage(
   }
 
   let screensGeneration = 0;
-  let screensQuery = "";
+  let screensQuery = screenView.query;
   let applyScreenFilter: ((value: string) => void) | null = null;
   const screensResults = el("div", "v4-screens-results");
   const screensToggle = segmented<Persona>(
@@ -431,17 +519,20 @@ export function createAppKnowledgePage(
     screensPersona,
     (id) => {
       screensPersona = id;
+      screenView.persona = id;
       screensToggle.set(id);
       void loadScreens();
     },
   );
   const screensSearch = searchInput("Find a screen", (value) => {
     screensQuery = value;
+    screenView.query = value;
     applyScreenFilter?.(value);
   });
   const screensField = screensSearch.querySelector("input")!;
-  const screensTools = el("div", "scenario-toggles");
-  screensTools.append(screensToggle.element, screensSearch);
+  screensField.value = screensQuery;
+  const screensTools = el("div", "app-evidence-screen-tools");
+  screensTools.append(screensSearch, screensToggle.element);
 
   async function loadScreens(): Promise<void> {
     const generation = ++screensGeneration;
@@ -471,54 +562,97 @@ export function createAppKnowledgePage(
       doorsOut.set(edge.fromScreenId, (doorsOut.get(edge.fromScreenId) ?? 0) + 1);
       doorsIn.set(edge.toScreenId, (doorsIn.get(edge.toScreenId) ?? 0) + 1);
     }
-    const table = el("div", "run-table screens-table");
-    const head = el("div", "run-row run-row-head screen-row");
-    ["Screen", "Purpose", "Doors out", "Doors in", "Confidence", "Last seen"].forEach((label) => head.append(el("span", undefined, label)));
-    table.append(head);
-    const rows = [...model.screens].sort((a, b) => (doorsOut.get(b.screenId) ?? 0) - (doorsOut.get(a.screenId) ?? 0) || a.label.localeCompare(b.label));
-    const rowFor = new Map<string, HTMLElement>();
+    const rows = [...model.screens].sort((a, b) => a.label.localeCompare(b.label) || a.purpose.localeCompare(b.purpose) || a.screenId.localeCompare(b.screenId));
+    const picked = new Map<string, HTMLButtonElement>();
+    const layout = el("div", "app-evidence-screen-layout");
+    const list = el("ul", "app-evidence-screen-list");
+    const pane = el("section", "app-evidence-screen-pane");
+    pane.id = "app-evidence-selected-screen";
+    pane.setAttribute("aria-label", "Selected screen");
+    const paneTitle = el("h3", "card-title");
+    paneTitle.tabIndex = -1;
+    const summary = el("p", "muted app-evidence-count");
+    summary.setAttribute("role", "status");
+    let lastPreview: string | null = null;
+    const showPreview = (screen: AtlasScreen): void => {
+      for (const [id, button] of picked) button.setAttribute("aria-pressed", String(id === screen.screenId));
+      if (lastPreview === screen.screenId) return;
+      lastPreview = screen.screenId;
+      paneTitle.textContent = screen.label;
+      const titleBar = el("div", "app-evidence-screen-title");
+      titleBar.append(paneTitle);
+      if (screen.risk.danger) titleBar.append(chip("Guarded", "warning"));
+      const fingerprint = el("p", "muted app-evidence-screen-fingerprint", roomLabel(screen.screenId));
+      const purpose = el("p", "app-evidence-screen-purpose", screen.purpose || "Purpose not recorded");
+      const observation = screenSeen(screen.lastObservedAt);
+      const refreshed = el("p", "muted app-evidence-screen-seen", observation ? `Seen ${observation}` : "Last seen not recorded");
+      const preview = el("div", "app-evidence-screen-preview");
+      const glyph = el("span", "app-evidence-preview-glyph");
+      glyph.append(icon("map"));
+      preview.append(glyph, el("strong", undefined, "No recorded image"), el("p", "muted", "Only map details are available for this screen."));
+      const actions = el("div", "app-evidence-screen-actions");
+      const locate = actionButton("Locate on map", { icon: "map", variant: "primary" });
+      locate.addEventListener("click", () => {
+        screenView.selected[screensPersona] = screen.screenId;
+        screenView.returnFocus = screen.screenId;
+        showMap([screen.screenId]);
+      });
+      actions.append(locate);
+      const facts = el("dl", "app-evidence-screen-facts");
+      const confidence = Number.isFinite(screen.confidence) && screen.confidence > 0 ? `${Math.round(screen.confidence * 100)}%` : "Not reported";
+      for (const [label, value] of [
+        ["Incoming doors", String(doorsIn.get(screen.screenId) ?? 0)],
+        ["Outgoing doors", String(doorsOut.get(screen.screenId) ?? 0)],
+        ["Map confidence", confidence],
+      ]) {
+        const fact = el("div");
+        fact.append(el("dt", "muted", label), el("dd", undefined, value));
+        facts.append(fact);
+      }
+      setChildren(pane, titleBar, fingerprint, purpose, refreshed, preview, actions, supporting("Map details", facts));
+    };
     for (const screen of rows) {
-      const row = el("button", "run-row screen-row");
+      const item = el("li");
+      const row = el("button", "app-evidence-screen-select");
       row.type = "button";
       row.dataset.screenId = screen.screenId;
-      const name = el("span", "run-goal");
-      name.append(el("span", "run-goal-text", screen.label), el("span", "run-sub", roomLabel(screen.screenId)));
-      if (screen.risk.danger) name.append(chip("Guarded", "warning"));
-      const confidence = Math.round((Number.isFinite(screen.confidence) ? screen.confidence : 0) * 100);
-      const fact = (label: string, value: string, style?: string): HTMLElement => {
-        const node = el("span", "v4-screen-fact");
-        node.append(el("span", "v4-screen-fact-label", label), el("span", style, value));
-        return node;
-      };
-      row.append(
-        name,
-        fact("Purpose", screen.purpose || "—"),
-        fact("Doors out", String(doorsOut.get(screen.screenId) ?? 0)),
-        fact("Doors in", String(doorsIn.get(screen.screenId) ?? 0)),
-        fact("Confidence", `${confidence}%`, confidence < 50 ? "text-danger" : undefined),
-        fact("Last seen", screen.lastObservedAt ? relativeTime(Date.parse(screen.lastObservedAt)) : "—", "muted"),
-      );
-      row.addEventListener("click", () => showMap([screen.screenId]));
-      rowFor.set(screen.screenId, row);
-      table.append(row);
+      row.setAttribute("aria-controls", pane.id);
+      row.setAttribute("aria-pressed", "false");
+      const words = el("span", "app-evidence-words");
+      words.append(el("strong", undefined, screen.label), el("span", "muted", screen.purpose || roomLabel(screen.screenId)));
+      row.append(icon("map"), words, icon("chevron"));
+      row.addEventListener("click", () => {
+        screenView.selected[screensPersona] = screen.screenId;
+        showPreview(screen);
+        const layoutWidth = layout.getBoundingClientRect?.().width;
+        if ((layoutWidth && layoutWidth <= 560) || (typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches)) {
+          paneTitle.focus?.();
+        }
+      });
+      picked.set(screen.screenId, row);
+      item.append(row);
+      list.append(item);
     }
-    const summary = el("p", "muted knowledge-note");
-    summary.setAttribute("role", "status");
     const noMatches = emptyState({ icon: "search", title: "No screens match" });
+    layout.append(list, pane);
     applyScreenFilter = (value) => {
       const q = value.trim().toLowerCase();
-      let hits = 0;
-      for (const screen of rows) {
-        const hit = !q || `${screen.label} ${screen.purpose ?? ""} ${roomLabel(screen.screenId)}`.toLowerCase().includes(q);
-        rowFor.get(screen.screenId)!.hidden = !hit;
-        if (hit) hits++;
-      }
-      summary.textContent = q ? `${hits} of ${rows.length} screens` : `${rows.length} screens · ${model.edges.length} doors`;
-      table.hidden = hits === 0;
-      noMatches.hidden = hits !== 0;
+      const matches = rows.filter((screen) => !q || `${screen.label} ${screen.purpose ?? ""} ${roomLabel(screen.screenId)}`.toLowerCase().includes(q));
+      const visible = new Set(matches.map((screen) => screen.screenId));
+      for (const [id, row] of picked) row.parentElement!.hidden = !visible.has(id);
+      summary.textContent = q ? `${matches.length} of ${rows.length} screens` : `${rows.length} ${rows.length === 1 ? "screen" : "screens"}`;
+      layout.hidden = !matches.length;
+      noMatches.hidden = !!matches.length;
+      const current = matches.find((screen) => screen.screenId === screenView.selected[screensPersona]) ?? matches[0];
+      if (current) showPreview(current);
     };
-    setChildren(screensResults, summary, table, noMatches);
+    setChildren(screensResults, summary, layout, noMatches);
     applyScreenFilter(screensQuery);
+    if (screenView.returnFocus) {
+      const row = picked.get(screenView.returnFocus);
+      if (row && !row.parentElement?.hidden) row.focus?.();
+      screenView.returnFocus = undefined;
+    }
   }
 
   async function loadRuns(): Promise<void> {

@@ -25,19 +25,19 @@ export function deviceGate(ctx: GlassContext): HTMLElement | null {
   }
   const device = ctx.device;
   if (!device) {
-    const retry = actionButton("Open Devices", { icon: "plug", variant: "primary" });
-    retry.addEventListener("click", () => ctx.navigate({ name: "devices" }));
+    const retry = actionButton("Find phones", { icon: "plug", variant: "primary" });
+    retry.addEventListener("click", () => ctx.navigate({ name: "devices", manage: true }));
     return emptyState({
       icon: "phone",
       title: "No phone connected",
-      body: "Open Devices to look for your phone and see the connection steps.",
+      body: "Look for your phone and open the connection steps.",
       action: retry,
     });
   }
   const readiness = deviceReadiness(device);
   if (readiness.ready) return null;
-  const toDevices = actionButton(readiness.reason === "unpaired" ? "Connect this phone" : "Open Devices", { icon: "plug", variant: "primary" });
-  toDevices.addEventListener("click", () => ctx.navigate({ name: "devices" }));
+  const toDevices = actionButton(readiness.reason === "unpaired" ? "Connect this phone" : "Manage this phone", { icon: "plug", variant: "primary" });
+  toDevices.addEventListener("click", () => ctx.navigate({ name: "devices", manage: true, deviceId: device.id }));
   return emptyState({
     icon: "alert",
     tone: readiness.reason === "disconnected" ? "danger" : "warning",

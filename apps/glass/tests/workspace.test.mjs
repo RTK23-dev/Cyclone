@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { installMiniDom } from "./helpers/mini-dom.mjs";
-import { fakeGateway, flush } from "./helpers/fakeGateway.mjs";
+import { fakeGateway, flush, json } from "./helpers/fakeGateway.mjs";
 import { GatewayClient } from "../.test-dist/services/gateway.js";
 import { GlassApp } from "../.test-dist/app.js";
 import { modeOf, parseRoute, routeHref } from "../.test-dist/core/router.js";
@@ -10,6 +10,7 @@ import {
   parseBlock, parsePage, searchDirectory, splitSpans, textBefore, textLength,
   mergeBlocks,
 } from "../.test-dist/services/pages.js";
+import { createWorkspaceSidebar } from "../.test-dist/workspace/sidebar.js";
 import { workspaceBus } from "../.test-dist/workspace/directory.js";
 import { createEditor } from "../.test-dist/workspace/editor.js";
 import { createPlanView } from "../.test-dist/workspace/plan.js";
@@ -160,7 +161,8 @@ test("the page tree nests pages, opens a new page, renames and moves to the tras
     rows()[0].querySelector(".ws-caret").click();
     assert.equal(rows().length, 2);
     assert.equal(rows()[1].getAttribute("style") ?? rows()[1].style["--depth"], "1");
-    rows()[0].querySelector(".ws-page-add").click();
+    rows()[0].querySelector(".ws-page-more").click();
+    root.querySelector(".ws-menu").querySelectorAll("button").find((b) => b.textContent === "Add a page inside").click();
     await flush();
     assert.deepEqual(created[0], { parentId: PAGE });
     assert.equal(location.hash, "#/command/page/pg_new0000001");
@@ -179,6 +181,49 @@ test("the page tree nests pages, opens a new page, renames and moves to the tras
   } finally {
     app.stop();
   }
+});
+
+test("the Pages panel keeps an exact active duplicate, ignores metadata-only changes, and distinguishes outage from empty", async () => {
+  installMiniDom();
+  let outage = true, updated = 1, empty = false;
+  const gateway = fakeGateway({ ...DIRECTORY_ROUTES,
+    "GET /v1/cc/pages": () => outage ? json({ detail: "Not available" }, 503) : {
+      pages: empty ? [] : [meta(PAGE, "Same name", null, { updatedAt: updated }), meta("pg_replies0001", "Same name", PAGE)],
+    },
+  });
+  const { ctx } = ctxWith(gateway.fetch);
+  const host = document.createElement("div");
+  const sidebar = createWorkspaceSidebar(() => ctx, document.createElement("span"), host);
+  host.append(sidebar.element);
+  const panel = sidebar.element.querySelector(".ws-tree");
+  try {
+    await flush();
+    assert.match(panel.textContent, /Pages unavailable/);
+    assert.doesNotMatch(panel.textContent, /Add your first page/);
+    outage = false;
+    sidebar.setRoute({ name: "command", tab: "page", pageId: "pg_replies0001" });
+    await flush();
+    const links = () => panel.querySelectorAll(".ws-page-link");
+    assert.equal(links().length, 2);
+    assert.equal(links()[0].getAttribute("aria-current"), null);
+    assert.equal(links()[1].getAttribute("aria-current"), "page");
+    const child = links()[1];
+    updated++;
+    workspaceBus.pagesChanged();
+    await flush();
+    assert.equal(links()[1], child, "a change to page content metadata does not replace the navigation link");
+    outage = true;
+    workspaceBus.pagesChanged();
+    await flush();
+    assert.match(panel.textContent, /Pages may be out of date/);
+    assert.equal(links()[1].getAttribute("aria-current"), "page");
+    outage = false;
+    empty = true;
+    panel.querySelector(".ws-pages-retry").click();
+    await flush();
+    assert.match(panel.textContent, /Add your first page/);
+    assert.doesNotMatch(panel.textContent, /out of date/);
+  } finally { sidebar.destroy(); }
 });
 
 // ------------------------------------------------------------------------------------------------ the editor
@@ -417,9 +462,17 @@ test("home: templates start a page, and what is waiting, running and next is lis
   const home = createWorkspaceHome(ctx, () => new Date(2026, 8, 28, 9, 0));
   try {
     await flush();
-    assert.match(home.element.textContent, /Workspace/);
-    assert.match(home.element.textContent, /Waiting for you · 1/);
+    assert.match(home.element.textContent, /Good morning/);
+    assert.match(home.element.querySelector(".gw-hero-line").textContent, /^Monday, 28 September|^Monday, September 28/);
+    assert.match(home.element.textContent, /Needs you/);
+    assert.equal(home.element.querySelector(".gw-needs .gw-count").textContent, "1");
+    assert.match(home.element.querySelector(".gw-hero-line").textContent, /1 waiting for you/);
     assert.match(home.element.textContent, /in 40 min · Every hour/);
+    // Approvals are only shown: every link goes to the Approvals tab, and there is no approve or send button here.
+    const needs = home.element.querySelector(".gw-needs");
+    assert.ok([...needs.querySelectorAll("a")].every((a) => a.href === "#/command/approvals"));
+    assert.equal(needs.querySelectorAll("button").length, 0);
+    assert.doesNotMatch(needs.textContent, /Approve|Send now/);
     home.element.querySelectorAll(".ws-template").find((b) => /Weekly plan/.test(b.textContent)).click();
     await flush();
     assert.deepEqual(made[0], { template: "weekly" });

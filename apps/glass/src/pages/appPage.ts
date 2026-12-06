@@ -3,6 +3,7 @@
  * commanded on the phone (`mapping.*`) with the board following `atlas.diff`. Glass decides nothing: it shows the
  * phone's map and forwards the developer's Start / Pause / Stop.
  */
+import { appIdentityIcon } from "../ui/appIdentity.js";
 import type { GlassContext } from "../app.js";
 import { routeHref, type Route } from "../core/router.js";
 import { toMapsDocument } from "../maps/atlasDocument.js";
@@ -50,7 +51,7 @@ export interface AppPageDeps {
 export function createAppPage(ctx: GlassContext, route: Extract<Route, { name: "app" }>, deps: AppPageDeps = {}): GlassPage {
   const placeId = route.placeId;
   const element = el("div", "page page-app");
-  const back = link("", "#/apps", "back-link");
+  const back = link("", ctx.appsBackHref ?? "#/apps", "back-link");
   back.append(icon("back"), el("span", undefined, "Apps"));
   element.append(back);
 
@@ -198,7 +199,7 @@ export function createAppPage(ctx: GlassContext, route: Extract<Route, { name: "
 
   const renderHeader = (): void => {
     const title = el("div", "app-title-row");
-    const avatar = el("span", `app-avatar lg${placeId.startsWith("chrome:") ? " web" : ""}`, ((app?.label ?? placeId.split(":")[1] ?? "?")[0] ?? "?").toUpperCase());
+    const avatar = appIdentityIcon(placeId, "header");
     const names = el("div", "app-names");
     names.append(el("h1", "page-title", app?.label ?? placeId.slice(placeId.indexOf(":") + 1)));
     names.append(el("p", "page-subtitle", app?.kind === "chrome-origin" ? `Web place · ${app.origin ?? ""}` : app?.packageName ?? placeId));

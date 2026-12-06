@@ -93,6 +93,12 @@ class RunPresentationTest {
         val modes = File(root, "mind/modes/CycloneModes.kt").readText()
         assertTrue("a cancel window speaks", "loud = true" in modes)
         assertTrue("an answer is the whisper's words", "ending = true to route.answer" in modes)
+        val instant = modes.substringAfter("Mode.INSTANT -> {").substringBefore("} catch (error: Exception)")
+        assertFalse("Instant work must not enter the legacy overlay", "missionWorking(" in instant)
+        assertFalse("Instant results must not enter the legacy overlay", "missionFinished(" in instant)
+        assertTrue("only a verified, current Instant result emits the digit ripple",
+            "if (outcome.done && outcome.verified && !running.stopped && current === running)" in instant &&
+                "TraceFieldRuntime.instantVerified()" in instant)
         val missions = File(root, "mind/mission/MindMissions.kt").readText()
         assertTrue("Flash starts folded", "fold = run.flash" in missions)
         assertTrue("Flash grows into the Mind's card", "missionGrow(run.taskId)" in missions)

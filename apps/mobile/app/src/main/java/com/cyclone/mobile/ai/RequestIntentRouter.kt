@@ -140,6 +140,14 @@ object RequestIntentRouter {
             )
         }
 
+        if (!hasAttachment && com.cyclone.mobile.mind.local.LocalInstantPlan.isNativeRequest(clean)) {
+            return phone(
+                confidence = RequestIntentConfidence.HIGH,
+                reason = "The request asks for a supported native phone action.",
+                hasAttachment = false,
+            )
+        }
+
         liveAndroidState.firstOrNull { it.containsMatchIn(normalized) }?.let {
             return phone(
                 confidence = RequestIntentConfidence.HIGH,

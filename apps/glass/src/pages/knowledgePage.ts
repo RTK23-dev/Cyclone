@@ -16,8 +16,8 @@ import type { GlassPage } from "./page.js";
 export function createKnowledgePage(ctx: GlassContext): GlassPage {
   const element = el("div", "page page-knowledge-home");
   const refresh = actionButton("Refresh", { icon: "refresh" });
-  element.append(pageHeader("Knowledge", "What Cyclone on the phone knows beyond maps. Secrets show only whether they are set.", [refresh]));
   const gate = deviceGate(ctx);
+  element.append(pageHeader("Knowledge", "What Cyclone on the phone knows beyond maps. Secrets show only whether they are set.", gate || !ctx.device ? [] : [refresh]));
   if (gate || !ctx.device) {
     element.append(gate ?? el("div"));
     return { element, destroy() {} };

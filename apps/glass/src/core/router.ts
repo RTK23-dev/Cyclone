@@ -21,13 +21,14 @@ function boundedAppsQuery(query: string): string {
 
 export type Route =
   | { name: "home" }
-  | { name: "command"; tab: CommandTab | WorkspaceTab; pageId?: string; view?: "map" | "activity" | "install" }
+  | { name: "command"; tab: CommandTab | WorkspaceTab; pageId?: string; accountApp?: string; view?: "map" | "activity" | "install" }
   | AppsRoute
   | { name: "app"; placeId: string; tab: AppTab; route?: string[]; runId?: string; runDeviceId?: string; skill?: string }
   | { name: "runs" }
   | { name: "run"; runId: string; deviceId?: string }
-  | { name: "phone" }
-  | { name: "devices" }
+  | { name: "phone"; deviceId?: string }
+  | { name: "devices"; manage?: true; deviceId?: string }
+  | { name: "cloudPhones" }
   | { name: "knowledge" }
   | { name: "lab"; experimentId?: string }
   | { name: "market" }
@@ -78,6 +79,10 @@ export function parseRoute(hash: string): Route {
     return /^exp-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$/.test(id) ? { name: "lab", experimentId: id } : { name: "lab" };
   }
   if (parts[0] === "command") {
+    if (parts[1] === "accounts" && parts[2]) {
+      const accountApp = safeDecode(parts[2]);
+      if (/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/i.test(accountApp) && accountApp.length<=160) return {name:"command",tab:"accounts",accountApp};
+    }
     if (parts[1] === "page") {
       const pageId = safeDecode(parts[2] ?? "");
       return PAGE_ID.test(pageId) ? { name: "command", tab: "page", pageId } : { name: "command", tab: "home" };
@@ -103,10 +108,20 @@ export function parseRoute(hash: string): Route {
     };
   }
   if (parts[0] === "runs") return { name: "runs" };
-  if (parts[0] === "phone") return { name: "phone" };
+  if (parts[0] === "phone") {
+    const id = safeDecode(parts[1] ?? "");
+    return DEVICE_ID.test(id) ? { name: "phone", deviceId: id } : { name: "phone" };
+  }
   if (parts[0] === "settings") return { name: "settings" };
   if (parts[0] === "dev" && parts[1] === "cyber") return { name: "dev", view: "cyber" };
-  if (parts[0] === "devices") return { name: "devices" };
+  if (parts[0] === "devices") {
+    if (parts[1] === "cloud") return { name: "cloudPhones" };
+    if (parts[1] === "manage") {
+      const id = safeDecode(parts[2] ?? "");
+      return { name: "devices", manage: true, ...(DEVICE_ID.test(id) ? { deviceId: id } : {}) };
+    }
+    return { name: "devices" };
+  }
   if (parts[0] === "knowledge") return { name: "knowledge" };
   return DEFAULT_ROUTE;
 }
@@ -116,6 +131,7 @@ export function routeHref(route: Route): string {
     case "home":
       return "#/home";
     case "command":
+      if (route.tab === "accounts" && route.accountApp) return `#/command/accounts/${encodeURIComponent(route.accountApp)}`;
       if (route.tab === "ports" && route.view) return `#/command/ports/${route.view}`;
       return route.tab === "page" && route.pageId ? `#/command/page/${encodeURIComponent(route.pageId)}` : `#/command/${route.tab}`;
     case "apps": {
@@ -144,9 +160,11 @@ export function routeHref(route: Route): string {
     case "run":
       return `#/runs/${encodeURIComponent(route.runId)}${route.deviceId ? `?device=${encodeURIComponent(route.deviceId)}` : ""}`;
     case "phone":
-      return "#/phone";
+      return route.deviceId ? `#/phone/${encodeURIComponent(route.deviceId)}` : "#/phone";
     case "devices":
-      return "#/devices";
+      return route.manage ? `#/devices/manage${route.deviceId ? "/" + encodeURIComponent(route.deviceId) : ""}` : "#/devices";
+    case "cloudPhones":
+      return "#/devices/cloud";
     case "knowledge":
       return "#/knowledge";
     case "lab":
@@ -178,6 +196,7 @@ export function isCommandTab(tab: string): tab is CommandTab {
 /** Sidebar section that owns a route. */
 export function sectionOf(route: Route): "home" | "command" | "apps" | "runs" | "phone" | "devices" | "knowledge" | "lab" | "market" | "remote" | "attach" | "settings" {
   if (route.name === "app") return "apps";
+  if (route.name === "phone" || route.name === "cloudPhones") return "devices";
   if (route.name === "run") return "runs";
   if (route.name === "dev") return "settings";
   return route.name;

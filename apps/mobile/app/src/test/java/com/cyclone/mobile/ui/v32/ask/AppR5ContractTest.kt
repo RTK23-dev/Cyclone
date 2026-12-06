@@ -29,7 +29,9 @@ class AppR5ContractTest {
         assertTrue(kit.indexOf("if (LocalAskWorld.current) {") in 0 until kit.indexOf("val backdrop = rememberLayerBackdrop()"))
         val page = v32("CycloneV39AiChatPage.kt")
         assertTrue(page.contains("val world = LocalAskWorld.current"))
-        assertTrue(page.contains("if (homeCanvas) AskGreetingPool(Modifier.matchParentSize())"))
+        assertFalse(page.contains("AskGreetingPool("))
+        val shade = world.indexOf("if (aiStage) AskStageShade(Modifier.matchParentSize(), customVideo = stageVideo != null)")
+        assertTrue(shade in 0 until world.indexOf("            content()", startIndex = shade.coerceAtLeast(0)))
         // The teal theme draws no canvas under the glass world.
         val theme = v32("CycloneV32DesignSystem.kt").substringAfter("if (glass) {").substringBefore("return")
         assertFalse(theme.contains("TealMatrixBackdrop"))
@@ -56,18 +58,17 @@ class AppR5ContractTest {
         assertTrue(ask("AskGlassKit.kt").contains(".askGlass(24.dp, shineOffset = shineOffset)"))
     }
 
-    @Test fun liteSharesOneBlurAndDropsLensAndShadowOnContentOnly() {
+    @Test fun contentCardsPaintWithoutSamplingInEitherQuality() {
         val glass = ask("SmokedGlass.kt")
-        assertTrue(glass.contains("val lite = quality == GlassQuality.LITE && !chrome"))
-        assertTrue(glass.contains("val source = if (lite && blurred != null) blurred else backdrop"))
-        assertTrue(glass.contains("lite -> null"))
-        // The shine is its own layer, so it never re-runs the blur.
-        assertTrue(glass.contains("private fun Modifier.shineLayer("))
+        val start = glass.indexOf("    if (!chrome) {")
+        val end = glass.indexOf("    if (backdrop == null)", start)
+        val paint = glass.substring(start, end)
+        assertTrue(paint.contains("Brush.verticalGradient("))
+        assertTrue(paint.contains(".border("))
+        assertFalse(paint.contains("drawBackdrop("))
+        assertFalse(paint.contains("lens("))
+        assertTrue(glass.indexOf("return drawBackdrop(", end) > end)
         val world = ask("AskGlassWorld.kt")
-        assertTrue(world.contains("LocalAskBlurredBackdrop provides if (lite) shared else null"))
-        assertTrue(world.contains("effects = { blur(AskGlass.LITE_SHARED_BLUR_DP.dp.toPx()) }"))
-        // The shared blur is drawn before (under) the rain.
-        assertTrue(world.indexOf(".layerBackdrop(shared)") < world.indexOf("AskRainField("))
         val rain = ask("AskRain.kt")
         assertTrue(rain.contains("const val LITE_FRAME_NS = 50_000_000L"))
         assertTrue(rain.contains("if (AskMotion.holding(android.os.SystemClock.uptimeMillis())) return@withFrameNanos"))

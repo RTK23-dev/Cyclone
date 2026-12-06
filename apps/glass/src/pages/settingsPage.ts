@@ -26,8 +26,10 @@ export function createSettingsPage(ctx: GlassContext): GlassPage {
   });
   element.append(pageHeader("Settings", undefined, [refresh]));
 
-  const connection = card();
+  const connection = card("settings-connection");
   const connectionValues = el("div", "settings-connection-values");
+  connectionValues.setAttribute("role", "status");
+  connectionValues.setAttribute("aria-label", "PC gateway");
   connection.append(el("h2", "card-title", "This PC"), connectionValues);
 
   const tech = el("details", "v3-settings-technical");
@@ -47,10 +49,9 @@ export function createSettingsPage(ctx: GlassContext): GlassPage {
       assessed.map(({ device, readiness }) => [device.id, device.name, device.model, device.connectionLabel, device.mobileVersion, device.state, device.sessionReady, readiness.ready, readiness.ready ? "" : readiness.reason])]);
     if (signature === lastRead) return;
     lastRead = signature;
-    setChildren(connectionValues, keyValue([
-      ["Gateway", current.devicesError ? chip(current.devicesError.code === "SESSION_EXPIRED" ? "Session ended" : "Not answering", "danger") : chip("Connected", "success")],
-      ["Intelligence", "None in Glass. Cyclone Mobile runs every decision."],
-    ]));
+    setChildren(connectionValues, current.devicesError
+      ? chip(current.devicesError.code === "SESSION_EXPIRED" ? "Session ended" : "Gateway not answering", "danger")
+      : chip("Gateway connected", "success"));
     setChildren(techValues, keyValue([
       ["Glass", current.version],
       ["Served from", current.client.baseUrl || "this PC (127.0.0.1)"],

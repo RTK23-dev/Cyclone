@@ -1,0 +1,28 @@
+.v6-skip { position:fixed; z-index:200; inset-block-start:var(--space-3); inset-inline-start:var(--space-3); transform:translateY(-200%); padding:var(--space-3) var(--space-4); background:var(--surface); color:var(--text); border:2px solid var(--accent); border-radius:var(--radius-md); }
+.v6-skip:focus { transform:none; }
+.v6-account-pc .pa [hidden] { display:none !important; }
+/* One cobalt field under the work surface; reading planes and contrast tokens remain unchanged. */
+:root[data-theme="dark"] .workbench-app { background:radial-gradient(ellipse at 68% -12%, #194b9e 0%, #142e62 35%, var(--bg) 67%); }
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]) .workbench-app { background:radial-gradient(ellipse at 68% -12%, #194b9e 0%, #142e62 35%, var(--bg) 67%); }
+}
+@media (forced-colors:active), (prefers-reduced-transparency:reduce) {
+  .workbench-app { background:var(--bg) !important; }
+}
+@media(max-width:485px) {
+  .workbench-app .workbench-toolbar .workbench-trailing { flex:1 1 100%; }
+  .workbench-app .workbench-toolbar .workbench-picker { flex:1 1 6rem; }
+  .workbench-app .workbench-toolbar .workbench-picker .picker-select { flex:1 1 5rem; max-inline-size:min(100%, 12rem); }
+}
+
+.workbench-app .page-settings .settings-connection {
+  flex-direction:row;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:var(--space-2);
+}
+.workbench-app .page-settings .settings-connection .card-title { margin:0; }
+.workbench-app .ws-sidebar .brand-switch { column-gap:var(--space-2); }
+.workbench-app .ws-sidebar .brand-switch .brand-stack { flex-basis:36px; inline-size:36px; }

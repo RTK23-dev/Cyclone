@@ -1,0 +1,56 @@
+/* Outcome receipts use quiet Glass content surfaces; evidence opens on its exact run, never inside a duplicate timeline. */
+.v6-receipts, .v6-receipts-list, .v6-receipt { min-width: 0; display: grid; }
+.v6-receipts { gap: var(--space-4); }
+.v6-receipts-toolbar, .v6-receipt-head, .v6-receipt-context, .v6-receipt-actions {
+  display: flex; align-items: center; flex-wrap: wrap; min-width: 0;
+}
+.v6-receipts-toolbar[hidden] { display: none; }
+.v6-receipts-toolbar { gap: var(--space-2) var(--space-4); justify-content: space-between; }
+.v6-receipts-toolbar .segmented { max-width: 100%; }
+.v6-receipts-count { color: var(--text-muted); font-size: var(--text-xs); }
+.v6-receipts-list { gap: var(--space-3); }
+.v6-receipt {
+  gap: var(--space-2);
+  background: var(--phone-stage, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: clamp(14px, 2.4vw, 23px);
+  overflow-wrap: anywhere;
+}
+.v6-receipt-head { gap: var(--space-2) var(--space-3); }
+.v6-receipt-context { gap: var(--space-2); color: var(--text-muted); font-size: var(--text-xs); }
+.v6-receipt-context svg, .v6-run-source svg { width: 15px; height: 15px; flex: 0 0 15px; }
+.v6-receipt-context time { color: var(--text-faint); }
+.v6-receipt-context time::before { content: "·"; padding-inline-end: var(--space-2); }
+.v6-receipt-title { margin: 0; font-size: clamp(1.05rem, 1.75vw, 1.3rem); letter-spacing: -.025em; }
+.v6-receipt-summary, .v6-receipt-cause { margin: 0; max-width: 75ch; }
+.v6-receipt-cause { color: var(--text-muted); font-size: var(--text-sm); }
+.v6-receipt-actions { gap: var(--space-2) var(--space-4); justify-content: space-between; }
+.v6-receipt-evidence {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px;
+  color: var(--accent-text); text-underline-offset: .22em; text-decoration: underline;
+  font-size: var(--text-sm); font-weight: 650;
+}
+.v6-receipt-evidence svg { width: 15px; height: 15px; }
+.v6-receipt-unlinked, .v6-receipt-cost { color: var(--text-muted); font-size: var(--text-xs); }
+.v6-receipt-cost { font-variant-numeric: tabular-nums; }
+.v6-receipt-details { border-block-start: 1px solid var(--border); }
+.v6-receipt-details summary { width: fit-content; min-height: 38px; align-content: center; }
+.v6-receipt-details p { margin: 0; font-size: var(--text-xs); }
+.v6-run-source { display: inline-flex; align-items: center; gap: var(--space-2); }
+.workbench-app .v6-run-receipt .step-detail {
+  border-color: color-mix(in srgb, var(--border) 70%, var(--accent-text));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 9%, transparent);
+}
+.workbench-app .v6-run-receipt .run-step-outcome {
+  margin-block: 0 var(--space-3); color: var(--text); font-size: var(--text-md); line-height: 1.5;
+}
+@supports (corner-shape: squircle) { .v6-receipt { corner-shape: squircle; } }
+@media (max-width: 580px) {
+  .v6-receipt { border-radius: 16px; }
+  .v6-receipt-actions > * { min-width: 0; }
+}
+@media (forced-colors: active) {
+  .v6-receipt, .v6-receipt-details { border-color: CanvasText; }
+  .v6-receipt-evidence { color: LinkText; text-decoration: underline; }
+}

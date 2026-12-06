@@ -1,0 +1,49 @@
+/* V6 uses a single chevron for native single-selects. Keep native menus,
+   keyboards, labels and listboxes. A CSS shorthand must not drop the glyph. */
+:root {
+  --v6-control-glyph-size:1rem;
+  --v6-control-glyph-inset:.65rem;
+  --v6-control-trailing-space:2.05rem;
+  --v6-menu-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ced9f3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --v6-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+/* Glass ships a dark chrome even when the OS asks for light. Do not select dark ink from the OS alone. */
+.workbench-app select:not([multiple]):is(:not([size]),[size="1"]) {
+  appearance:none;
+  background-image:var(--v6-menu-chevron);
+  background-repeat:no-repeat;
+  background-position:right var(--v6-control-glyph-inset) center;
+  background-size:var(--v6-control-glyph-size) var(--v6-control-glyph-size);
+  padding-inline-end:var(--v6-control-trailing-space);
+  text-overflow:ellipsis;
+}
+.workbench-app select:not([multiple]):is(:not([size]),[size="1"]):dir(rtl) { background-position:left var(--v6-control-glyph-inset) center; }
+/* Native details remain semantic. Buttons and disclosures share the same optical trailing edge. */
+.workbench-app details > summary {
+  position:relative;
+  list-style:none;
+  align-content:center;
+  padding-inline-end:var(--v6-control-trailing-space);
+}
+.workbench-app details > summary::-webkit-details-marker { display:none; }
+.workbench-app details > summary::marker { content:""; }
+.workbench-app details > summary::after {
+  content:"";
+  inline-size:var(--v6-control-glyph-size); block-size:var(--v6-control-glyph-size);
+  position:absolute; inset-inline-end:var(--v6-control-glyph-inset); inset-block-start:50%;
+  transform:translateY(-50%);
+  color:var(--text-muted);
+  background:currentColor;
+  mask:var(--v6-chevron-mask) center / contain no-repeat;
+  pointer-events:none;
+}
+.workbench-app details[open] > summary::after { transform:translateY(-50%) rotate(180deg); }
+.workbench-app :is(select, summary, .fleet-nav-toggle):focus-visible {
+  outline:2px solid var(--workbench-focus);
+  outline-offset:2px;
+}
+@media (forced-colors:active) {
+  .workbench-app select:not([multiple]):is(:not([size]),[size="1"]) { appearance:auto; background-image:none; padding-inline-end:revert; }
+  .workbench-app details > summary::after { forced-color-adjust:none; background:ButtonText; }
+  .workbench-app :is(select, summary, .fleet-nav-toggle):focus-visible { outline-color:Highlight; }
+}

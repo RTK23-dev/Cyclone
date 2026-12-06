@@ -4,8 +4,6 @@
 .workbench-app .page-phone .v3-phone-jump { display: none; }
 .v3-run-history { display: grid; min-width: 0; gap: 10px; }
 .v3-run-library-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.workbench-app .page-run .run-outcome { border-inline-start: 3px solid var(--border-strong); }
-.workbench-app .page-run .run-outcome.cause-success { border-inline-start-color: var(--success); }
 .workbench-app .page-run .run-outcome :is(.v3-kicker,.cause-detail) { margin: 0; }
 @media (max-width: 860px) {
   .workbench-app .page-phone .v3-phone-jump { display: flex; }
@@ -38,7 +36,7 @@
 .v3-home-diagnostics[open] > .card { margin-block: 0 12px; }
 .monitor-inspector .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .v3-lab-builder { margin-block-start: 4px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 14px; }
-.v3-app-view-intro { display: flex; flex-wrap: wrap; align-items: baseline; padding: 13px 16px; gap: 6px 12px; border-inline-start: 2px solid var(--border-strong); }
+.v3-app-view-intro { display: flex; flex-wrap: wrap; align-items: baseline; padding: 13px 16px; gap: 6px 12px;  }
 .v3-app-view-intro > * { margin: 0; }
 .market-feature-reason { font-size: .79rem; line-height: 1.35; color: var(--text-muted); overflow-wrap: anywhere; }
 .workbench-app .v3-disclosure-label:focus-visible { outline: 2px solid var(--workbench-focus); outline-offset: 3px; }

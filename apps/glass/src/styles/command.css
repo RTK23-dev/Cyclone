@@ -38,7 +38,7 @@
 .cc-table td .btn { padding: var(--space-1) var(--space-2); }
 
 .cc-approvals { display: grid; gap: var(--space-3); }
-.cc-approval { display: grid; gap: var(--space-2); border-left: 3px solid var(--warning); }
+.cc-approval { display: grid; gap: var(--space-2);  }
 .cc-approval-text { margin: 0; font-size: var(--text-md); }
 .cc-send {
   display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: 0;
@@ -60,10 +60,9 @@
   padding: var(--space-3) var(--space-4); background: var(--surface-muted); border: 1px dashed var(--border-strong);
   border-radius: var(--radius-md);
 }
-.vault-stepup { border-left: 3px solid var(--accent); max-width: 520px; }
+.vault-stepup {  max-width: 520px; }
 .vault-secret .vault-mask { font-family: var(--font-mono); font-size: var(--text-sm); word-break: break-all; }
 .vault-health .chip { font-size: var(--text-xs); }
-.vault-editor { border-left: 3px solid var(--accent); }
 
 /* Plan 33 (C2): phones and sealed delivery. */
 .vault-phone { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
@@ -80,7 +79,7 @@
 .cc-tool .cc-sub { flex-basis: 100%; margin-left: 26px; }
 .cc-make { margin: var(--space-3) 0; display: grid; gap: var(--space-2); }
 .cc-make-panel:empty { display: none; }
-.cc-make-panel { border-left: 3px solid var(--accent); padding-left: var(--space-3); display: grid; gap: var(--space-2); }
+.cc-make-panel {  padding-left: var(--space-3); display: grid; gap: var(--space-2); }
 .cc-artifact { flex-wrap: wrap; }
 
 /* Plan 34: connect any MCP. */
@@ -88,7 +87,7 @@
 .cc-probe { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 .cc-probe-ok { color: var(--text); }
 .cc-probe-no { color: var(--text-muted); }
-.cc-setup { display: grid; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--accent); background: var(--surface-muted); border-radius: var(--radius-md); }
+.cc-setup { display: grid; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-3) var(--space-4);  background: var(--surface-muted); border-radius: var(--radius-md); }
 .cc-command { display: block; font-family: var(--font-mono); font-size: var(--text-sm); word-break: break-all; padding: var(--space-2) var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .cc-strong { font-weight: 600; }
 .cc-log, .cc-result { font-family: var(--font-mono); font-size: var(--text-xs); white-space: pre-wrap; word-break: break-all; max-height: 240px; overflow: auto; margin: 0; }
@@ -219,9 +218,7 @@
 .hl-calm { margin: 0; }
 .hl-alert-card { display: grid; gap: var(--space-2); }
 .hl-alert { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) 0 var(--space-2) var(--space-3);
-  border-left: 3px solid var(--text-muted); }
-.hl-alert-critical { border-left-color: var(--danger); }
-.hl-alert-warning { border-left-color: var(--warning); }
+   }
 .hl-alert.hl-seen { opacity: 0.75; }
 .hl-alert-text { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 260px; }
 .hl-alert-side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

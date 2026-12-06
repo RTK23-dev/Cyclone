@@ -24,6 +24,7 @@ export interface AccountsView {
   element: HTMLElement;
   /** New accounts from the Command Center's poll. */
   refresh(): void;
+  openMapped(device: string, app: string): void;
   update(devices: GlassContext["devices"]): void;
   destroy(): void;
 }
@@ -442,6 +443,14 @@ export function createAccountsView(ctx: GlassContext, accounts: () => CcAccount[
 
   return {
     element,
+    openMapped(device, app) {
+      if (!devices.some(d => d.id === device)) return;
+      closeTable();
+      deviceId = device;
+      open = app;
+      showTable = true;
+      void load(true);
+    },
     refresh() {
       if (state !== "ready" || showTable) return;
       renderList();

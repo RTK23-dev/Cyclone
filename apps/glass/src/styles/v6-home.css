@@ -1,0 +1,88 @@
+/* V6 Monitor Home. One work surface, not a row of dashboards. */
+.workbench-app .page-home.v6-home {
+  gap: var(--space-4);
+  max-inline-size: 1050px;
+}
+.v6-home-activity {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.workbench-app .v6-home .home-attention[hidden],
+.workbench-app .v6-home .home-runs[hidden],
+.v6-home-notice:empty { display: none; }
+.workbench-app .v6-home .home-attention,
+.workbench-app .v6-home .home-runs { gap: var(--space-2); }
+.v6-home-feature {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: clamp(14px, 2.4vw, 22px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 16px);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 82%);
+}
+.v6-home-feature .card-title,
+.v6-home-feature > p { margin: 0; }
+.workbench-app .v6-home .v6-home-feature-link {
+  min-block-size: 48px;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.v6-home-feature-link > svg { flex: 0 0 1rem; color: var(--text-muted); }
+.v6-home-feature-link .device-name { font-size: clamp(1rem, 1.5vw, 1.25rem); }
+.workbench-app .v6-home :is(.device-name,.home-link strong,.home-link > .chip) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.workbench-app .v6-home .home-link > .chip { max-inline-size: min(45%, 15rem); }
+.workbench-app .v6-home .home-link > .device-names { flex: 1 1 5ch; min-inline-size: 0; }
+.workbench-app .v6-home .home-link:focus-visible,
+.v6-home-diagnostics > summary:focus-visible { outline-offset: -2px; }
+.workbench-app .v6-home .companion-shortcuts {
+  margin: 0;
+  padding: 0;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  max-inline-size: 34rem;
+  justify-items: stretch;
+}
+.workbench-app .v6-home .companion-shortcut {
+  min-block-size: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  font-weight: 550;
+}
+.workbench-app .v6-home .companion-shortcut-icon {
+  padding: 0;
+  inline-size: 22px;
+  block-size: 22px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.workbench-app .v6-home .companion-shortcut-icon svg { inline-size: 18px; block-size: 18px; }
+.v6-home-notice { margin: 0; font-size: var(--text-sm); }
+.v6-home-diagnostics { padding-block-start: var(--space-2); }
+.v6-home-diagnostics > .btn { margin: var(--space-3) 0 0; }
+.v6-home-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+.v6-home .v6-home-detail-grid .stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
+  gap: var(--space-2);
+}
+@media (forced-colors: active) {
+  .v6-home-feature { background: Canvas; border-color: ButtonText; }
+}
+
+@media (max-width: 560px) {
+  .workbench-app .v6-home .companion-shortcuts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

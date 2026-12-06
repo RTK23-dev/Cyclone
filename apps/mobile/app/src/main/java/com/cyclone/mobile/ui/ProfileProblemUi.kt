@@ -456,10 +456,14 @@ internal fun ProfileRoomCard(modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxWidth().askGlass(22.dp, shineOffset = 0.5f).clip(ContinuousRoundedRectangle(22.dp))
             .clickable(enabled = r != null, role = Role.Button, onClickLabel = "Open Room") { open = true }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text("Room", Modifier.weight(1f), color = AskGlass.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 when {
@@ -467,7 +471,7 @@ internal fun ProfileRoomCard(modifier: Modifier = Modifier) {
                     r.limit == null -> "${r.used} in use"
                     else -> "${r.used} of ${r.limit}"
                 },
-                color = if (full) AskGlass.Waiting else AskGlass.Muted, fontSize = 15.sp, maxLines = 1, softWrap = false,
+                color = if (full) AskGlass.Waiting else AskGlass.Muted, fontSize = 14.sp, maxLines = 1, softWrap = false,
             )
         }
         ProfileRoomMeter(r?.used ?: 0, r?.limit)

@@ -1,13 +1,12 @@
 /**
  * Ports (plan 48): the small pieces every Ports screen shares, so the page, the Add sheet and the plugin sheet look
- * and behave the same: monogram tiles, status pills, switches, port rows, the key card, the checks list, and the sheet
+ * and behave the same: identity tiles, status pills, switches, port rows, the key card, the checks list, and the sheet
  * (a modal or a side drawer) with Esc to close and focus kept inside.
  */
 import { copyText } from "../ui/clipboard.js";
 import { el, button, setChildren } from "../ui/dom.js";
 import { icon, type IconName } from "../ui/icons.js";
 import {
-  monogram,
   portAbout,
   portLabel,
   sensitivityLabel,
@@ -19,9 +18,16 @@ import {
   type ServedPort,
 } from "../services/ports.js";
 
-export function tile(name: string, title: string, size: "sm" | "md" | "lg" = "md"): HTMLElement {
-  const m = monogram(name, title);
-  const node = el("span", `pt-tile pt-tile-${size} pt-tile-c${m.tile}`, m.letters);
+const PLUGIN_GLYPH = new Map<string, IconName>([
+  ["run-logger", "list"], ["pc-images", "gallery"], ["pc-image-picker", "gallery"],
+  ["sms-codes", "key"], ["sms-relay", "key"],
+]);
+
+export function tile(name: string, size: "sm" | "md" | "lg" = "md"): HTMLElement {
+  const node = el("span", `pt-tile pt-tile-${size}`);
+  const glyph = PLUGIN_GLYPH.get(name) ?? "plug";
+  node.dataset.pluginIcon = glyph;
+  node.append(icon(glyph, "icon pt-tile-glyph"));
   node.setAttribute("aria-hidden", "true");
   return node;
 }
@@ -172,7 +178,10 @@ export function checksList(items: CheckItem[], options: { reveal?: boolean; open
   if (passed.length) {
     const fold = el("details", "pt-disclosure");
     if (!failed.length && options.open) fold.setAttribute("open", "");
-    fold.append(el("summary", undefined, failed.length ? `${passed.length} checks passed` : `All ${passed.length} checks passed`));
+    const summary = el("summary");
+    summary.append(icon("circleCheck", "icon pt-success-glyph"),
+      el("span", undefined, passed.length === 1 ? "1 check passed" : failed.length ? `${passed.length} checks passed` : `All ${passed.length} checks passed`));
+    fold.append(summary);
     const list = el("ol", "pt-checks");
     for (const c of passed) list.append(row("ok", checkLabel(c.name), ""));
     fold.append(list);

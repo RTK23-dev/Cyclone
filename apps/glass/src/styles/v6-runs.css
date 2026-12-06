@@ -1,0 +1,46 @@
+/* V6 Runs: hierarchy comes from section position and plain dividers, not a second glass layer. */
+.workbench-app .v6-runs .v6-runs-toolbar {
+  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: var(--space-2);
+}
+.workbench-app .v6-runs .v6-runs-toolbar .search { min-width: 0; width: 100%; }
+.workbench-app .v6-runs-toolbar .runs-more { width: auto; min-width: 0; border-radius: var(--radius-md); }
+.workbench-app .v6-runs-toolbar .runs-more[open] { grid-column: 1 / -1; }
+.workbench-app .v6-runs-toolbar .runs-more > .segmented { margin-block: 0 var(--space-2); width: fit-content; max-width: calc(100% - 20px); }
+.workbench-app .v6-runs-toolbar .run-workbench-filters { margin-block-end: var(--space-2); }
+.workbench-app .v6-runs .v6-runs-utility { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.workbench-app .v6-runs .runs-body { display: grid; gap: var(--space-4); }
+.workbench-app .v6-runs .v6-runs-lane { display: grid; gap: var(--space-2); min-width: 0; }
+.workbench-app .v6-runs .v6-runs-lane-title {
+  color: var(--text);
+  display: flex; align-items: baseline; gap: var(--space-2);
+  margin: 0; font-size: var(--text-md); font-weight: 650;
+}
+.workbench-app .v6-runs .v6-runs-lane-count { color: var(--text-faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.workbench-app .v6-runs .v6-runs-stale { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.workbench-app .v6-runs .run-row:not(.run-row-head) { border-top: 0; }
+.workbench-app .v6-runs .v4-global-run-item + .v4-global-run-item { border-block-start: 1px solid var(--border); }
+.workbench-app .v6-runs .run-row:focus-visible { outline-offset: -2px; }
+.workbench-app .v6-runs .run-goal-text { overflow-wrap: anywhere; }
+@media (max-width: 440px) {
+  .workbench-app .v6-runs .v6-runs-toolbar { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .workbench-app .v6-runs .v6-runs-toolbar .runs-more:not([open]) { justify-self: start; max-width: 100%; }
+}
+/* The Ask dock can make a desktop pane smaller without changing the viewport. */
+.workbench-app .v6-runs .runs-body { container: v6-run-list / inline-size; }
+@container v6-run-list (max-width: 720px) {
+  .workbench-app .v6-runs :is(.run-row-head, .run-why:not(.has-cause), .run-steps, .run-duration, .col-go) { display: none; }
+  .workbench-app .v6-runs .run-row:not(.run-row-head) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 4px var(--space-2);
+  }
+  .workbench-app .v6-runs .run-row .run-goal { grid-area: 1 / 1; }
+  .workbench-app .v6-runs .run-row .run-result { grid-area: 1 / 2; }
+  .workbench-app .v6-runs .run-row .run-why.has-cause { display: block; grid-area: 2 / 1; }
+  .workbench-app .v6-runs .run-row .run-when { display: block; grid-area: 2 / 2; font-size: var(--text-xs); text-align: end; }
+  .workbench-app .v6-runs .goal-row:not(.run-row-head) { grid-template-columns: minmax(0, 1fr) auto; }
+  .workbench-app .v6-runs .goal-row > :not(:first-child):not(:nth-child(4)) { display: none; }
+}
+.workbench-app .v6-runs .run-why.has-cause .chip { white-space: normal; overflow-wrap: anywhere; }

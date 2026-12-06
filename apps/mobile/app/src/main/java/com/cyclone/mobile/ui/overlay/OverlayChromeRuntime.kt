@@ -203,6 +203,16 @@ object OverlayChromeRuntime {
         }
     }
 
+    /** A call's cancel window may ask for attention, but must never become a Working/Done result. */
+    fun dismissInstantSafetyWindow(sessionId: String) = synchronized(lock) {
+        if (machine.snapshot().sessionId != sessionId || !RunPresentation.isInstant(sessionId) ||
+            machine.state() !in setOf(OverlayChromeState.WORKING, OverlayChromeState.LIVE)) return@synchronized
+        if (foregroundTaskId == sessionId) foregroundTaskId = null
+        machine.resetIdle()
+        mutableActivity.value = machine.state()
+        controller?.render(machine.snapshot())
+    }
+
     fun isAttached(): Boolean = synchronized(lock) { controller != null }
 
     fun snapshot(): OverlayChromeSnapshot = synchronized(lock) { machine.snapshot() }
@@ -511,6 +521,22 @@ object OverlayChromeRuntime {
         if (driving) {
             synchronized(lock) { pendingGateChallenge = null; approvedGateChallenge = null }
             return runAiRequest(request, null, onModes)
+        }
+        // Route typed requests before creating chrome; otherwise a genuine Instant action flashes
+        // the general analysis UI even if its own execution never opens an overlay.
+        if (com.cyclone.mobile.mind.mission.MindMissions.enabled(context)) {
+            synchronized(lock) {
+                if (machine.state() == OverlayChromeState.GATE) return handedOn()
+                if (machine.state() != OverlayChromeState.IDLE && !hasExecutingTask() && machine.snapshot().gateClass == null) {
+                    machine.resetIdle()
+                    mutableActivity.value = machine.state()
+                    controller?.render(machine.snapshot())
+                } else {
+                    machine.updateComposer("")
+                    controller?.render(machine.snapshot())
+                }
+            }
+            return runAiRequest(request, onModes = onModes)
         }
         val accepted = synchronized(lock) {
             pendingGateChallenge = null

@@ -259,15 +259,20 @@ object ModeRouter {
      * agreement with JEV is measured all the time.
      */
     fun route(text: String, world: GrammarWorld, facts: LocalFacts, speed: Speed, box: DecisionBox?, bar: Double,
-              phone: PhoneDecider? = null, triage: TypedBox? = null, engine: EngineDecider? = null): Route {
-        val route = decide(text, world, facts, speed, box, bar, phone, triage, engine)
+              phone: PhoneDecider? = null, triage: TypedBox? = null, engine: EngineDecider? = null,
+              local: ((String, GrammarWorld, Double) -> Route?)? = null): Route {
+        val route = decide(text, world, facts, speed, box, bar, phone, triage, engine, local)
         // Alpha 143: whoever decided, an Instant route must cover the whole request; the grammar's matches are exact.
         return if (route.by == Decider.GRAMMAR) route else Coverage.check(route, text, world)
     }
 
     private fun decide(text: String, world: GrammarWorld, facts: LocalFacts, speed: Speed, box: DecisionBox?, bar: Double,
-                       phone: PhoneDecider?, triage: TypedBox?, engine: EngineDecider?): Route {
+                       phone: PhoneDecider?, triage: TypedBox?, engine: EngineDecider?,
+                       local: ((String, GrammarWorld, Double) -> Route?)?): Route {
         if (speed == Speed.MIND) return Route(Mode.MIND, "Speed is set to Always Mind", by = Decider.SETTING, decision = guessOf(Mode.MIND))
+        if (local != null && com.cyclone.mobile.mind.local.LocalInstantPlan.explicitNegation(text)) {
+            return Route(Mode.IGNORE, "no action requested", by = Decider.RULES, decision = guessOf(Mode.IGNORE))
+        }
         stage0(text, world, facts)?.let { r ->
             return r.copy(by = if (r.mode == Mode.ANSWER) Decider.ANSWER else Decider.GRAMMAR, decision = guessOf(r.mode, r.command))
         }
@@ -281,6 +286,9 @@ object ModeRouter {
                 fromGuess(g, text, world)?.let { return it.copy(why = "you asked this before and it worked", by = Decider.PHONE, decision = g, decideMs = 0) }
             }
         }
+        // A proposal validated against the original request, before consulting legacy models.
+        val onDevice = runCatching { local?.invoke(text, world, bar) }.getOrNull()
+        if (onDevice != null && Coverage.check(onDevice, text, world).mode == Mode.INSTANT) return onDevice
         val candidates = world.labels + world.apps.map { it.first }
         val started = System.nanoTime()
         // The phone model never breaks routing: a failure is just no shadow.

@@ -202,6 +202,10 @@ export interface CcArtifact {
 }
 
 export interface CcResult extends CcRun {
+  /** A phone trace id explicitly attached to a receipt. A gateway run or mission id is not a trace id. */
+  evidenceRunId?: string | null;
+  /** Original value, before the general run parser replaces absent/malformed counters with zero. */
+  recordedCostUsd?: number | null;
   taskId: string;
   title: string;
   accountId: string | null;
@@ -503,7 +507,11 @@ export function parseApproval(raw: unknown): CcApproval {
 
 export function parseResult(raw: unknown): CcResult {
   const r = (raw ?? {}) as Record<string, unknown>;
-  return { ...parseRun(raw), taskId: str(r.taskId), title: str(r.title), accountId: optStr(r.accountId), routineId: optStr(r.routineId) };
+  return {
+    ...parseRun(raw), taskId: str(r.taskId), title: str(r.title), accountId: optStr(r.accountId), routineId: optStr(r.routineId),
+    evidenceRunId: optStr(r.evidenceRunId),
+    recordedCostUsd: typeof r.costUsd === "number" && Number.isFinite(r.costUsd) && r.costUsd >= 0 ? r.costUsd : null,
+  };
 }
 
 export const command = {

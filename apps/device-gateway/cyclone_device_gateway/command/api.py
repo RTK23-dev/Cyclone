@@ -442,6 +442,23 @@ def create_command_router(runtime: Any, token: str) -> APIRouter:
     def signup_starters():
         return call(lambda: cc().signup.starters())
 
+    @router.get("/v1/cc/signup/mapped-apps", dependencies=[Depends(auth)])
+    def signup_mapped_apps():
+        return signup_service_catalog()
+
+    @router.post("/v1/cc/signup/mapped-apps/workspace", dependencies=[Depends(auth)])
+    def signup_service_workspace(service: str = Query(min_length=1, max_length=160)):
+        return signup_service_catalog(service)
+
+    def signup_service_catalog(service: str | None = None):
+        from .store.service_accounts import catalog, mapped_apps
+        center = cc()
+        with center.store.lock:
+            return call(lambda: {
+                "apps": catalog(center, mapped_apps(center.store), service=service, prepare=service is not None),
+                "readOnly": False,
+            })
+
     @router.get("/v1/cc/signup/maps", dependencies=[Depends(auth)])
     def signup_maps(deviceId: str = Query(max_length=120)):
         return call(lambda: cc().signup.maps(deviceId))

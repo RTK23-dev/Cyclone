@@ -1,0 +1,58 @@
+/* Operator evidence, not a second control surface. Keep video contrast stable over the Glass canvas. */
+.queue-screen-preview {
+  margin: 0;
+  min-inline-size: 0;
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  overflow: clip;
+}
+.queue-screen-caption {
+  min-block-size: 2.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.queue-screen-label { font-weight: 650; }
+.queue-screen-status { color: var(--text-muted); }
+.queue-screen-status[data-live] { color: var(--success); }
+.queue-screen-stage {
+  display: grid;
+  place-items: center;
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--border);
+  background: var(--bg);
+}
+.queue-screen-stage > .live-view {
+  inline-size: min(100%, calc(min(36vh, 23rem) * var(--frame-ratio)));
+  min-inline-size: 0;
+  max-block-size: min(36vh, 23rem);
+  border: 1px solid var(--border-strong);
+  margin: var(--space-2) auto;
+  border-radius: var(--radius-md);
+  touch-action: auto;
+  cursor: default;
+  pointer-events: none;
+}
+.queue-screen-stage > .live-view.landscape { inline-size: min(100%, 28rem, calc(min(36vh, 23rem) * var(--frame-ratio))); }
+.queue-screen-stage :is(.live-canvas,.live-fallback) { max-block-size: inherit; object-fit: contain; }
+.queue-screen-empty {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-block-size: 3.25rem;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.queue-screen-empty .icon { flex: 0 0 1rem; }

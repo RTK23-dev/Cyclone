@@ -39,6 +39,36 @@ class TraceFieldChoreographerTest {
         assertFalse(m.run(0.0, 1.0).visible)
     }
 
+    @Test fun verifiedInstantDrawsOnlyOneSmallRippleWithoutEnteringWorking() {
+        val m = machine()
+        assertFalse(m.frame(1.0).visible)
+        m.onEvent(TraceEvent.InstantVerified, 1.0)
+        val first = m.frame(1.05)
+        val second = m.frame(1.17)
+        assertTrue(first.visible)
+        assertTrue(second.animating)
+        assertEquals(TracePhase.OFF, second.phase)
+        assertEquals(0f, second.sceneLevel)
+        assertEquals(0f, second.focus)
+        assertTrue(second.rippleRadius > first.rippleRadius)
+        assertTrue(second.rippleRadius < d * 43f)
+        assertTrue(second.rippleY + second.rippleRadius < h * 0.5f)
+        assertFalse(m.frame(1.35).visible)
+    }
+
+    @Test fun verifiedInstantHonorsFieldAndMotionPreferencesAndDoesNotInterruptActiveWork() {
+        listOf(machine(TraceFieldMode.OFF), machine(TraceFieldMode.EDGE), machine(reduceMotion = true)).forEach {
+            it.onEvent(TraceEvent.InstantVerified, 1.0)
+            assertFalse(it.frame(1.1).visible)
+        }
+        val m = machine()
+        m.onEvent(TraceEvent.Wake(w / 2f, h), 1.0)
+        m.onEvent(TraceEvent.InstantVerified, 1.1)
+        val frame = m.frame(1.2)
+        assertEquals(TracePhase.WAKE, frame.phase)
+        assertEquals(0f, frame.rippleStrength)
+    }
+
     @Test fun wakeRisesThenBreathesInThink() {
         val m = machine()
         m.onEvent(TraceEvent.Wake(w / 2, h), 0.0)

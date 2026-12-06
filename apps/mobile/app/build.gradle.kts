@@ -7,14 +7,21 @@ plugins {
 android {
     namespace = "com.cyclone.mobile"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     defaultConfig {
         applicationId = "com.cyclone.mobile"
         minSdk = 33
         targetSdk = 35
-        versionCode = 311
-        versionName = "5.0.0-alpha.157.dev1"
+        versionCode = 312
+        versionName = "5.0.0-alpha.158.dev1"
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
         }
     }
     buildTypes {

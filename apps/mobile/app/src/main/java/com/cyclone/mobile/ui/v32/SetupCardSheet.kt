@@ -159,6 +159,7 @@ internal fun SetupCardSheet(context: Context, refreshTick: Int, only: SetupCard?
                                 primary = when {
                                     phoneControl?.ready == true -> if (only != null) SetupCopy.DONE else "Continue setup"
                                     phoneControl != null -> "Open Android Accessibility"
+                                    card == SetupCard.ASSISTANT_SHORTCUT && !on -> "Choose Cyclone"
                                     on -> SetupCopy.MANAGE
                                     else -> SetupCopy.SETUP
                                 },
@@ -295,5 +296,6 @@ private val SetupCard.icon: ImageVector get() = when (this) {
     SetupCard.CALENDAR -> CycloneIcons.CalendarMonth
     SetupCard.CONTACTS -> CycloneIcons.Contacts
     SetupCard.VOICE -> CycloneIcons.Mic
+    SetupCard.ASSISTANT_SHORTCUT -> CycloneIcons.Mic
     SetupCard.DRIVER -> CycloneIcons.DirectionsCar
 }

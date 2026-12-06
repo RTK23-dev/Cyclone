@@ -8,8 +8,10 @@
  * and off here; rentals renew here; any phone can be backed up when the owner asks, and restored from its own
  * backup. Every payment and every restore asks the owner to confirm first, with the exact price or what is replaced.
  */
+import { routeHref } from "../core/router.js";
 import { actionButton, chip, segmented, type Tone } from "../ui/components.js";
 import { el, setChildren } from "../ui/dom.js";
+import { icon } from "../ui/icons.js";
 import { GatewayError, type GatewayClient } from "../services/gateway.js";
 import {
   cloudApi, money, settling, type CloudAccount, type CloudBilling, type CloudOffer, type CloudPhone, type CloudProvider,
@@ -59,16 +61,32 @@ export interface CloudPhonesView {
 }
 
 export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps = defaultDeps): CloudPhonesView {
-  const element = el("section", "devices-section cloud");
+  const element = el("section", "devices-section cloud v6-cloud");
+  const heading = el("h2", "section-title", "Cloud inventory");
+  const head = el("div", "cloud-head");
+  const inventory = el("div", "v6-cloud-inventory");
+  const providers = el("div", "v6-cloud-providers");
+  const setup = el("div", "v6-cloud-setup");
+  setup.id = "v6-cloud-setup";
+  setup.hidden = true;
+  const add = actionButton("Add cloud phones", { variant: "secondary", icon: "plus" });
+  add.setAttribute("aria-controls", setup.id);
+  head.append(heading, add);
+  element.append(head, setup, inventory, providers);
   let status: CloudStatus | null = null;
   let adding = false;
   let provider: CloudProvider = "vmos";
   let formError: string | null = null;
   let busy = false;
+  let refreshing: Promise<void> | null = null;
+  let problem: string | null = null;
+  let lastSnapshot = "";
+  const openDisclosures = new Set<string>();
   let destroyed = false;
   let cancel: (() => void) | null = null;
   const confirming = new Set<string>();
   const phoneErrors = new Map<string, string>();
+  const addressDrafts = new Map<string, string>();
   let connected = new Set<string>();
   const now = (): number => deps.now?.() ?? Date.now();
 
@@ -102,21 +120,38 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
     cancel = deps.later(() => void refresh(), status && settling(status) ? SETTLING_POLL_MS : IDLE_POLL_MS);
   };
 
-  async function refresh(): Promise<void> {
+  function refresh(): Promise<void> {
+    if (destroyed) return Promise.resolve();
+    if (refreshing) return refreshing;
+    refreshing = readInventory().finally(() => { refreshing = null; });
+    return refreshing;
+  }
+
+  const snapshot = (): string => JSON.stringify([status, problem,
+    status?.accounts.flatMap((account) => account.phones.map((phone) => billingLine(phone, now())))]);
+
+  async function readInventory(): Promise<void> {
     try {
-      status = await cloudApi.status(client);
+      const next = await cloudApi.status(client);
+      if (destroyed) return;
+      status = next;
+      problem = null;
     } catch (error) {
-      // An older runtime without cloud phones: show nothing.
+      if (destroyed) return;
       if (error instanceof GatewayError && error.status === 404) {
         status = null;
+        adding = false;
+        setup.hidden = true;
+        setChildren(setup);
         element.hidden = true;
         return;
       }
+      problem = status ? "Couldn’t refresh cloud inventory. Showing the last known state." : "Couldn’t load cloud inventory.";
     }
-    const now = new Set(status?.accounts.flatMap((a) => a.phones.filter((p) => p.state === "connected").map((p) => `${a.id}/${p.remoteId}`)) ?? []);
-    if ([...now].some((key) => !connected.has(key)) || [...connected].some((key) => !now.has(key))) deps.onChange?.();
-    connected = now;
-    render();
+    const nextConnected = new Set(status?.accounts.flatMap((a) => a.phones.filter((p) => p.state === "connected").map((p) => JSON.stringify([a.id, p.remoteId]))) ?? []);
+    if ([...nextConnected].some((key) => !connected.has(key)) || [...connected].some((key) => !nextConnected.has(key))) deps.onChange?.();
+    connected = nextConnected;
+    if (snapshot() !== lastSnapshot) render();
     schedule();
   }
 
@@ -132,36 +167,108 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
       else formError = message;
     }
     busy = false;
+    render();
     await refresh();
   };
 
+  add.setAttribute("aria-expanded", "false");
+  add.addEventListener("click", () => {
+    if (busy) return;
+    adding = !adding;
+    formError = null;
+    if (adding) {
+      setChildren(setup, form());
+      setup.hidden = false;
+      setup.querySelector("input")?.focus?.();
+    } else {
+      setChildren(setup);
+      add.focus?.();
+    }
+    render();
+  });
+
+  function disclosure(key: string, label: string, body: HTMLElement): HTMLDetailsElement {
+    const details = el("details", "v6-cloud-disclosure");
+    const summary = el("summary", "v6-cloud-summary", label);
+    summary.dataset.cloudFocus = `summary:${key}`;
+    details.open = openDisclosures.has(key);
+    details.addEventListener("toggle", () => {
+      // Ignore a queued toggle from a disclosure already replaced by a refresh.
+      if (details.isConnected === false) return;
+      if (details.open) openDisclosures.add(key);
+      else openDisclosures.delete(key);
+    });
+    details.append(summary, body);
+    return details;
+  }
+
   function render(): void {
     if (destroyed) return;
-    element.hidden = status === null;
-    if (!status) return;
-    const add = actionButton(adding ? "Cancel" : "Add cloud phones", { variant: "ghost", icon: adding ? undefined : "plug" });
-    add.addEventListener("click", () => {
-      adding = !adding;
-      formError = null;
-      render();
-    });
-    const head = el("div", "cloud-head");
-    head.append(el("h2", "section-title", "Cloud phones"), add);
-    const parts: HTMLElement[] = [head];
-    if (adding) parts.push(form());
-    else if (!status.accounts.length) {
-      parts.push(el("p", "device-problem", "Connect VMOS Cloud or DuoPlus phones to this PC. Cyclone keeps each one connected, renews its access before it runs out and installs Cyclone on it."));
+    lastSnapshot = snapshot();
+    element.hidden = false;
+    add.hidden = !status;
+    add.disabled = busy;
+    add.setAttribute("aria-expanded", String(adding));
+    if (add.getAttribute("aria-label") !== (adding ? "Close cloud phone setup" : "Add cloud phones")) {
+      add.setAttribute("aria-label", adding ? "Close cloud phone setup" : "Add cloud phones");
+      const label = add.querySelector(".btn-label");
+      if (label) label.textContent = adding ? "Close setup" : "Add cloud phones";
+      const oldIcon = add.querySelector("svg");
+      if (oldIcon) {add.insertBefore(icon(adding ? "close" : "plus"), oldIcon); oldIcon.remove();}
+    }
+    setup.hidden = !adding;
+    const save = setup.querySelector<HTMLButtonElement>(".v6-cloud-save");
+    if (save) save.disabled = busy;
+    const draftFeedback = setup.querySelector<HTMLElement>(".v6-cloud-form-error");
+    if (draftFeedback) {
+      draftFeedback.hidden = !formError;
+      draftFeedback.textContent = formError ?? "";
+    }
+    if (!adding && setup.childNodes.length) setChildren(setup);
+
+    const focused = document.activeElement as HTMLElement | null;
+    const focusKey = focused?.dataset?.cloudFocus;
+    const selection = focused?.tagName === "INPUT" && focusKey
+      ? [(focused as HTMLInputElement).selectionStart, (focused as HTMLInputElement).selectionEnd] as const : null;
+    const list = el("ul", "cloud-phones v6-cloud-list");
+    const notices: HTMLElement[] = [];
+    if (problem) {
+      const notice = el("p", "cloud-warn", problem);
+      notice.setAttribute("role", "status");
+      const retry = actionButton("Retry inventory", { variant: "ghost", icon: "refresh" });
+      retry.addEventListener("click", () => void refresh());
+      notices.push(notice, retry);
+    }
+    if (!status) {
+      setChildren(inventory, ...notices);
+      setChildren(providers);
+      return;
     }
     if (status.memoryOnly && status.accounts.length) {
-      parts.push(el("p", "device-problem", "On this system the accounts are kept only until Cyclone restarts."));
+      notices.push(el("p", "cloud-warn", "Provider connections are kept only until Cyclone restarts."));
     }
     if (!status.ssh && status.accounts.some((a) => a.provider === "vmos")) {
-      parts.push(el("p", "cloud-warn", "VMOS phones need Windows' OpenSSH Client: Settings → System → Optional features → OpenSSH Client."));
+      notices.push(el("p", "cloud-warn", "VMOS phones need Windows’ OpenSSH Client: Settings → System → Optional features → OpenSSH Client."));
     }
-    const grid = el("div", "devices-grid");
-    grid.append(...status.accounts.map(accountCard));
-    if (status.accounts.length) parts.push(grid);
-    setChildren(element, ...parts);
+    for (const account of status.accounts) {
+      for (const phone of account.phones) list.append(phoneRow(account, phone));
+    }
+    const empty = el("p", "muted v6-cloud-empty", status.accounts.length
+      ? "No cloud phones in the connected providers."
+      : "Connect VMOS Cloud or DuoPlus phones, or add a remote ADB address.");
+    setChildren(inventory, ...notices, list.childNodes.length ? list : empty);
+    const providerList = el("div", "v6-cloud-provider-list");
+    providerList.append(...status.accounts.map(accountCard));
+    setChildren(providers, status.accounts.length
+      ? disclosure("providers", `Provider connections · ${status.accounts.length}`, providerList)
+      : null);
+    if (focusKey) {
+      const replacement = [...element.querySelectorAll<HTMLElement>("[data-cloud-focus]")].find((item) => item.dataset.cloudFocus === focusKey);
+      replacement?.focus?.({ preventScroll: true });
+      if (replacement?.tagName === "INPUT" && selection && selection[0] !== null && selection[1] !== null) {
+        (replacement as HTMLInputElement).setSelectionRange(selection[0], selection[1]);
+      }
+    }
   }
 
   function form(): HTMLElement {
@@ -169,7 +276,8 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
     const picker = segmented(PROVIDERS, provider, (id) => {
       provider = id;
       formError = null;
-      render();
+      setChildren(setup, form());
+      setup.querySelector("input")?.focus?.();
     });
     const inputs = new Map<string, HTMLInputElement>();
     const fields = el("div", "cloud-fields");
@@ -182,10 +290,11 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
     fields.append(name.node);
     const install = el("input");
     install.type = "checkbox";
-    install.checked = true;
+    install.checked = false;
     const installLabel = el("label", "cloud-check");
     installLabel.append(install, el("span", undefined, "Install Cyclone on each phone"));
     const save = actionButton(busy ? "Adding…" : "Add", { variant: "primary" });
+    save.classList.add("v6-cloud-save");
     save.disabled = busy;
     save.addEventListener("click", () => void act(async () => {
       formError = null;
@@ -201,9 +310,14 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
       }
       for (const input of inputs.values()) input.value = "";
       adding = false;
+      add.focus?.();
     }));
-    node.append(picker.element, fields, installLabel);
-    if (formError) node.append(el("p", "cloud-warn", formError));
+    const existingAdb = provider === "adb" ? status?.accounts.find(a=>a.provider==="adb") : undefined;
+    node.append(picker.element, fields, existingAdb ? el("p","muted",existingAdb.installCyclone ? "This connection is set to install Cyclone on added phones." : "This connection will not install Cyclone.") : installLabel);
+    const feedback = el("p", "cloud-warn v6-cloud-form-error", formError ?? "");
+    feedback.hidden = !formError;
+    feedback.setAttribute("role", "alert");
+    node.append(feedback);
     const actions = el("div", "device-actions");
     actions.append(save);
     node.append(actions, el("p", "device-problem", hint(provider)));
@@ -213,22 +327,15 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
   function accountCard(account: CloudAccount): HTMLElement {
     const card = el("article", "card device-card cloud-account");
     card.dataset.accountId = account.id;
-    const top = el("div", "device-card-top");
-    const names = el("div", "device-names");
     const kept = account.phones.filter((p) => p.keep).length;
-    names.append(el("span", "device-name", account.label),
-      el("span", "muted", [account.providerLabel, `${account.phones.length} ${account.phones.length === 1 ? "phone" : "phones"}`, kept ? `${kept} kept connected` : ""].filter(Boolean).join(" · ")));
-    top.append(names);
-    card.append(top);
+    const summary = [account.label, ...(account.label === account.providerLabel ? [] : [account.providerLabel]),
+      `${account.phones.length} ${account.phones.length === 1 ? "phone" : "phones"}`, kept ? `${kept} kept connected` : ""].filter(Boolean).join(" · ");
+    const body = el("div", "v6-cloud-controls");
     if (account.error) card.append(el("p", "cloud-warn", account.error.message));
     if (account.pendingRentals) {
-      card.append(el("p", "cloud-phone-message", `${account.pendingRentals} rented ${account.pendingRentals === 1 ? "phone is" : "phones are"} being made by VMOS. ${account.pendingRentals === 1 ? "It joins" : "They join"} here and get Cyclone by themselves.`));
+      card.append(el("p", "cloud-phone-message", `${account.pendingRentals} rented ${account.pendingRentals === 1 ? "phone is" : "phones are"} being made by VMOS.`));
     }
-    if (rent?.accountId === account.id) card.append(rentPanel(account));
-    const rows = el("ul", "cloud-phones");
-    rows.append(...account.phones.map((phone) => phoneRow(account, phone)));
-    if (account.phones.length) card.append(rows);
-    else if (!account.error && account.provider !== "adb") card.append(el("p", "device-problem", "No phones in this account yet."));
+    if (rent?.accountId === account.id) body.append(rentPanel(account));
 
     const actions = el("div", "device-actions");
     if (confirming.has(account.id)) {
@@ -268,30 +375,50 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
       });
       actions.append(remove);
     }
-    card.append(actions);
+    body.append(actions);
+    card.append(disclosure(`account:${account.id}`, summary, body));
     return card;
   }
 
   function phoneRow(account: CloudAccount, phone: CloudPhone): HTMLElement {
-    const key = `${account.id}/${phone.remoteId}`;
+    const key = JSON.stringify([account.id, phone.remoteId]);
     const row = el("li", `cloud-phone cloud-${phone.state}`);
     row.dataset.remoteId = phone.remoteId;
     const text = el("div", "cloud-phone-text");
-    const meta = [phone.android ? `Android ${phone.android.replace(/^android\s*/i, "")}` : "",
+    const meta = [account.label, ...(account.label === account.providerLabel ? [] : [account.providerLabel]),
+      phone.android ? `Android ${phone.android.replace(/^android\s*/i, "")}` : "",
       phone.power === "stopped" && phone.billing !== "timing" ? "Off" : "", billingLine(phone, now())].filter(Boolean).join(" · ");
     text.append(el("span", "cloud-phone-name", phone.name));
     if (meta) text.append(el("span", "muted", meta));
-    if (phone.keep) text.append(el("span", "cloud-phone-message", phone.message));
-    const toggle = actionButton(phone.keep ? "Let go" : "Keep connected", { variant: phone.keep ? "ghost" : "primary" });
+    const top = el("div", "cloud-phone-top");
+    top.append(text, chip(stateLabel(phone), tone(phone)));
+    row.append(top);
+    if (phone.keep && phone.message && phone.state !== "off" && phone.state !== "connected") {
+      row.append(el("p", "cloud-phone-message", phone.message));
+    }
+
+    const body = el("div", "v6-cloud-controls");
+    if (phone.keep && phone.message && phone.state === "connected") body.append(el("p", "cloud-phone-message", phone.message));
+    const toggle = actionButton(phone.keep ? "Let go" : "Keep connected", { variant: phone.keep ? "ghost" : "secondary" });
     toggle.disabled = busy;
     toggle.addEventListener("click", () => void act(() => cloudApi.keep(client, account.id, phone.remoteId, !phone.keep), key));
-    const top = el("div", "cloud-phone-top");
-    top.append(chip(stateLabel(phone), tone(phone)), text, toggle);
-    row.append(top);
-    if (account.provider === "duoplus" && phone.keep && !phone.address) row.append(addressInput(account, phone, key));
-    if (account.canRent) row.append(...ownerActions(account, phone, key));
+    const actions = el("div", "device-actions");
+    actions.append(toggle);
+    body.append(actions);
+    if (account.provider === "duoplus" && phone.keep && !phone.address) body.append(addressInput(account, phone, key));
+    if (account.canRent) body.append(...ownerActions(account, phone, key));
     const error = phoneErrors.get(key);
     if (error) row.append(el("p", "cloud-warn", error));
+    const controls = disclosure(`phone:${key}`, "Controls", body);
+    controls.querySelector("summary")?.setAttribute("aria-label", `Controls for ${phone.name} · ${account.label}`);
+    // Navigation itself is read-only. Only a connected phone with an actual device identity can open.
+    if (phone.state === "connected" && phone.deviceId && phone.keep) {
+      const open = el("a", "btn btn-ghost v6-cloud-open", "Open phone");
+      open.href = routeHref({ name: "phone", deviceId: phone.deviceId });
+      open.setAttribute("aria-label", `Open ${phone.name} · ${account.label}`);
+      top.append(open);
+    }
+    row.append(controls);
     return row;
   }
 
@@ -550,12 +677,21 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
     const input = el("input", "cloud-input");
     input.placeholder = "ADB address from DuoPlus, like 203.0.113.7:5555";
     input.setAttribute("aria-label", `ADB address for ${phone.name}`);
+    input.dataset.cloudFocus = `address:${key}`;
+    input.value = addressDrafts.get(key) ?? "";
+    input.addEventListener("input", () => addressDrafts.set(key, input.value));
     const save = actionButton("Save", { variant: "secondary" });
-    save.addEventListener("click", () => void act(() => cloudApi.setAddress(client, account.id, phone.remoteId, String(input.value ?? "")), key));
+    save.disabled = busy;
+    save.addEventListener("click", () => void act(async () => {
+      await cloudApi.setAddress(client, account.id, phone.remoteId, input.value);
+      addressDrafts.delete(key);
+    }, key));
     wrap.append(input, save);
     return wrap;
   }
 
+  inventory.append(el("p", "muted v6-cloud-empty", "Loading cloud inventory…"));
+  add.hidden = true;
   void refresh();
   return {
     element,
@@ -563,6 +699,8 @@ export function createCloudPhonesView(client: GatewayClient, deps: CloudViewDeps
     destroy() {
       destroyed = true;
       cancel?.();
+      addressDrafts.clear();
+      setChildren(setup);
     },
   };
 }

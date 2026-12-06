@@ -21,7 +21,8 @@ import { el, setChildren } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
 import { deviceGate } from "./deviceGate.js";
 import { connectionLine } from "./connectionLine.js";
-import { createCloudPhonesView, type CloudViewDeps } from "./cloudPhonesView.js";
+import type { CloudViewDeps } from "./cloudPhonesView.js";
+import { routeHref } from "../core/router.js";
 import { createPhoneCareView, type PhoneCareDeps, type PhoneCareView } from "./phoneCareView.js";
 import type { GlassPage } from "./page.js";
 
@@ -48,7 +49,7 @@ const defaultDeps: DevicesPageDeps = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 
-export function createDevicesPage(initial: GlassContext, deps: DevicesPageDeps = defaultDeps): GlassPage & { update(ctx: GlassContext): void } {
+export function createDevicesPage(initial: GlassContext, deps: DevicesPageDeps = defaultDeps, focusId?: string): GlassPage & { update(ctx: GlassContext): void } {
   let ctx = initial;
   let destroyed = false;
   let scanning = false;
@@ -66,9 +67,6 @@ export function createDevicesPage(initial: GlassContext, deps: DevicesPageDeps =
     }
     return view.element;
   };
-  // Plan 44: the cloud accounts and the phones this PC keeps connected; a phone that connects shows up in the list.
-  const cloud = createCloudPhonesView(initial.client, { ...(deps.cloud ?? {}), later: deps.cloud?.later ?? laterUnref,
-                                                         onChange: () => void ctx.refreshDevices() });
   const element = el("div", "page page-devices");
   const header = el("div");
   const body = el("div", "devices-body");
@@ -76,7 +74,9 @@ export function createDevicesPage(initial: GlassContext, deps: DevicesPageDeps =
   local.setAttribute("aria-label", "Local phones");
   const manage = el("aside", "device-workbench-inspector");
   manage.setAttribute("aria-label", "Ways to connect");
-  manage.append(howItWorks(), cloud.element);
+  manage.append(howItWorks());
+  const back = el("a", "btn btn-ghost", "Back to Devices");
+  back.href = routeHref({ name: "devices" });
   element.append(header, body);
 
   const setFlow = (id: string, flow: Flow | null): void => {
@@ -176,17 +176,18 @@ export function createDevicesPage(initial: GlassContext, deps: DevicesPageDeps =
     const look = actionButton(scanning ? "Looking…" : "Look for phones", { icon: "refresh" });
     look.disabled = scanning;
     look.addEventListener("click", () => void scan());
-    setChildren(header, pageHeader("Devices", "Choose a phone to view in Glass, or pair one with approval on the phone.", [look]));
+    setChildren(header, pageHeader("Manage connection", "", [back, ...(!focusId ? [look] : [])]));
 
     if (ctx.devicesError) {
       setChildren(body, deviceGate(ctx));
       return;
     }
-    const pairing = ctx.devices.filter((device) => {
+    const scope = ctx.devices.filter((device) => focusId ? device.id === focusId : device.transport !== "CLOUD");
+    const pairing = scope.filter((device) => {
       const flow = flows.get(device.id);
       return flow && flow.step !== "confirm-disconnect" && flow.step !== "disconnecting";
     });
-    const idle = ctx.devices.filter((device) => !pairing.includes(device));
+    const idle = scope.filter((device) => !pairing.includes(device));
     const connected = idle.filter((device) => device.paired);
     const ready = connected.filter((device) => deviceReadiness(device).ready && device.sessionReady);
     const attention = connected.filter((device) => !ready.includes(device));
@@ -210,8 +211,8 @@ export function createDevicesPage(initial: GlassContext, deps: DevicesPageDeps =
       sections.push(
         emptyState({
           icon: "phone",
-          title: "No phone found",
-          body: "Plug the phone into this PC by USB and allow USB debugging on the phone. Cyclone on the phone must be open once. Then press Look for phones.",
+          title: focusId ? "Phone unavailable" : "No phone found",
+          body: focusId ? "This phone is not currently listed by Glass." : "Plug the phone into this PC by USB and allow USB debugging on the phone. Cyclone on the phone must be open once. Then press Look for phones.",
         }),
       );
     }
@@ -420,15 +421,8 @@ export function createDevicesPage(initial: GlassContext, deps: DevicesPageDeps =
       observedPaired.clear();
       for (const view of cares.values()) view.destroy();
       cares.clear();
-      cloud.destroy();
     },
   };
-}
-
-function laterUnref(fn: () => void, ms: number): () => void {
-  const id = setTimeout(fn, ms);
-  (id as unknown as { unref?: () => void }).unref?.();
-  return () => clearTimeout(id);
 }
 
 function section(title: string, cards: HTMLElement[]): HTMLElement {

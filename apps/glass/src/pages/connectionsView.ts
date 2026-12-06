@@ -31,10 +31,10 @@ import {
   type ToolClass,
 } from "../services/command.js";
 import { CURATED } from "../services/cards.js";
-import { el, setChildren } from "../ui/dom.js";
+import { button, el, setChildren } from "../ui/dom.js";
 import { actionButton, card, chip, emptyState, segmented } from "../ui/components.js";
 import { relativeTime } from "../ui/format.js";
-import { paintLabeledIcon } from "../ui/icons.js";
+import { icon, paintLabeledIcon } from "../ui/icons.js";
 
 const POLL_MS = 5_000;
 
@@ -56,6 +56,8 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
   registerNote.setAttribute("role", "status");
   registerNote.hidden = true;
   let connections: CcConnection[] = [];
+  let selectedId: string | null = null;
+  let renderedIdentity = "";
   let listLoaded = false;
   let listFailed = false;
   let readGeneration = 0;
@@ -227,9 +229,29 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
   cardsBox.append(el("h2", "card-title", "Connector cards"),
     el("p", "cc-hint", "A card is a connector someone set up, without their keys. Import it, then sign in or paste your own key. Only tools that match the card are switched on, and tools that change things ask you every time."),
     curatedList, labelled("Import a card", cardText), cardFile, importRow);
-  const addMethods = el("details", "v3-connection-methods");
-  addMethods.append(el("summary", "v3-disclosure-label", "Add or import a connection"), addBox, cardsBox);
-  element.append(registerNote, list, addMethods, activity);
+  const toolbar = el("div", "cc-integrations-toolbar");
+  const addToggle = actionButton("Add a connection", { variant: "primary", icon: "plus" });
+  addToggle.setAttribute("aria-expanded", "false");
+  addToggle.setAttribute("aria-controls", "cc-add-connection-panel");
+  const addMethods = el("section", "cc-integration-add");
+  addMethods.id = "cc-add-connection-panel";
+  addMethods.hidden = true;
+  const closeAdd = actionButton("Close setup", { variant: "ghost", icon: "close" });
+  const cards = el("details", "cc-integration-secondary");
+  cards.append(el("summary", "v3-disclosure-label", "Import a connector card"), cardsBox);
+  addMethods.append(closeAdd, addBox, cards);
+  function showSetup(visible: boolean): void {
+    addMethods.hidden = !visible;
+    addToggle.setAttribute("aria-expanded", String(visible));
+    if (visible) (modes.element.querySelector("button") as HTMLElement | null)?.focus?.();
+    else addToggle.focus?.();
+  }
+  addToggle.addEventListener("click", () => showSetup(addMethods.hidden));
+  closeAdd.addEventListener("click", () => showSetup(false));
+  toolbar.append(el("h2", "cc-integration-label", "Installed connections"), addToggle);
+  const recent = el("details", "cc-integration-secondary cc-integration-recent");
+  recent.append(el("summary", "v3-disclosure-label", "Recent calls and files"), activity);
+  element.append(toolbar, registerNote, addMethods, list, recent);
 
   // ------------------------------------------------------------------ connections
 
@@ -249,6 +271,32 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
     needs_client: ["Client ID needed", "warning"], needs_approval: ["Waiting for your OK", "warning"], error: ["Not working", "danger"], new: ["New", "neutral"],
   };
 
+  function kindLabel(c: CcConnection): string {
+    return c.kind === "local" ? "Program on this PC" : c.kind === "api" ? "API connection" : "MCP server";
+  }
+
+  function progress(c: CcConnection): HTMLElement {
+    const stack = el("dl", "cc-connection-stages");
+    const needsAuth = c.status === "needs_sign_in" || c.status === "needs_key" || c.status === "needs_client";
+    const allowed = c.tools.filter((tool) => tool.allowed).length;
+    const checks = c.probe.length ? `${c.probe.filter((step) => step.ok).length} of ${c.probe.length} passed` : "No checks recorded";
+    const stages: Array<[string, string, "neutral" | "warning" | "success" | "danger"]> = [
+      ["Source", kindLabel(c), "neutral"],
+      [c.kind === "local" ? "Program" : "Access", c.kind === "local"
+        ? (c.status === "needs_approval" ? "Approval needed" : c.running ? "Running" : "Not running")
+        : needsAuth ? STATUS[c.status][0] : c.signedIn ? "Signed in" : c.auth === "none" && c.status === "ready" ? "No sign-in required" : "Not verified",
+      needsAuth || c.status === "needs_approval" ? "warning" : c.signedIn ? "success" : "neutral"],
+      ["Tool access", c.tools.length ? `${allowed} of ${c.tools.length} allowed` : "No tools listed", "neutral"],
+      ["Connection checks", checks, c.probe.some((step) => !step.ok) ? "danger" : c.probe.length ? "success" : "neutral"],
+    ];
+    for (const [label, value, tone] of stages) {
+      const row = el("div", `cc-connection-stage cc-stage-${tone}`);
+      row.append(el("dt", undefined, label), el("dd", undefined, value));
+      stack.append(row);
+    }
+    return stack;
+  }
+
   function connectionCard(c: CcConnection): HTMLElement {
     const box = card("cc-card cc-connection");
     const head = el("div", "cc-row");
@@ -259,7 +307,7 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
     else if (c.kind === "api") head.append(chip("API", "accent"), el("span", "muted", `${c.api?.title ?? ""}${c.api?.version ? ` ${c.api.version}` : ""} · ${c.url}`));
     else head.append(el("span", "muted", c.url), ...(c.transport === "sse" ? [chip("older transport", "neutral")] : []));
     if (c.fromCard) head.append(chip("From a card: its tools switch on once they are listed", "neutral"));
-    box.append(head);
+    box.append(head, progress(c));
     if (c.probe.length) {
       const steps = el("ul", "cc-probe");
       for (const step of c.probe) {
@@ -269,7 +317,9 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
         row.setAttribute("aria-label", `${step.ok ? "Passed" : "Not passed"}: ${label}`);
         steps.append(row);
       }
-      box.append(steps);
+      const evidence = el("details", "cc-integration-secondary cc-probe-details");
+      evidence.append(el("summary", "v3-disclosure-label", "Connection check details"), steps);
+      box.append(evidence);
     } else if (c.detail) box.append(el("p", "cc-hint", c.detail));
 
     if (c.status === "needs_approval" && c.launch) box.append(setupCard(c));
@@ -313,7 +363,11 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
     remove.addEventListener("click", () => void act("Removing", () => command.removeConnection(ctx.client, c.id)));
     actions.append(remove);
     box.append(actions);
-    if (c.tools.length) box.append(toolsSection(c));
+    if (c.tools.length) {
+      const tools = el("details", "cc-integration-secondary cc-connection-tools");
+      tools.append(el("summary", "v3-disclosure-label", "Review tool access and rules"), toolsSection(c));
+      box.append(tools);
+    }
     return box;
   }
 
@@ -624,21 +678,87 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
     return wrap;
   }
 
-  function renderList(): void {
+  function renderList(force = false): void {
     registerNote.hidden = !listLoaded || !listFailed;
     registerNote.textContent = listLoaded && listFailed ? "Showing the last known connections." : "";
     if (!listLoaded) {
-      setChildren(list, el("p", "muted", listFailed ? "Could not load connections" : "Loading connections…"));
+      const status = el("p", "muted", listFailed ? "Could not load connections" : "Loading connections…");
+      status.setAttribute("role", "status");
+      if (listFailed) {
+        const retry = actionButton("Retry", { variant: "secondary", icon: "refresh" });
+        retry.addEventListener("click", () => void load());
+        setChildren(list, status, retry);
+      } else setChildren(list, status);
       return;
     }
     if (!connections.length) {
-      setChildren(list, emptyState({ icon: "plug", title: "No connections yet", body: "Add Higgsfield, any MCP server you use, or a server program on this PC." }));
+      selectedId = null;
+      renderedIdentity = "";
+      setChildren(list, emptyState({ icon: "plug",
+        title: listFailed ? "Last known list had no connections" : "No connections yet",
+        body: listFailed ? "The latest list could not be read." : "Use Add a connection to get started." }));
       return;
     }
-    // Do not redraw under a field the owner is typing in (a button that was just pressed does not count).
-    const active = globalThis.document?.activeElement as Element | null | undefined;
-    if (active && ["INPUT", "SELECT", "TEXTAREA"].includes(active.tagName) && list.contains?.(active)) return;
-    setChildren(list, ...connections.map(connectionCard));
+    // Passive reads never interrupt a focused editor or rebuild an unchanged panel.
+    const active = globalThis.document?.activeElement as HTMLElement | null;
+    if (!force && active && ["INPUT", "SELECT", "TEXTAREA"].includes(active.tagName) && list.contains?.(active)) return;
+    const focusSelection = active?.classList?.contains("cc-connection-select") ? active.dataset.connection : undefined;
+    const focusDetail = active && !focusSelection && list.contains?.(active) ? active.textContent : null;
+    const selected = connections.find((c) => c.id === selectedId) ??
+      connections.find((c) => c.status !== "ready") ?? connections[0]!;
+    selectedId = selected.id;
+    const identity = JSON.stringify([selected, connections.map((c) => [c.id, c.name, c.kind, c.status])]);
+    if (!force && identity === renderedIdentity) return;
+    renderedIdentity = identity;
+    const disclosureClasses = [".cc-probe-details", ".cc-connection-tools"] as const;
+    const retainedDisclosure = disclosureClasses.filter((selector) => list.querySelector<HTMLDetailsElement>(selector)?.open);
+    const inventory = el("div", "cc-connection-inventory");
+    inventory.setAttribute("role", "group");
+    inventory.setAttribute("aria-label", "Installed connections");
+    const attention = connections.filter((c) => c.status !== "ready" && c.status !== "new");
+    for (const [title, group] of [
+      ["Needs attention", attention],
+      ["New", connections.filter((c) => c.status === "new")],
+      ["Ready", connections.filter((c) => c.status === "ready")],
+    ] as const) {
+      if (!group.length) continue;
+      const section = el("section", "cc-connection-group");
+      section.append(el("h3", "cc-integration-label", `${title} · ${group.length}`));
+      for (const connection of group) {
+        const [label, tone] = STATUS[connection.status];
+        const control = button("", "cc-connection-select");
+        control.dataset.connection = connection.id;
+        control.setAttribute("aria-pressed", String(selectedId === connection.id));
+        const glyph = el("span", "cc-integration-glyph");
+        glyph.append(icon("plug"));
+        const words = el("span", "cc-connection-words");
+        words.append(el("strong", undefined, connection.name), el("span", `cc-stage-${tone}`, label));
+        control.append(glyph, words, icon("chevron", "icon cc-integration-chevron"));
+        control.addEventListener("click", () => {
+          if (selectedId !== connection.id) {
+            selectedId = connection.id;
+            renderList(true);
+          }
+          (list.querySelector(".cc-connection .card-title") as HTMLElement | null)?.focus?.();
+        });
+        section.append(control);
+      }
+      inventory.append(section);
+    }
+    const detail = connectionCard(selected);
+    const heading = detail.querySelector<HTMLElement>(".card-title");
+    if (heading) heading.tabIndex = -1;
+    if (!force) retainedDisclosure.forEach((selector) => {
+      const item = detail.querySelector<HTMLDetailsElement>(selector);
+      if (item) item.open = true;
+    });
+    setChildren(list, inventory, detail);
+    if (focusSelection) Array.from(inventory.querySelectorAll<HTMLButtonElement>(".cc-connection-select"))
+      .find((node) => node.dataset.connection === focusSelection)?.focus?.();
+    else if (!force && focusDetail) {
+      const match = Array.from(detail.querySelectorAll<HTMLElement>("button, summary")).find((node) => node.textContent === focusDetail);
+      (match ?? heading)?.focus?.();
+    }
   }
 
   // ------------------------------------------------------------------ activity

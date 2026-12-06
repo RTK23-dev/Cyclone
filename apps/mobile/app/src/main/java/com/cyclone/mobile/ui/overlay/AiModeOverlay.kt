@@ -123,6 +123,13 @@ object DriverOverlay {
         guarded("live.start") { startLive(service) }
     }
 
+    /** A repeated hardware gesture is not a tap on the currently listening microphone. */
+    fun openFromSystemAssistant(service: CycloneAccessibilityService) {
+        attach(service)
+        if (panelOpen.value || session?.turn?.value?.let(::busy) == true) return
+        live(service)
+    }
+
     private fun startLive(service: CycloneAccessibilityService) {
         val next = VoiceSession(service, VoiceTraceSink(service))
         session = next

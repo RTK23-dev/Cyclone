@@ -3,17 +3,18 @@
  * Glass has no intelligence: everything below reads from or commands the phone through the local gateway.
  */
 import { isCommandTab, modeOf, parseRoute, routeHref, sectionOf, type AppTab, type Mode, type Route } from "./core/router.js";
-import { deviceReadiness, listDevices, pickDevice, type GlassDevice, type NotReadyReason } from "./services/devices.js";
+import { deviceReadiness, listDevices, phoneDisplayLabel, pickDevice, type GlassDevice, type NotReadyReason } from "./services/devices.js";
 import { GatewayError, type GatewayClient } from "./services/gateway.js";
 import { el, setChildren } from "./ui/dom.js";
 import { icon, type IconName } from "./ui/icons.js";
-import type { GlassPage } from "./pages/page.js";
+import type { GlassPage, PhonePreviewHandoff } from "./pages/page.js";
 import { createAppsPage } from "./pages/appsPage.js";
 import { createPhonePage } from "./pages/phonePage.js";
 import { createRunsPage } from "./pages/runsPage.js";
 import { createRunWorkbench } from "./pages/runWorkbench.js";
 import { createSettingsPage } from "./pages/settingsPage.js";
 import { createHomePage } from "./pages/homePage.js";
+import { createDeviceFleetPage } from "./pages/deviceFleetPage.js";
 import { createDevicesPage } from "./pages/devicesPage.js";
 import { createAppKnowledgePage } from "./pages/appKnowledgePage.js";
 import { createKnowledgePage } from "./pages/knowledgePage.js";
@@ -22,6 +23,7 @@ import { createLabPage } from "./pages/labPage.js";
 import { createMarketPage } from "./pages/marketPage.js";
 import { createRemotePage } from "./pages/remotePage.js";
 import { createAttachPage } from "./pages/attachPage.js";
+import { createMappedAppPage } from "./pages/mappedApps.js";
 import { createCommandPage } from "./pages/commandPage.js";
 import { createPortsPage } from "./pages/portsPage.js";
 import { welcome } from "./services/pc.js";
@@ -55,6 +57,7 @@ export interface GlassContext {
   /** Last device-list failure, for honest empty states. */
   devicesError: GatewayError | null;
   navigate(route: Route): void;
+  appsBackHref?: string;
   replaceAppsCatalog?(route: Extract<Route, { name: "apps" }>): void;
   selectDevice(id: string): void;
   refreshDevices(): Promise<void>;
@@ -79,7 +82,7 @@ export interface GlassAppOptions {
   liveSocket?: (url: string, protocols: string[]) => SocketLike;
 }
 
-type PageFactory = (ctx: GlassContext, route: Route) => GlassPage;
+type PageFactory = (ctx: GlassContext, route: Route, preview?: PhonePreviewHandoff) => GlassPage;
 
 const PAGES: Record<Route["name"], PageFactory> = {
   home: (ctx) => createHomePage(ctx),
@@ -89,6 +92,7 @@ const PAGES: Record<Route["name"], PageFactory> = {
     if (r.tab === "trash") return createTrashPage(ctx);
     if (r.tab === "ai") return createAiSettings(ctx);
     if (r.tab === "ports") return createPortsPage(ctx, r.view ?? "plugins");
+    if (r.tab === "accounts" && r.accountApp) return createMappedAppPage(ctx,r.accountApp);
     if (isCommandTab(r.tab)) return createCommandPage(ctx, r.tab, { workspace: true });
     return createWorkspaceHome(ctx);
   },
@@ -99,8 +103,9 @@ const PAGES: Record<Route["name"], PageFactory> = {
       : createAppsPage(ctx, route),
   runs: (ctx) => createRunsPage(ctx),
   run: (ctx, route) => createRunWorkbench(ctx, route as Extract<Route, { name: "run" }>),
-  phone: (ctx) => createPhonePage(ctx),
-  devices: (ctx) => createDevicesPage(ctx),
+  phone: (ctx, route, preview) => createPhonePage(ctx, {}, route.name === "phone" ? route.deviceId : undefined, preview),
+  devices: (ctx, route, preview) => route.name === "devices" && route.manage ? createDevicesPage(ctx, undefined, route.deviceId) : createDeviceFleetPage(ctx, false, preview),
+  cloudPhones: (ctx, _route, preview) => createDeviceFleetPage(ctx, true, preview),
   knowledge: (ctx) => createKnowledgePage(ctx),
   lab: (ctx, route) => createLabPage(ctx, route as Extract<Route, { name: "lab" }>),
   market: (ctx) => createMarketPage(ctx),
@@ -118,12 +123,13 @@ const NAV: Array<{ section: "home" | "apps" | "runs" | "phone" | "devices" | "kn
   { section: "lab", label: "Lab", icon: "flask", route: { name: "lab" } },
   { section: "market", label: "Marketplace", icon: "store", route: { name: "market" } },
   { section: "knowledge", label: "Knowledge", icon: "book", route: { name: "knowledge" } },
-  { section: "phone", label: "Phone", icon: "phone", route: { name: "phone" } },
+  { section: "devices", label: "Cloud phones", icon: "phone", route: { name: "cloudPhones" } },
 ];
 
 export class GlassApp {
   private readonly options: GlassAppOptions;
   private readonly main = el("main", "glass-main");
+  private readonly skip = el("a", "v6-skip", "Skip to content");
   private readonly nav = el("nav", "sidebar-nav");
   private readonly footerNav = el("nav", "sidebar-nav sidebar-nav-bottom");
   private readonly picker = el("div", "device-picker");
@@ -154,6 +160,9 @@ export class GlassApp {
   private route: Route;
   private page: GlassPage | null = null;
   private pageKey = "";
+  private lastFleetTile: string | null = null;
+  private fleetOrigin: { route: "cloudPhones" | "devices"; top: number; deviceId: string } | null = null;
+  private appCatalogOrigin: { route: Extract<Route, { name: "apps" }>; deviceId: string | null } | null = null;
   private devices: GlassDevice[] = [];
   private devicesError: GatewayError | null = null;
   private deviceId: string | null;
@@ -191,6 +200,7 @@ export class GlassApp {
       }
     };
     workspaceBus.handleAskAi((pageId) => this.showAi(pageId));
+    workspaceBus.handleAskQuestion((question) => this.ensureAi().ask(question));
     globalThis.document?.addEventListener?.("keydown", onKey as EventListener);
     this.unlistenKeys = () => globalThis.document?.removeEventListener?.("keydown", onKey as EventListener);
     await this.refreshDevices();
@@ -237,6 +247,7 @@ export class GlassApp {
     this.workspace?.destroy();
     this.workspace = null;
     workspaceBus.handleAskAi(null);
+    workspaceBus.handleAskQuestion(null);
     this.aiPanel?.destroy();
     this.aiPanel = null;
     this.dock?.destroy();
@@ -265,7 +276,8 @@ export class GlassApp {
       this.devices = [];
       this.devicesError = error instanceof GatewayError ? error : new GatewayError("GATEWAY_UNREACHABLE", String(error), 0, true);
     }
-    const chosen = pickDevice(this.devices, this.deviceId);
+    const requested = this.route.name === "phone" ? this.route.deviceId : undefined;
+    const chosen = pickDevice(this.devices, requested ?? this.deviceId);
     this.deviceId = chosen?.id ?? this.deviceId;
     if (this.firstLoad) {
       this.firstLoad = false;
@@ -285,18 +297,22 @@ export class GlassApp {
   }
 
   private routeKey(): string {
-    if (this.route.name === "apps") return routeHref(this.route);
-    return `${this.route.name}:${this.route.name === "app" ? `${this.route.placeId}/${this.route.tab}/${this.route.route?.join(",") ?? ""}/${this.route.runId ?? ""}/${this.route.runDeviceId ?? ""}/${this.route.skill ?? ""}` : this.route.name === "run" ? `${this.route.runId}/${this.route.deviceId ?? ""}` : this.route.name === "lab" ? this.route.experimentId ?? "" : this.route.name === "command" ? `${this.route.tab}/${this.route.pageId ?? ""}/${this.route.view ?? ""}` : ""}`;
+    if (this.route.name === "apps" || this.route.name === "phone" || this.route.name === "devices") return routeHref(this.route);
+    return `${this.route.name}:${this.route.name === "app" ? `${this.route.placeId}/${this.route.tab}/${this.route.route?.join(",") ?? ""}/${this.route.runId ?? ""}/${this.route.runDeviceId ?? ""}/${this.route.skill ?? ""}` : this.route.name === "run" ? `${this.route.runId}/${this.route.deviceId ?? ""}` : this.route.name === "lab" ? this.route.experimentId ?? "" : this.route.name === "command" ? `${this.route.tab}/${this.route.pageId ?? ""}/${this.route.accountApp ?? ""}/${this.route.view ?? ""}` : ""}`;
   }
 
   private deviceSignature(): string {
     const device = this.currentDevice();
     const ready = device ? JSON.stringify(deviceReadiness(device)) : "none";
-    return `${device?.id ?? ""}|${ready}|${device?.mobileVersion ?? ""}|${this.devices.length}|${this.devicesError?.code ?? ""}`;
+    // Phone Focus only consumes its selected phone. A different phone arriving or
+    // leaving the fleet must not destroy its live view, Ask draft, or current controls.
+    const fleetCount = this.route.name === "phone" ? "" : this.devices.length;
+    return `${device?.id ?? ""}|${ready}|${device?.mobileVersion ?? ""}|${fleetCount}|${this.devicesError?.code ?? ""}`;
   }
 
   private currentDevice(): GlassDevice | null {
-    return this.devices.find((device) => device.id === this.deviceId) ?? null;
+    const id = this.route.name === "phone" && this.route.deviceId ? this.route.deviceId : this.deviceId;
+    return this.devices.find((device) => device.id === id) ?? null;
   }
 
   private context(): GlassContext {
@@ -307,6 +323,7 @@ export class GlassApp {
       device: this.currentDevice(),
       devicesError: this.devicesError,
       navigate: (route) => this.options.setHash(routeHref(route)),
+      appsBackHref: this.appCatalogOrigin && this.appCatalogOrigin.deviceId === this.deviceId ? routeHref(this.appCatalogOrigin.route) : undefined,
       replaceAppsCatalog: (route) => {
         if (!this.options.replaceHash || this.route.name !== "apps" || parseRoute(this.options.location.hash).name !== "apps") return;
         const hash = routeHref(route);
@@ -340,6 +357,10 @@ export class GlassApp {
   }
 
   private selectDevice(id: string): void {
+    if (this.route.name === "phone" && this.route.deviceId) {
+      if (id !== this.route.deviceId) this.options.setHash(routeHref({ name: "phone", deviceId: id }));
+      return;
+    }
     if (id === this.deviceId) return;
     this.deviceId = id;
     writeStorage(this.options.storage, DEVICE_STORAGE_KEY, id);
@@ -350,13 +371,38 @@ export class GlassApp {
   }
 
   private onHashChange(): void {
+    const previous = this.route;
     this.route = parseRoute(this.options.location.hash);
+    if (this.route.name === "app" && previous.name === "apps") {
+      this.appCatalogOrigin = {route:previous,deviceId:this.deviceId};
+    } else if (this.route.name !== "app") this.appCatalogOrigin = null;
+    if (this.route.name === "phone" && this.route.deviceId) {
+      if (previous.name === "cloudPhones" || (previous.name === "devices" && !previous.manage)) {
+        this.fleetOrigin = {route:previous.name,top:globalThis.window?.scrollY ?? 0,deviceId:this.route.deviceId};
+      } else if (previous.name !== "phone" || previous.deviceId !== this.route.deviceId) this.fleetOrigin = null;
+      this.lastFleetTile = routeHref(this.route);
+      if (this.devices.some((device) => this.route.name === "phone" && device.id === this.route.deviceId)) {
+        this.deviceId = this.route.deviceId;
+        writeStorage(this.options.storage, DEVICE_STORAGE_KEY, this.deviceId);
+      }
+    }
     const changed = this.routeKey() !== this.pageKey;
     const closeSidebar = this.compactViewport?.matches && this.sidebarVisible;
     if (closeSidebar) this.setSidebarVisible(false);
-    this.renderPage(false);
-    if (changed) globalThis.window?.scrollTo?.(0, 0);
-    if (closeSidebar) this.main.focus?.({ preventScroll: true });
+    const returning = previous.name === "phone" && this.fleetOrigin?.deviceId === previous.deviceId &&
+      this.fleetOrigin?.route === this.route.name && (this.route.name !== "devices" || !this.route.manage) ? this.fleetOrigin : null;
+    const returnedView = changed && returning && previous.name === "phone" && previous.deviceId ?
+      this.page?.takePhonePreview?.(previous.deviceId) ?? undefined : undefined;
+    this.renderPage(false, returnedView);
+    if (changed) globalThis.window?.scrollTo?.(0, returning?.top ?? 0);
+    if (this.route.name !== "phone") this.fleetOrigin = null;
+    if (changed && this.route.name === "phone" && this.route.deviceId) this.main.focus?.({ preventScroll: true });
+    else if (changed && (this.route.name === "cloudPhones" || (this.route.name === "devices" && !this.route.manage)) && previous.name === "phone" && this.lastFleetTile) {
+      const tile = [...this.main.querySelectorAll<HTMLAnchorElement>(".fleet-phone-tile")].find((item) => item.getAttribute("href") === this.lastFleetTile);
+      if (tile) tile.focus({preventScroll:true});
+      else this.main.focus?.({ preventScroll: true });
+    } else if (closeSidebar) this.main.focus?.({ preventScroll: true });
+    this.renderPicker();
   }
 
   /** The switcher shows the face you are on in front. Pressing it goes to the other face, where you left it. */
@@ -369,7 +415,7 @@ export class GlassApp {
     front.append(command ? commandLogo() : cycloneLogo());
     stack.append(back, front);
     const names = el("span", "brand-names");
-    const sub = el("span", "brand-version", command ? "Your Cyclone workspace" : `v${this.options.version.split(" ")[0]}`);
+    const sub = el("span", "brand-version", command ? "Workspace" : `v${this.options.version.split(" ")[0]}`);
     sub.title = `Cyclone Glass ${this.options.version}`;
     names.append(el("span", "brand-name", command ? "Command Center" : "Cyclone Glass"), sub);
     this.brand.type = "button";
@@ -377,7 +423,7 @@ export class GlassApp {
     const other = command ? "Cyclone Glass (phones, apps, runs and settings)" : "the Command Center (pages, tasks, routines and plans)";
     this.brand.setAttribute("aria-label", `${command ? "Command Center" : "Cyclone Glass"}. Switch to ${other}`);
     this.brand.title = `Switch to ${command ? "Cyclone Glass" : "the Command Center"}`;
-    setChildren(this.brand, stack, names, el("span", "brand-swap", "⇄"));
+    setChildren(this.brand, stack, names, icon("switch", "icon brand-swap"));
   }
 
   private switchMode(): void {
@@ -507,7 +553,12 @@ export class GlassApp {
     const mode = modeOf(this.route);
     this.last[mode] = this.route;
     this.options.root.dataset.workbenchRoute = this.route.name;
-    this.workbench.setRoute(this.route, mode);
+    this.options.root.dataset.glassWorld = "on";
+    const parentOverride = this.route.name === "app" && this.appCatalogOrigin?.deviceId === this.deviceId
+      ? this.appCatalogOrigin?.route
+      : this.route.name === "phone" && (this.fleetOrigin?.route === "cloudPhones" || this.currentDevice()?.transport.toUpperCase() === "CLOUD")
+        ? {name:"cloudPhones" as const} : undefined;
+    this.workbench.setRoute(this.route, mode, parentOverride);
     if (mode === this.mode && (mode === "glass" ? this.glassSidebar?.parentNode : this.workspace)) {
       this.workspace?.setRoute(this.route);
       return;
@@ -531,7 +582,7 @@ export class GlassApp {
     // Cyber's dock sits at the foot of whichever sidebar is showing.
     if (this.dock) sidebar.append(this.dock.element);
     const panel = this.aiPanel ? [this.aiPanel.element] : [];
-    setChildren(this.options.root, this.workbench.toolbar, sidebar, this.main, ...panel, ...(this.palette ? [this.palette.element] : []));
+    setChildren(this.options.root, this.skip, this.workbench.toolbar, sidebar, this.main, ...panel, ...(this.palette ? [this.palette.element] : []));
   }
 
   private renderShell(): void {
@@ -542,14 +593,43 @@ export class GlassApp {
     const brand = this.brand;
 
     this.main.tabIndex = -1;
+    this.main.id = "cyclone-main";
+    this.skip.href = "#cyclone-main";
+    this.skip.addEventListener("click", (event) => {
+      event.preventDefault();
+      this.main.focus?.({preventScroll:true});
+      this.main.scrollIntoView?.({block:"start"});
+    });
     this.nav.setAttribute("aria-label", "Monitor");
     this.utilityNav.setAttribute("aria-label", "Library and tools");
     this.footerNav.setAttribute("aria-label", "Preferences and connections");
-    const monitor = ["home", "devices", "phone", "runs"];
+    const monitor = ["home", "devices", "runs"];
     for (const section of [...monitor, "apps", "knowledge", "lab", "market"]) {
       const item = NAV.find((entry) => entry.section === section)!;
       const group = monitor.includes(section) ? this.nav : this.utilityNav;
-      group.append(this.navItem(item.section, item.label, item.icon, item.route));
+      if (section !== "devices") group.append(this.navItem(item.section, item.label, item.icon, item.route));
+      else {
+        const cluster = el("div", "fleet-nav-cluster");
+        const row = el("div", "fleet-nav-row");
+        const open = this.navItem("devices", "Devices", "phone", { name: "devices" });
+        const toggle = el("button", "fleet-nav-toggle");
+        toggle.type = "button";
+        toggle.setAttribute("aria-label", "Devices menu");
+        toggle.setAttribute("aria-controls", "fleet-nav-children");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.append(icon("down"));
+        const sub = el("div", "fleet-nav-children");
+        sub.id = "fleet-nav-children";
+        sub.hidden = true;
+        sub.append(this.navItem("cloudPhones", "Cloud phones", "phone", { name: "cloudPhones" }));
+        const expand = (value: boolean) => { sub.hidden = !value; toggle.setAttribute("aria-expanded", String(value)); };
+        toggle.addEventListener("click", () => expand(sub.hidden));
+        open.addEventListener("click", () => expand(true));
+        cluster.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !sub.hidden) { expand(false); toggle.focus(); ev.stopPropagation(); } });
+        row.append(open, toggle);
+        cluster.append(row, sub);
+        group.append(cluster);
+      }
     }
     this.footerNav.append(
       this.navItem("remote", "Remote MCP", "send", { name: "remote" }),
@@ -580,7 +660,7 @@ export class GlassApp {
   }
 
   private renderPicker(): void {
-    const signature = JSON.stringify([this.deviceId, Boolean(this.devicesError), this.devices.map((d) => [d.id, d.name, deviceReadiness(d)])]);
+    const signature = JSON.stringify([this.currentDevice()?.id, this.deviceId, Boolean(this.devicesError), this.devices.map((d) => [d.id, d.name, d.model, d.connectionLabel, d.transport, deviceReadiness(d)])]);
     if (signature === this.pickerSignature) return;
     this.pickerSignature = signature;
     const label = el("span", "picker-label", "Phone");
@@ -593,13 +673,14 @@ export class GlassApp {
     const select = el("select", "picker-select");
     select.setAttribute("aria-label", "Phone");
     for (const device of this.devices) {
-      const option = el("option", undefined, device.name);
+      const option = el("option", undefined, phoneDisplayLabel(device, this.devices));
       option.value = device.id;
-      option.selected = device.id === this.deviceId;
+      option.selected = device.id === this.currentDevice()?.id;
       select.append(option);
     }
     select.addEventListener("change", () => this.selectDevice(select.value));
     const device = this.currentDevice();
+    if (device) select.title = phoneDisplayLabel(device, this.devices);
     const status = el("div", "picker-status");
     status.setAttribute("role", "status");
     if (device) {
@@ -611,19 +692,27 @@ export class GlassApp {
     setChildren(this.picker, label, select, status);
   }
 
-  private renderPage(force: boolean): void {
+  private renderPage(force: boolean, returnedPreview?: PhonePreviewHandoff): void {
     this.applyMode();
     const key = this.routeKey();
     if (!force && key === this.pageKey && this.page) return;
+    const preview = returnedPreview ?? (!force && this.route.name === "phone" && this.route.deviceId
+      ? this.page?.takePhonePreview?.(this.route.deviceId) ?? undefined : undefined);
     this.page?.destroy();
     this.pageKey = key;
-    this.page = PAGES[this.route.name](this.context(), this.route);
+    this.page = PAGES[this.route.name](this.context(), this.route, preview);
     setChildren(this.main, this.page.element);
     const section = sectionOf(this.route);
-    for (const item of [...this.nav.children, ...this.utilityNav.children, ...this.footerNav.children] as HTMLElement[]) {
-      item.classList.toggle("active", item.dataset.section === section);
-      if (item.dataset.section === section) item.setAttribute("aria-current", "page");
+    const navSection = this.route.name === "cloudPhones" ? "cloudPhones" : section;
+    for (const item of [...this.nav.querySelectorAll<HTMLElement>("[data-section]"), ...this.utilityNav.children, ...this.footerNav.children] as HTMLElement[]) {
+      item.classList.toggle("active", item.dataset.section === navSection);
+      if (item.dataset.section === navSection) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");
+    }
+    if (navSection === "cloudPhones") {
+      const group = this.nav.querySelector<HTMLElement>(".fleet-nav-children");
+      if (group) group.hidden = false;
+      this.nav.querySelector(".fleet-nav-toggle")?.setAttribute("aria-expanded", "true");
     }
   }
 }

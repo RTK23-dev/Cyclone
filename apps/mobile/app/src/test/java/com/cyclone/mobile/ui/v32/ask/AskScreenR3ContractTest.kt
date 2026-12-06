@@ -25,7 +25,7 @@ class AskScreenR3ContractTest {
         val page = page
         assertTrue(page.contains("val backdrop = rememberLayerBackdrop()"))
         assertTrue(page.contains("AskRainField(Modifier.matchParentSize().layerBackdrop(backdrop))"))
-        assertTrue(page.contains("AskScrim(Modifier.matchParentSize(), greeting = homeCanvas)"))
+        assertTrue(page.contains("AskStageShade(Modifier.matchParentSize(), customVideo = video != null)"))
         // R5: inside the app the glass world's backdrop and shine are used; standing alone the page records its own.
         assertTrue(page.contains("LocalAskBackdrop provides if (world) LocalAskBackdrop.current else backdrop"))
         assertTrue(page.contains("LocalAskShine provides if (world) LocalAskShine.current else shine"))
@@ -45,16 +45,16 @@ class AskScreenR3ContractTest {
         assertTrue(rain.contains("}.getOrNull()"))
     }
 
-    @Test fun smokedGlassBlursLensesAndDarkens() {
+    @Test fun chromeBlursAndLensesWhileReadingCardsDoNotSample() {
         val glass = ask("SmokedGlass.kt")
-        assertTrue(glass.contains("blur(AskGlass.BLUR_DP.dp.toPx())"))
-        assertTrue(glass.contains("lens(AskGlass.LENS_HEIGHT_DP.dp.toPx(), AskGlass.LENS_AMOUNT_DP.dp.toPx())"))
+        assertTrue(glass.contains("blur(AskGlass.CHROME_BLUR_DP.dp.toPx())"))
+        assertTrue(glass.contains("lens(AskGlass.CHROME_LENS_HEIGHT_DP.dp.toPx(), AskGlass.CHROME_LENS_AMOUNT_DP.dp.toPx())"))
         assertTrue(glass.contains("drawRect(Color.Black.copy(alpha = smoke))"))
         assertTrue(glass.contains("const val SMOKE = 0.52f"))
         assertTrue(glass.contains("const val SHINE_MS = 6_000"))
         // Without a recorded backdrop the glass is painted graphite, not transparent.
         assertTrue(glass.contains("if (backdrop == null)"))
-        assertTrue(glass.contains(".background(if (chrome) AskGlass.PaintedChrome else AskGlass.Painted, shape)"))
+        assertTrue(glass.contains(".background(AskGlass.PaintedChrome, shape)"))
     }
 
     @Test fun noTealOnTheAiScreen() {
@@ -96,17 +96,14 @@ class AskScreenR3ContractTest {
         assertFalse(page.contains("AskCycloneOrb"))
     }
 
-    @Test fun homeIsAskEntrySuggestionsAndRecentRuns() {
-        val home = ask("AskScreen.kt")
-        val greeting = home.indexOf("Text(\"Ask Cyclone\"")
-        val suggestions = home.indexOf("AskCopy.SUGGESTIONS.forEachIndexed")
-        val runs = home.indexOf("AskCopy.RUNS_LABEL")
-        assertTrue(greeting in 0 until suggestions)
-        assertTrue(suggestions in 0 until runs)
+    @Test fun homeShowsOnlyTheRecentRunsGlassPanel() {
+        val home = ask("AskScreen.kt").substringAfter("internal fun AskHome(").substringBefore("internal fun AskSectionLabel(")
+        assertFalse(home.contains("Text(\"Ask Cyclone\""))
+        assertFalse(home.contains("AskCopy.SUGGESTIONS"))
+        assertTrue(home.contains("AskCopy.RUNS_LABEL"))
         assertTrue(home.contains(".take(3)"))
-        // Suggestions only write into the Ask bar.
-        assertTrue(home.contains("onSuggestion(suggestion.seed)"))
-        assertTrue(page.contains("onSuggestion = { composer = it }"))
+        assertTrue(home.contains(".askGlass("))
+        assertTrue(home.contains("onSeeAll"))
         // Runs left the chat thread; they live on home and in the menu.
         assertFalse(page.contains("item(key = \"missions\")"))
     }

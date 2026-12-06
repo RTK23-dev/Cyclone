@@ -56,33 +56,37 @@ internal fun CycloneSkillsLibraryPage(context: Context, refreshTick: Int, routin
     val activeApp = apps.firstOrNull { it.packageName == app }
     LazyColumn(contentPadding = cyclonePageInsets(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            CyclonePageHeader("Skills", "Find something to run or make a routine of your own.")
-        }
-        item {
             CycloneLiquidSearchField(query, { query = it; if (it.isNotBlank()) app = null },
                 placeholder = "Search library", modifier = Modifier.fillMaxWidth())
         }
         if (!searching && activeApp == null) {
-            item {
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(onClick = { create = !create }) { Text(if (create) "Close create options" else "Create routine") }
-                    TextButton(onClick = onMarketplace) { Text("Marketplace") }
+            item(key = "library-actions") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CycloneLiquidTextAction(
+                        if (create) "Close create options" else "Create routine",
+                        { create = !create },
+                        Modifier.weight(1f),
+                        prominent = !create,
+                    )
+                    CycloneLiquidTextAction("Marketplace", onMarketplace, Modifier.weight(1f))
                 }
             }
         }
+
         if (showMissingRoutine) item(key = "missing-routine") {
             Text("This routine is no longer available. Choose another routine.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (create) item { CycloneSimpleCard(Modifier.fillMaxWidth()) {
-            Text("Create a routine", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { create = false; onAi() }) { Text("Describe it to Cyclone") }
-            TextButton(onClick = { create = false; onTeach() }) { Text("Teach by doing") }
-            TextButton(onClick = { create = false; onAdvanced() }) { Text("Advanced routine builder") }
-        } }
+        if (create) item(key = "create-routine-options") {
+            CycloneGlassSurface(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CycloneLiquidTextAction("Describe it to Cyclone", { create = false; onAi() }, Modifier.fillMaxWidth())
+                    CycloneLiquidTextAction("Teach by doing", { create = false; onTeach() }, Modifier.fillMaxWidth())
+                    CycloneLiquidTextAction("Advanced routine builder", { create = false; onAdvanced() }, Modifier.fillMaxWidth())
+                }
+            }
+        }
+
         item { CycloneSegmentedControl(listOf("Apps", "Skills", "Routines"), tab, onSelect = { tab = it; app = null }) }
         if (activeApp != null && !searching) item { CycloneBackRow(activeApp.name) { app = null } }
 
@@ -131,8 +135,7 @@ internal fun CycloneSkillsLibraryPage(context: Context, refreshTick: Int, routin
         }
     }
     selectedSkill?.let { id ->
-        if (id == InstagramSkills.ACCOUNT_SETUP) InstagramAccountSetupSheet(context) { selectedSkill = null }
-        else Marketplace.listing(id)?.let { listing ->
+        Marketplace.listing(id)?.let { listing ->
             ListingSheet(context, listing, Marketplace.installs(context).get(id), labels) { selectedSkill = null }
         }
     }

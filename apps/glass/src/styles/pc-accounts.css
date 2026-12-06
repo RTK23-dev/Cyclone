@@ -1,0 +1,85 @@
+/* Workspace → Accounts → New account → With a PC agent: run list beside a chat with cards. */
+.pac { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 860px) { .pac { grid-template-columns: 1fr; } }
+
+.pac-side { display: flex; flex-direction: column; gap: var(--space-3); }
+.pac-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.pac-run-button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left;
+  padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--text); cursor: pointer; font: inherit;
+}
+.pac-run-button:hover { background: var(--surface-hover); }
+.pac-run.active .pac-run-button { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.pac-run { font-size: var(--text-sm); }
+.pac-sub { font-size: var(--text-xs); color: var(--text-muted); }
+.pac-inboxes { border-top: 1px solid var(--border); padding-top: var(--space-2); font-size: var(--text-sm); }
+.pac-inbox { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; }
+
+.pac-main { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.pac-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.pac-title { font-size: var(--text-lg); font-weight: 600; margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pac-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.pac-new { display: flex; flex-direction: column; gap: var(--space-3); }
+.pac-details { display: flex; flex-direction: column; gap: var(--space-2); }
+.pac-detail { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+@media (max-width: 560px) { .pac-detail { grid-template-columns: 1fr; } }
+.pac-files { display: flex; flex-wrap: wrap; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
+.pac-blockers { display: flex; flex-direction: column; gap: var(--space-2); }
+.pac-blocker {
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  background: var(--warning-soft); border: 1px solid var(--warning); font-size: var(--text-sm);
+}
+.pac-command {
+  display: block; margin-top: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm);
+  background: var(--surface-muted); font-family: var(--font-mono); font-size: var(--text-xs); user-select: all; overflow-x: auto;
+}
+
+.pac-thread {
+  display: flex; flex-direction: column; gap: var(--space-2); max-height: min(60vh, 620px); overflow-y: auto;
+  padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-muted);
+}
+.pac-msg {
+  max-width: min(80%, 640px); padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--border); font-size: var(--text-sm);
+  white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start;
+}
+.pac-msg-owner { align-self: flex-end; background: var(--accent-soft); border-color: transparent; }
+.pac-who { display: block; font-size: var(--text-xs); color: var(--text-muted); margin-bottom: 2px; }
+.pac-note .pac-who { display: inline; margin: 0 var(--space-1) 0 0; }
+.pac-msg p { margin: 0; }
+.pac-note { align-self: center; max-width: 90%; text-align: center; font-size: var(--text-xs); color: var(--text-muted); }
+.pac-note-error, .pac-note-failed { color: var(--danger); }
+
+.pac-card-host:empty { display: none; }
+.pac-card {
+  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg); border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow-sm);
+}
+.pac-card p { margin: 0; }
+.pac-card-title { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.pac-card-owner_step { border-color: var(--warning); background: var(--warning-soft); }
+.pac-card-secret { border-color: var(--accent); }
+.pac-steps { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); }
+.pac-result-succeeded { border-color: var(--success); background: var(--success-soft); }
+.pac-result-failed { border-color: var(--danger); background: var(--danger-soft); }
+
+.pac-composer { display: flex; flex-direction: column; gap: var(--space-2); }
+.pac-composer textarea { min-height: 64px; resize: vertical; }
+
+/* Agent and model: the grouped select, and the box for a model the list doesn't name. */
+.pac-picker { display: flex; flex-direction: column; gap: var(--space-1); }
+.pac-picker .cc-hint { margin: 0; }
+
+/* Saved sign-ups: a site's recorded route, its table, and Make account. */
+.pac-saved { display: flex; flex-direction: column; gap: var(--space-1); }
+.pac-saved .pac-sub { margin: 0; }
+.pac-route { display: flex; flex-direction: column; gap: var(--space-3); }
+.pac-route-steps { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); }
+.pac-route-step p { margin: 2px 0 0; }
+.pac-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+.pac-stop { font-size: var(--text-xs); color: var(--text-muted); }
+.pac-stop-owner { color: var(--text); font-weight: 600; }
+.pac-table { min-width: 0; overflow-x: auto; }
+.pac-make { border-color: var(--accent); }

@@ -25,9 +25,25 @@ class V4LibraryDensityTest {
         assertTrue(market.contains("Marketplace.add(context, listing.id, values.toMap(), \"phone\")"))
         assertTrue(market.contains("Marketplace.remove(context, listing.id)"))
         val skills = source("CycloneSkillsLibraryPage.kt")
-        assertTrue(skills.contains("FlowRow("))
-        assertTrue(skills.contains("TextButton(onClick = onMarketplace)"))
+        assertFalse(skills.contains("CyclonePageHeader("))
+        assertTrue(skills.indexOf("CycloneLiquidSearchField(") in 0 until skills.indexOf("library-actions"))
+        assertTrue(skills.contains("CycloneLiquidTextAction(\"Marketplace\", onMarketplace"))
         assertTrue(skills.contains("onRoutine(routine.id)"))
+    }
+
+    @Test fun allSkillDetailsHavePermanentBackAndUseTheCalmGlassShell() {
+        val detail = source("CycloneSkillDetail.kt")
+        val market = source("CycloneMarketplacePage.kt").substringAfter("internal fun ListingSheet(")
+        val instagram = source("InstagramAccountSetupSheet.kt")
+        assertTrue(detail.contains("dismissOnBackPress = true"))
+        assertTrue(detail.indexOf("CycloneBackRow(\"Back\", onDismiss)") in 0 until detail.indexOf(".verticalScroll("))
+        assertTrue(detail.contains("ProfileCalmPage"))
+        assertTrue(detail.contains("CycloneGlassSurface("))
+        assertTrue(market.contains("CycloneSkillDetail(onDismiss = onDismiss)"))
+        assertTrue(instagram.contains("CycloneSkillDetail(onDismiss = onDismiss)"))
+        assertFalse(market.contains("ModalBottomSheet("))
+        assertFalse(instagram.contains("ModalBottomSheet("))
+        assertTrue(instagram.contains("DisposableEffect(Unit) { onDispose { password = \"\"; values.clear() } }"))
     }
 
     private fun source(path: String): String {
