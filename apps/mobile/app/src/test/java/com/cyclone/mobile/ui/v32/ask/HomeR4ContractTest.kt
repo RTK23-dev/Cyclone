@@ -55,7 +55,7 @@ class HomeR4ContractTest {
     @Test fun thePlusDrawerRisesAboveTheAskBarAndLabelsAreNotClipped() {
         val composer = source("com/cyclone/mobile/ui/v32/CycloneHomeComposer.kt")
         // Owner's report (alpha.73): the + panel opened under the bar and pushed it up. It is a drawer above it now.
-        assertTrue(composer.indexOf("CycloneAttachmentTools(") in 0 until composer.indexOf("        capsule {"))
+        assertTrue(composer.indexOf("CycloneAttachmentTools(") in 0 until composer.indexOf("        GlassComposerBar("))
         assertTrue(composer.contains("expandVertically(expandFrom = Alignment.Bottom)"))
         assertTrue(composer.contains("BackHandler(tools) { tools = false }"))
         // Owner's report: "Routines" was cut off by the capsule clip around the round action and its label.

@@ -75,7 +75,8 @@ class CycloneTealMatrixTest {
         assertTrue(composer.contains("SignatureGlyph.ADD"))
         assertTrue(composer.contains("SignatureGlyph.MIC"))
         assertTrue(composer.contains("SignatureGlyph.SEND"))
-        assertTrue(composer.contains("\"Ask Cyclone…\""))
+        assertTrue(composer.contains("fieldDescription = \"Home request composer\""))
+        assertTrue(composer.contains("        GlassComposerBar("))
         // Quick actions only prefill; the user still sends the request.
         assertFalse(composer.substringAfter("LaunchedEffect(seed.first)").substringBefore("fun send()").contains("onSubmit("))
     }

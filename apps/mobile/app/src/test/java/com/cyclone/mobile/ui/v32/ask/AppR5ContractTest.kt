@@ -49,7 +49,7 @@ class AppR5ContractTest {
         assertTrue(ask("AskScreen.kt").contains(".askGlass(size / 2, GlassTier.CHROME"))
         assertTrue(ask("AskScreen.kt").contains(".askGlass(22.dp, GlassTier.CHROME"))
         assertEquals(3, Regex("askGlass\\(\\d+\\.dp, GlassTier\\.CHROME").findAll(ask("AskSheets.kt")).count())
-        assertTrue(v32("InAppGlass.kt").contains("askGlass(33.dp, GlassTier.CHROME"))
+        assertTrue(v32("CycloneV39AiChatPage.kt").contains("GlassComposerBar("))
         assertTrue(v32("CycloneHomeComposer.kt").contains("askGlass(33.dp, GlassTier.CHROME"))
         assertTrue(v32("CycloneLiquidChrome.kt").contains(".askGlass(height / 2, com.cyclone.mobile.ui.v32.ask.GlassTier.CHROME"))
         assertTrue(v32("CycloneV32DesignSystem.kt").contains(".askGlass(20.dp, com.cyclone.mobile.ui.v32.ask.GlassTier.CHROME"))

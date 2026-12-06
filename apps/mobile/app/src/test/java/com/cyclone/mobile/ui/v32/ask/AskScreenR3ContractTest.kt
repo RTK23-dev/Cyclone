@@ -76,10 +76,16 @@ class AskScreenR3ContractTest {
     }
 
     @Test fun askBarKeepsItsDotsAndShineOnSmokedGlass() {
-        val bar = source("com/cyclone/mobile/ui/v32/InAppGlass.kt")
+        val bar = source("com/cyclone/mobile/ui/v32/CycloneHomeComposer.kt")
         assertTrue(bar.contains("val askBackdrop = com.cyclone.mobile.ui.v32.ask.LocalAskBackdrop.current"))
         assertTrue(bar.contains(".askWhorls()"))
-        assertTrue(bar.contains("Modifier.tiltGlass(33.dp)"))
+        val overlay = source("com/cyclone/mobile/ui/overlay/OverlayAppleLiquidComposer.kt")
+            .substringAfter("internal fun OverlayAppleComposerBar(").substringBefore("internal fun OverlayAppleToolsMenu(")
+        assertTrue(overlay.contains("OverlayLite.active"))
+        assertTrue(overlay.contains(".askWhorls()"))
+        assertTrue(overlay.contains("dots = !lite"))
+        assertTrue(overlay.contains("GlassPalette.ASK_COBALT"))
+        assertFalse(overlay.contains(".veilPill()"))
         val glass = ask("SmokedGlass.kt")
         assertTrue(glass.contains("fun Modifier.askWhorls("))
         assertTrue(glass.contains("for (ridge in 1..25)"))
