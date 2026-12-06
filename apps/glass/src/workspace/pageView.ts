@@ -1,3 +1,4 @@
+import { icon, iconSlot, identitySlot, paintPageIcon, pageIconLabel } from "../ui/icons.js";
 /**
  * One page of the workspace (plan 33, C5): its path, icon and title, the block editor, the pages inside it and the
  * pages that mention it. Edits save by themselves a moment after typing stops; a save names the version it edited.
@@ -174,14 +175,20 @@ export function createPageView(ctx: GlassContext, pageId: string): GlassPage {
       return a;
     };
     crumbs.append(link("Home", "#/command/home"));
-    for (const up of p.path) crumbs.append(el("span", "ws-crumb-sep", "/"), link(`${up.icon ? `${up.icon} ` : ""}${up.title}`, `#/command/page/${encodeURIComponent(up.id)}`));
-    crumbs.append(el("span", "ws-crumb-sep", "/"), el("span", "ws-crumb ws-crumb-here", `${p.icon ? `${p.icon} ` : ""}${p.title}`));
+    for (const up of p.path) {
+      const parent = link(up.title, `#/command/page/${encodeURIComponent(up.id)}`);
+      if (up.icon) setChildren(parent, identitySlot("span", "pack-leading", up.icon), el("span", undefined, up.title));
+      crumbs.append(el("span", "ws-crumb-sep", "/"), parent);
+    }
+    crumbs.append(el("span", "ws-crumb-sep", "/"), pageCrumb(p.icon, p.title));
     const actions = el("div", "ws-top-actions");
-    const ask = el("button", "ws-top-btn ws-ask", "✨ Ask AI");
+    const ask = el("button", "ws-top-btn ws-ask", "Ask AI");
+    setChildren(ask, iconSlot("span", "pack-leading", "chat"), el("span", undefined, "Ask AI"));
     ask.type = "button";
     ask.title = "Ask the AI about this page (Ctrl J)";
     ask.addEventListener("click", () => void flush().then(() => workspaceBus.askAi(p.id)));
-    const sub = el("button", "ws-top-btn", "+ Page inside");
+    const sub = el("button", "ws-top-btn", "Page inside");
+    setChildren(sub, iconSlot("span", "pack-leading", "plus"), el("span", undefined, "Page inside"));
     sub.type = "button";
     sub.addEventListener("click", () => void pagesApi.create(ctx.client, { parentId: p.id }).then((child) => {
       workspaceBus.pagesChanged();
@@ -193,25 +200,36 @@ export function createPageView(ctx: GlassContext, pageId: string): GlassPage {
       workspaceBus.pagesChanged();
       ctx.navigate(p.parentId ? { name: "command", tab: "page", pageId: p.parentId } : { name: "command", tab: "home" });
     }).catch((err: Error) => say(err.message, "warn")));
-    actions.append(status, ask, sub, trash);
+    const manage = el("details", "v4-page-tools");
+    const tools = el("div", "v4-page-tools-actions");
+    tools.append(sub, trash);
+    manage.append(el("summary", "ws-top-btn", "Page options"), tools);
+    actions.append(status, ask, manage);
     setChildren(bar, crumbs, actions);
   }
 
   function drawDoc(p: Page): void {
     editor?.destroy();
     const head = el("div", "ws-head");
-    const iconButton = el("button", "ws-icon", p.icon || "📄");
+    let selectedIcon = p.icon;
+    const iconButton = el("button", "ws-icon");
+    const symbol = identitySlot("span", "", selectedIcon);
+    iconButton.append(symbol);
     iconButton.type = "button";
     iconButton.setAttribute("aria-label", "Change the page's icon");
     const iconChoices = el("div", "ws-icon-choices");
     iconChoices.hidden = true;
     for (const choice of ["", ...ICONS]) {
-      const b = el("button", "ws-icon-choice", choice || "∅");
+      const b = el("button", "ws-icon-choice");
+      b.append(choice ? identitySlot("span", "", choice) : icon("blank", "icon pack-slot-icon"));
       b.type = "button";
-      b.setAttribute("aria-label", choice ? `Icon ${choice}` : "No icon");
+      b.setAttribute("aria-label", choice ? `Icon: ${pageIconLabel(choice)}` : "No icon");
       b.addEventListener("click", () => {
         iconChoices.hidden = true;
-        iconButton.textContent = choice || "📄";
+        selectedIcon = choice;
+        paintPageIcon(symbol, selectedIcon);
+        const here = bar.querySelector(".ws-crumb-here");
+        if (here) setChildren(here as HTMLElement, ...pageCrumb(selectedIcon, title.value.trim() || "Untitled").children);
         schedule({ icon: choice });
       });
       iconChoices.append(b);
@@ -226,7 +244,7 @@ export function createPageView(ctx: GlassContext, pageId: string): GlassPage {
       if (looksSecret(text)) return say("Leave passwords and codes out of pages; the vault keeps them.", "warn");
       schedule({ title: text.trim() || "Untitled" });
       const here = bar.querySelector?.(".ws-crumb-here");
-      if (here) here.textContent = `${iconButton.textContent && iconButton.textContent !== "📄" ? `${iconButton.textContent} ` : ""}${text.trim() || "Untitled"}`;
+      if (here) setChildren(here as HTMLElement, ...pageCrumb(selectedIcon, text.trim() || "Untitled").children);
     });
     title.addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.key === "Enter") {
@@ -247,7 +265,7 @@ export function createPageView(ctx: GlassContext, pageId: string): GlassPage {
       for (const child of p.children) {
         const a = el("a", "ws-related-row");
         a.href = `#/command/page/${encodeURIComponent(child.id)}`;
-        a.append(el("span", undefined, child.icon || "📄"), el("span", "ws-related-name", child.title), el("span", "ws-related-meta", relativeTime(child.updatedAt)));
+        a.append(identitySlot("span", "", child.icon), el("span", "ws-related-name", child.title), el("span", "ws-related-meta", relativeTime(child.updatedAt)));
         box.append(a);
       }
       extras.append(box);
@@ -258,12 +276,15 @@ export function createPageView(ctx: GlassContext, pageId: string): GlassPage {
       for (const back of p.backlinks) {
         const a = el("a", "ws-related-row");
         a.href = `#/command/page/${encodeURIComponent(back.id)}`;
-        a.append(el("span", undefined, back.icon || "📄"), el("span", "ws-related-name", back.title), el("span", "ws-related-meta", relativeTime(back.updatedAt)));
+        a.append(identitySlot("span", "", back.icon), el("span", "ws-related-name", back.title), el("span", "ws-related-meta", relativeTime(back.updatedAt)));
         box.append(a);
       }
       extras.append(box);
     }
-    setChildren(doc, head, editor.element, extras);
+    const editorStage = el("section", "v3-doc-editing");
+    editorStage.setAttribute("aria-label", "Page editor");
+    editorStage.append(editor.element);
+    setChildren(doc, head, editorStage, extras);
     if (!p.blocks.length) queueMicrotask(() => (title.value ? editor?.focusStart() : title.focus?.()));
   }
 
@@ -303,4 +324,11 @@ export function createPageView(ctx: GlassContext, pageId: string): GlassPage {
       editor?.destroy();
     },
   };
+}
+
+function pageCrumb(legacy: string | null | undefined, title: string): HTMLElement {
+  const crumb = el("span", "ws-crumb ws-crumb-here");
+  if (legacy) crumb.append(identitySlot("span", "pack-leading", legacy));
+  crumb.append(el("span", undefined, title));
+  return crumb;
 }

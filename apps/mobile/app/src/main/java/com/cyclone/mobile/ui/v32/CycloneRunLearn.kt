@@ -1,12 +1,12 @@
 package com.cyclone.mobile.ui.v32
 
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -83,7 +83,7 @@ fun CycloneRunLearnActions(mission: Mission, modifier: Modifier = Modifier) {
                     }
                 },
                 enabled = current.canLearn && !busy,
-                shape = RoundedCornerShape(18.dp),
+                shape = ContinuousRoundedRectangle(18.dp),
                 modifier = Modifier.weight(1f).heightIn(min = 44.dp).semantics { contentDescription = "Learn from this run" },
             ) { Text(when { busy -> "Learning…"; current.learned != null -> "Learned"; else -> "Learn" }) }
             if (canSave) {
@@ -104,7 +104,7 @@ fun CycloneRunLearnActions(mission: Mission, modifier: Modifier = Modifier) {
                         }
                     },
                     enabled = !current.savedSkill,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = ContinuousRoundedRectangle(18.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp).semantics { contentDescription = "Save this run as a skill" },
                 ) { Text(if (current.savedSkill) "Skill saved" else "Save skill") }
             }

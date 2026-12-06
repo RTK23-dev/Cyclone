@@ -80,7 +80,7 @@ class AppR5ContractTest {
         assertTrue(world.contains("VisualQuality.stepDown(context)"))
         assertTrue(world.contains("frameMs in 0.1..AskWorld.IDLE_GAP_MS"))
         val settings = v32("CycloneSettings426.kt")
-        assertTrue(settings.contains("Settings426Row(VISUAL_QUALITY, VISUAL_QUALITY, Icons.Rounded.AutoAwesome, visualQualityValue())"))
+        assertTrue(settings.contains("Settings426Row(VISUAL_QUALITY, VISUAL_QUALITY, CycloneIcons.AutoAwesome, visualQualityValue())"))
         assertTrue(settings.contains("onSelect = { index -> com.cyclone.mobile.ui.v32.ask.VisualQuality.setMode(context, modes[index]) }"))
         assertEquals(listOf("Auto", "Full", "Lite"), QualityMode.entries.map { it.label })
         // Only the choice is stored: a plain preference, nothing about the phone or the frames.

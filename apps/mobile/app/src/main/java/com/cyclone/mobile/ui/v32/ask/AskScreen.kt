@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32.ask
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,18 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.PriorityHigh
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,7 +88,7 @@ internal fun AskHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AskRoundChip("Menu", onMenu, shineOffset = 0.1f) {
-            Icon(Icons.Rounded.Menu, null, Modifier.size(22.dp), tint = AskGlass.Ink)
+            Icon(CycloneIcons.Menu, null, Modifier.size(22.dp), tint = AskGlass.Ink)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Row(
@@ -115,7 +104,7 @@ internal fun AskHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    modelLabel,
+                    if (modelLabel == AskCopy.NO_MODEL) "Pick model" else modelLabel,
                     Modifier.weight(1f, fill = false),
                     color = AskGlass.Ink,
                     fontSize = 16.sp,
@@ -124,7 +113,7 @@ internal fun AskHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
-                    if (modelOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    if (modelOpen) CycloneIcons.KeyboardArrowUp else CycloneIcons.KeyboardArrowDown,
                     null,
                     Modifier.size(20.dp),
                     tint = AskGlass.Ink,
@@ -136,8 +125,7 @@ internal fun AskHeader(
 }
 
 /**
- * R3 home: the greeting just under the header, four suggestions that fill the Ask bar, and the last three runs on one
- * glass card ("See all" opens the menu, where every run lives).
+ * Ask landing: example actions fill the composer, while recent outcomes keep their exact run identity.
  */
 @Composable
 internal fun AskHome(
@@ -154,31 +142,30 @@ internal fun AskHome(
     val running = behind.map { it.id }.toSet() + listOfNotNull(live?.id)
     val recent = history.filter { it.id !in running }.take(3)
     val now = remember(history) { System.currentTimeMillis() }
-    val greeting = remember { AskCopy.greeting(java.time.LocalTime.now().hour) }
 
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp)
-                .semantics { contentDescription = "$greeting. ${AskCopy.QUESTION}" },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Text(greeting, color = AskGlass.Ink, fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
-                style = TextStyle(shadow = AskTextShadow))
-            Text(AskCopy.QUESTION, color = AskGlass.Muted, fontSize = 20.sp, style = TextStyle(shadow = AskTextShadow))
+            Text("Ask Cyclone", color = AskGlass.Ink, fontSize = 31.sp, lineHeight = 36.sp,
+                fontWeight = FontWeight.SemiBold)
+            Text("Ask a question or describe what you want done.", color = AskGlass.Muted,
+                fontSize = 16.sp, lineHeight = 23.sp)
         }
 
-        AskSectionLabel(AskCopy.SUGGESTIONS_LABEL)
-        AskCopy.SUGGESTIONS.chunked(2).forEachIndexed { row, pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEachIndexed { column, suggestion ->
-                    AskSuggestionChip(suggestion, Modifier.weight(1f), shineOffset = 0.3f + 0.05f * (row * 2 + column)) {
-                        onSuggestion(suggestion.seed)
-                    }
-                }
+        AskSectionLabel("Start with an example")
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(ContinuousRoundedRectangle(22.dp))
+                .background(Color(0xE51E2938)),
+        ) {
+            AskCopy.SUGGESTIONS.forEachIndexed { index, suggestion ->
+                if (index > 0) AskDivider(Modifier.padding(start = 54.dp, end = 16.dp))
+                AskSuggestionChip(suggestion, Modifier.fillMaxWidth()) { onSuggestion(suggestion.seed) }
             }
         }
 
@@ -228,16 +215,13 @@ internal fun AskDivider(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AskSuggestionChip(suggestion: AskCopy.Suggestion, modifier: Modifier, shineOffset: Float, onClick: () -> Unit) {
-    val shape = ContinuousRoundedRectangle(18.dp)
+private fun AskSuggestionChip(suggestion: AskCopy.Suggestion, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier
             .heightIn(min = 58.dp)
-            .askGlass(18.dp, shineOffset = shineOffset)
-            .clip(shape)
             .clickable(role = Role.Button, onClickLabel = "Write in the Ask bar", onClick = onClick)
             .semantics { contentDescription = "${suggestion.title}. ${suggestion.detail}" }
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 13.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
@@ -253,16 +237,16 @@ private fun AskSuggestionChip(suggestion: AskCopy.Suggestion, modifier: Modifier
 }
 
 private fun suggestionIcon(name: String): ImageVector = when (name) {
-    "calendar" -> Icons.Rounded.CalendarMonth
-    "messages" -> Icons.Rounded.Sms
-    "search" -> Icons.Rounded.Search
-    else -> Icons.Rounded.AutoAwesome
+    "calendar" -> CycloneIcons.CalendarMonth
+    "messages" -> CycloneIcons.Sms
+    "search" -> CycloneIcons.Search
+    else -> CycloneIcons.AutoAwesome
 }
 
 /** One run: a tile in its tone, the goal on one line, and how it ended. */
 @Composable
 internal fun AskRunRow(mission: Mission, nowMs: Long, trailing: @Composable RowScope.() -> Unit = {
-    Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
+    Icon(CycloneIcons.ChevronRight, null, Modifier.size(20.dp), tint = AskGlass.Faint)
 }, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp)
@@ -286,9 +270,9 @@ internal fun AskRunRow(mission: Mission, nowMs: Long, trailing: @Composable RowS
 internal fun AskRunTile(status: String, size: Dp = 36.dp) {
     val tone = AskCopy.tone(status)
     val (color, icon) = when (tone) {
-        AskCopy.Tone.DONE -> AskGlass.Done to Icons.Rounded.Check
-        AskCopy.Tone.WAITING -> AskGlass.Waiting to Icons.Rounded.Schedule
-        AskCopy.Tone.PROBLEM -> AskGlass.Problem to Icons.Rounded.PriorityHigh
+        AskCopy.Tone.DONE -> AskGlass.Done to CycloneIcons.Check
+        AskCopy.Tone.WAITING -> AskGlass.Waiting to CycloneIcons.Schedule
+        AskCopy.Tone.PROBLEM -> AskGlass.Problem to CycloneIcons.PriorityHigh
     }
     Box(
         Modifier.size(size).clip(ContinuousRoundedRectangle(size * 0.3f)).background(color.copy(alpha = 0.88f)),

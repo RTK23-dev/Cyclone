@@ -29,15 +29,15 @@ class HomeR4ContractTest {
     }
 
     @Test fun homeKeepsItsContentOnTheNewComponents() {
-        val home = home.substringBefore("private fun openSearchResult(")
+        val home = home.substringAfter("internal fun V32HomeContent(").substringBefore("private fun openSearchResult(")
         val order = listOf(
             "HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi)",
-            "ProfileSlider(profiles) { p ->",
+            "ProfileSlider(profiles, onProfile)",
             "HomeActions(onAi = onAi, onRoutines = onRoutines, onBrain = onBrain, onMore = onSettings)",
-            "InAppTaskStack(current)",
+            "HomeCurrentTaskCard(current)",
             "AskSectionHeader(\"Recent activity\", \"Open chat\", onAi)",
             "AskSectionHeader(\"Your routines\", \"See all\", onRoutines)",
-            "CycloneHomeComposer(seed = 0 to \"\")",
+            "CycloneHomeComposer(seed = 0 to \"\", presentationOnly = presentationOnly, onSubmit = onSubmit)",
         ).map { home.indexOf(it) }
         assertTrue("order $order", order.all { it >= 0 } && order == order.sorted())
         // No teal Teal Matrix components remain on Home.

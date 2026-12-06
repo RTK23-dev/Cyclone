@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import com.cyclone.mobile.ui.v32.ask.askGlass
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -21,11 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -182,7 +180,7 @@ internal fun CycloneLiquidPanel(
         return
     }
     val backdrop = LocalCycloneLiquidBackdrop.current
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = ContinuousRoundedRectangle(cornerRadius)
     val container = cycloneGlassFill(panel = true)
     val base = modifier.fillMaxWidth()
 
@@ -229,20 +227,31 @@ internal fun CycloneLiquidSelectionLens(
     modifier: Modifier = Modifier,
     height: Dp = 48.dp,
     horizontalInset: Dp = 3.dp,
+    selectedItemWidth: Dp? = null,
+    selectedItemStart: Dp? = null,
 ) {
     if (itemCount <= 0) return
     val backdrop = LocalCycloneLiquidBackdrop.current
-    val itemWidth = totalWidth / itemCount
+    val itemWidth = selectedItemWidth ?: totalWidth / itemCount
     val safeInset = horizontalInset.coerceAtMost(itemWidth / 4)
     val lensWidth = (itemWidth - safeInset * 2).coerceAtLeast(1.dp)
+    val itemStart = selectedItemStart ?: itemWidth * selectedIndex.coerceIn(0, itemCount - 1)
     val targetOffset by animateDpAsState(
-        targetValue = itemWidth * selectedIndex.coerceIn(0, itemCount - 1) + safeInset,
+        targetValue = itemStart + safeInset,
         animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
         label = "Cyclone liquid selection",
     )
+    val displayedWidth = if (selectedItemWidth == null) lensWidth else {
+        val animated by animateDpAsState(
+            targetValue = lensWidth,
+            animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+            label = "Cyclone liquid selection width",
+        )
+        animated
+    }
     val dark = cycloneGlassIsDark()
     val frost = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.62f)
-    val base = modifier.offset(x = targetOffset).width(lensWidth).height(height)
+    val base = modifier.offset(x = targetOffset).width(displayedWidth).height(height)
 
     if (com.cyclone.mobile.ui.v32.ask.inAskGlass()) {
         // R5: the chosen option is a white veil sliding inside the smoked tray.
@@ -316,7 +325,7 @@ internal fun CycloneLiquidTextAction(
     val dark = cycloneGlassIsDark()
     val neutral = if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.055f)
     if (backdrop == null) {
-        val shape = RoundedCornerShape(999.dp)
+        val shape = ContinuousCapsule
         val surface = if (prominent) {
             MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else .45f)
         } else {
@@ -368,7 +377,7 @@ internal fun CycloneLiquidDestructiveAction(
     val dark = cycloneGlassIsDark()
     val surface = MaterialTheme.colorScheme.error.copy(alpha = if (dark) 0.18f else 0.10f)
     if (backdrop == null) {
-        val shape = RoundedCornerShape(999.dp)
+        val shape = ContinuousCapsule
         Box(
             modifier
                 .heightIn(min = 44.dp)
@@ -412,7 +421,7 @@ internal fun CycloneLiquidSearchField(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Rounded.Search,
+                CycloneIcons.Search,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -446,7 +455,7 @@ internal fun CycloneLiquidSearchField(
             if (value.isNotEmpty()) {
                 CycloneTrayIconAction(onClick = { onValueChange("") }, modifier = Modifier.size(40.dp)) {
                     Icon(
-                        Icons.Rounded.Close,
+                        CycloneIcons.Close,
                         contentDescription = "Clear search",
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -469,7 +478,7 @@ internal fun CycloneLiquidFilterChip(
     val dark = cycloneGlassIsDark()
     val neutral = if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.055f)
     if (backdrop == null) {
-        val shape = RoundedCornerShape(999.dp)
+        val shape = ContinuousCapsule
         Box(
             modifier
                 .heightIn(min = 40.dp)

@@ -30,14 +30,19 @@ type Owner = "AI" | "HUMAN";
 
 export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): GlassPage {
   const element = el("div", "page page-phone");
-  element.append(pageHeader("Phone", "Watch the phone, take control, or give Cyclone a goal."));
+  const header = pageHeader("Phone", "");
+  element.append(header);
   const gate = deviceGate(ctx);
   if (gate || !ctx.device) {
-    element.append(gate ?? el("div"));
+    const connection = el("section", "phone-connection-state");
+    connection.setAttribute("aria-label", "Phone connection");
+    connection.append(gate ?? el("div"));
+    element.append(connection);
     return { element, destroy() {} };
   }
   const device = ctx.device;
   let owner: Owner = "AI";
+  let ownerConfirmed = false;
   let takeover: Promise<boolean> | null = null;
   let gestureQueue = Promise.resolve();
 
@@ -46,7 +51,7 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
   const run = async (body: ControlBody): Promise<boolean> => {
     try {
       const result = await sendControl(ctx.client, device.id, body);
-      if (result.inputOwner) owner = result.inputOwner;
+      if (result.inputOwner) { owner = result.inputOwner; ownerConfirmed = true; }
       if (!result.ok) note.textContent = controlCopy(result.verification);
       else note.textContent = "";
       return result.ok;
@@ -80,17 +85,26 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
   const ownerChip = el("span", "owner-chip");
   const controls = el("div", "phone-controls");
   const keys = el("div", "phone-keys");
-  const back = actionButton("Back", { icon: "back" });
-  const home = actionButton("Home", { icon: "phone" });
-  const wake = actionButton("Wake", { icon: "refresh", variant: "ghost" });
+  keys.setAttribute("role", "group");
+  const back = actionButton("Back", { icon: "back", variant: "ghost" });
+  const home = actionButton("Home", { icon: "home", variant: "ghost" });
+  const wake = actionButton("Wake", { icon: "power", variant: "ghost" });
   back.addEventListener("click", () => void run({ kind: "back" }));
   home.addEventListener("click", () => void run({ kind: "home" }));
   wake.addEventListener("click", () => void run({ kind: "wake" }));
-  const scrollUp = actionButton("Scroll up", { variant: "ghost" });
-  const scrollDown = actionButton("Scroll down", { variant: "ghost" });
+  const scrollUp = actionButton("Scroll up", { icon: "up", variant: "ghost" });
+  const scrollDown = actionButton("Scroll down", { icon: "down", variant: "ghost" });
   scrollUp.addEventListener("click", () => void run({ kind: "scroll_up" }));
   scrollDown.addEventListener("click", () => void run({ kind: "scroll_down" }));
-  keys.append(back, home, scrollUp, scrollDown, wake);
+  for (const [button, label] of [[back, "Back"], [home, "Home"], [scrollUp, "Scroll up"], [scrollDown, "Scroll down"], [wake, "Wake"]] as const) {
+    button.setAttribute("aria-label", label);
+    button.title = label;
+  }
+  const navigation = el("div", "phone-keys-group");
+  navigation.append(back, home);
+  const scrolling = el("div", "phone-keys-group");
+  scrolling.append(scrollUp, scrollDown);
+  keys.append(navigation, scrolling, wake);
 
   // Typing from the PC while you have control. Sent once to the focused field on the phone, then cleared; never stored.
   const typing = el("form", "phone-type");
@@ -114,10 +128,14 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
 
   const render = (): void => {
     const human = owner === "HUMAN";
-    setChildren(ownerChip, chip(human ? "You have control" : "Cyclone has control", human ? "warning" : "success"));
+    const ownership = human ? "You have control" : ownerConfirmed ? "Cyclone has control" : "PC control not active";
+    setChildren(ownerChip, chip(ownership, human ? "warning" : ownerConfirmed ? "success" : "neutral"));
     const toggle = actionButton(human ? "Give back to Cyclone" : "Take control", { icon: "hand", variant: human ? "secondary" : "primary" });
     toggle.addEventListener("click", () => void (human ? giveBack() : takeControl()));
+    const previous = controls.querySelector("button");
+    const restoreHandoffFocus = previous !== null && document.activeElement === previous;
     setChildren(controls, toggle);
+    if (restoreHandoffFocus) toggle.focus({ preventScroll: true });
     live.setInteractive(true);
     for (const key of [back, home, scrollUp, scrollDown, typeSend]) key.disabled = !human;
     typeInput.disabled = !human;
@@ -129,7 +147,7 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
     if (owner === "HUMAN") return true;
     if (takeover) return takeover;
     takeover = run({ kind: "take_human", sessionId: FOREGROUND_SESSION_ID }).then((ok) => {
-      if (ok) owner = "HUMAN";
+      if (ok) { owner = "HUMAN"; ownerConfirmed = true; }
       render();
       return ok;
     }).finally(() => { takeover = null; });
@@ -139,17 +157,13 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
   const giveBack = async (): Promise<void> => {
     if (await run({ kind: "yield_ai", sessionId: FOREGROUND_SESSION_ID })) {
       owner = "AI";
+      ownerConfirmed = true;
     }
     render();
   };
 
   const ask = createAskPanel({
     phone: phoneClient(ctx, device.id, deps.fetch),
-    latestRun: async (since) => {
-      const runs = await listRuns(ctx.client, device.id, "all", 5);
-      const fresh = runs.filter((run) => run.startedAt >= since).sort((a, b) => b.startedAt - a.startedAt);
-      return fresh[0]?.runId ?? null;
-    },
     recentGoals: async () => {
       const runs = await listRuns(ctx.client, device.id, "all", 40);
       const seen = new Set<string>();
@@ -165,7 +179,16 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
     ...deps.askTimer,
   });
 
+  const narrowAction = el("div", "page-actions v3-phone-jump");
+  const jump = actionButton("Jump to Ask", { icon: "chat", variant: "secondary" });
+  jump.addEventListener("click", () => {
+    ask.element.scrollIntoView?.({ block: "start" });
+    ask.element.querySelector("textarea")?.focus({ preventScroll: true });
+  });
+  narrowAction.append(jump);
+  header.append(narrowAction);
   const stage = el("section", "phone-stage");
+  stage.setAttribute("aria-label", "View and control the phone");
   const bar = el("div", "phone-bar");
   // Wi-Fi screen share (AnyDesk-style): the phone streams its own screen; Glass only asks, the owner taps on the phone.
   const shareBox = el("div", "share-box");
@@ -207,9 +230,17 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
     }
   };
   renderShare();
-  bar.append(ownerChip, shareBox, controls);
-  stage.append(bar, live.element, keys, typing, typeNote, note);
-  const here = el("section", "card here-card");
+  const stageLabel = el("div", "v3-phone-label");
+  stageLabel.append(el("h2", "v3-section-title", device.name), ownerChip);
+  bar.append(stageLabel, controls);
+  bar.setAttribute("aria-label", "Phone handoff");
+  keys.setAttribute("aria-label", "Phone controls");
+  const viewport = el("section", "phone-viewport-stage");
+  viewport.setAttribute("aria-label", "Phone screen");
+  viewport.append(live.element);
+  const dock = el("div", "phone-controls-dock");
+  dock.append(keys, typing, typeNote, note);
+  const here = el("div", "here-card phone-location");
   here.setAttribute("role", "status");
   here.hidden = true;
   let hereKey = "";
@@ -217,15 +248,16 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
     try {
       const now = await getHere(ctx.client, device.id);
       const key = `${now.placeId}|${now.roomId}`;
+      // A failed read may have hidden this same rendered location.
+      here.hidden = false;
       if (key === hereKey) return;
       hereKey = key;
-      here.hidden = false;
       if (!now.placeId) {
-        setChildren(here, el("span", "cause-kicker", "You are here"), el("p", "muted", "Not inside an app Cyclone can map (home screen or system screen)."));
+        setChildren(here, el("span", "cause-kicker", "You are here"), el("p", "muted", "Home or system screen"));
         return;
       }
       const facts = el("p", "here-facts");
-      facts.append(el("strong", undefined, appName(now.placeId)), el("span", "muted", now.appVersion ? ` · version ${now.appVersion}` : ""));
+      facts.append(el("strong", undefined, appName(now.placeId)));
       const parts: HTMLElement[] = [el("span", "cause-kicker", "You are here"), facts];
       if (now.roomId) {
         parts.push(el("p", "muted", roomLabel(now.roomId)));
@@ -247,7 +279,7 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
   void refreshShare();
 
   // Plan 26 (A42-1): background work that comes back by itself after a phone restart.
-  const background = el("section", "card background-card");
+  const background = el("section", "background-card");
   const backgroundNote = el("p", "muted", "Cyclone's background work needs a helper that stops when the phone restarts. Keep it on once from here.");
   backgroundNote.setAttribute("role", "status");
   const keepOn = actionButton("Keep background work on");
@@ -261,8 +293,15 @@ export function createPhonePage(ctx: GlassContext, deps: PhonePageDeps = {}): Gl
   });
   background.append(el("span", "cause-kicker", "Background work"), backgroundNote, keepOn);
 
-  const side = el("div", "phone-side");
-  side.append(here, background, ask.element);
+  const utilities = el("details", "phone-utilities");
+  const utilityOpen = el("summary", "phone-utilities-summary", "Connection and background work");
+  const utilityBody = el("div", "phone-utilities-body");
+  utilityBody.append(shareBox, background);
+  utilities.append(utilityOpen, utilityBody);
+  stage.append(bar, viewport, dock, here);
+  const side = el("section", "phone-side");
+  side.setAttribute("aria-label", "Send a task to the phone");
+  side.append(ask.element, utilities);
   const layout = el("div", "phone-layout");
   layout.append(stage, side);
   element.append(layout);

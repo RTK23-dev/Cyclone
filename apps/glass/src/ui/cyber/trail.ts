@@ -7,6 +7,7 @@
  * ("Source Code Checkout" variant, MIT, https://github.com/adrielzimbril/space-ui); no Space UI source is copied.
  */
 import { el } from "../dom.js";
+import { iconSlot, type IconName } from "../icons.js";
 
 export type TrailState = "running" | "done" | "failed" | "waiting";
 
@@ -26,7 +27,7 @@ export interface TrailOptions {
   onWaiting?(step: TrailStep, index: number): void;
 }
 
-const MARK: Record<TrailState, string> = { running: "", done: "✓", failed: "✕", waiting: "!" };
+const MARK: Record<TrailState, IconName> = { running: "loader", done: "check", failed: "close", waiting: "alert" };
 const WORD: Record<TrailState, string> = { running: "running", done: "done", failed: "failed", waiting: "waiting for you" };
 
 export function formatDuration(ms: number | null | undefined): string {
@@ -62,14 +63,14 @@ export function renderTrail(steps: TrailStep[], options: TrailOptions = {}): HTM
 
   function draw(): void {
     const hasRunning = steps.some((s) => s.state === "running");
-    head.replaceChildren(el("span", "cyber-trail-caret", open ? "▾" : "▸"), el("span", "cyber-trail-summary", trailSummary(steps)));
+    head.replaceChildren(iconSlot("span", "cyber-trail-caret", open ? "down" : "chevron"), el("span", "cyber-trail-summary", trailSummary(steps)));
     head.setAttribute("aria-expanded", String(open));
     box.classList.toggle("cyber-trail-live", hasRunning);
     list.hidden = !open;
     list.replaceChildren(...steps.map((step, index) => {
       const li = el("li", `cyber-step cyber-step-${step.state}`);
       li.setAttribute("aria-label", `${step.label}: ${WORD[step.state]}`);
-      const dot = el("span", "cyber-step-dot", MARK[step.state]);
+      const dot = iconSlot("span", "cyber-step-dot", MARK[step.state]);
       dot.setAttribute("aria-hidden", "true");
       const body = el("span", "cyber-step-body");
       body.append(el("span", "cyber-step-label", step.label));

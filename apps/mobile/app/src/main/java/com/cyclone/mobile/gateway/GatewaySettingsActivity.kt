@@ -1,5 +1,6 @@
 package com.cyclone.mobile.gateway
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -13,19 +14,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -133,7 +121,7 @@ private fun GatewayControlCenter(
                 },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Back to Cyclone")
+                        Icon(CycloneIcons.ArrowBack, contentDescription = "Back to Cyclone")
                     }
                 },
             )
@@ -175,7 +163,7 @@ private fun GatewayControlCenter(
                                 contentColor = MaterialTheme.colorScheme.primary,
                             ) {
                                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Usb, null, Modifier.size(23.dp))
+                                    Icon(CycloneIcons.Usb, null, Modifier.size(23.dp))
                                 }
                             }
                             Spacer(Modifier.width(11.dp))
@@ -207,13 +195,13 @@ private fun GatewayControlCenter(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
 
                         GatewayStatusLine(
-                            icon = Icons.Rounded.Link,
+                            icon = CycloneIcons.Link,
                             title = "USB bridge",
                             value = if (bootstrapReady) "Ready" else "Starting",
                             ready = bootstrapReady,
                         )
                         GatewayStatusLine(
-                            icon = Icons.Rounded.PhoneAndroid,
+                            icon = CycloneIcons.PhoneAndroid,
                             title = "Phone control",
                             value = when {
                                 phoneControlReady -> "Ready"
@@ -224,7 +212,7 @@ private fun GatewayControlCenter(
                             attention = phoneControlNeedsRepair,
                         )
                         GatewayStatusLine(
-                            icon = Icons.Rounded.Computer,
+                            icon = CycloneIcons.Computer,
                             title = "Cyclone AI trust",
                             value = when {
                                 pendingTrust != null -> "Waiting for you"
@@ -296,7 +284,7 @@ private fun GatewayControlCenter(
                                         Modifier.fillMaxWidth().padding(14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Icon(Icons.Rounded.Security, null, Modifier.size(21.dp))
+                                        Icon(CycloneIcons.Security, null, Modifier.size(21.dp))
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text("One step left", fontWeight = FontWeight.SemiBold)
@@ -349,7 +337,7 @@ private fun GatewayControlCenter(
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ) {
                             Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.ContentPaste, null, Modifier.size(19.dp))
+                                Icon(CycloneIcons.ContentPaste, null, Modifier.size(19.dp))
                             }
                         }
                         Spacer(Modifier.width(11.dp))
@@ -384,7 +372,7 @@ private fun GatewayControlCenter(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(CycloneIcons.Lock, null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(9.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text("Linked PCs", fontWeight = FontWeight.SemiBold)
@@ -412,7 +400,7 @@ private fun GatewayControlCenter(
                             linkedPcs.forEach { pc ->
                                 val active = remember(refreshTick, pc.trustId) { GatewayV33TrustManager.isSessionActive(context, pc.trustId) }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Computer, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(CycloneIcons.Computer, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(Modifier.width(9.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(pc.pcLabel.ifBlank { "PC" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -475,7 +463,7 @@ private fun GatewayControlCenter(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                     ) {
                         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.Top) {
-                            Icon(Icons.Rounded.Error, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                            Icon(CycloneIcons.Error, null, tint = MaterialTheme.colorScheme.onErrorContainer)
                             Spacer(Modifier.width(9.dp))
                             Column {
                                 Text("Connection needs attention", fontWeight = FontWeight.SemiBold)
@@ -557,7 +545,7 @@ private fun GatewayControlCenter(
                                     onClick = { scanDesktopPairingQr(context) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
+                                    Icon(CycloneIcons.QrCodeScanner, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
                                     Text("Scan fallback QR")
                                 }
@@ -611,7 +599,7 @@ private fun LivePhoneCard(
                     contentColor = MaterialTheme.colorScheme.primary,
                 ) {
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.PhoneAndroid, null, Modifier.size(23.dp))
+                        Icon(CycloneIcons.PhoneAndroid, null, Modifier.size(23.dp))
                     }
                 }
                 Spacer(Modifier.width(11.dp))
@@ -763,7 +751,7 @@ private fun ExpandButton(
 ) {
     FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Text(title, modifier = Modifier.weight(1f))
-        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
+        Icon(if (expanded) CycloneIcons.ExpandLess else CycloneIcons.ExpandMore, contentDescription = null)
     }
 }
 

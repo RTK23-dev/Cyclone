@@ -34,6 +34,7 @@ import { CURATED } from "../services/cards.js";
 import { el, setChildren } from "../ui/dom.js";
 import { actionButton, card, chip, emptyState, segmented } from "../ui/components.js";
 import { relativeTime } from "../ui/format.js";
+import { paintLabeledIcon } from "../ui/icons.js";
 
 const POLL_MS = 5_000;
 
@@ -47,7 +48,17 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
   const addBox = card("cc-card");
   const list = el("div", "cc-connection-list");
   const activity = el("div", "cc-connection-activity");
+  const callsSlot = el("div", "cc-connection-calls");
+  const filesSlot = el("div", "cc-connection-files");
+  activity.append(callsSlot, filesSlot);
+  let callsState: CcCall[] | null | undefined;
+  const registerNote = el("p", "muted v4-connections-note");
+  registerNote.setAttribute("role", "status");
+  registerNote.hidden = true;
   let connections: CcConnection[] = [];
+  let listLoaded = false;
+  let listFailed = false;
+  let readGeneration = 0;
   let higgsfield = "https://mcp.higgsfield.ai/mcp";
   let destroyed = false;
   // Settings the owner is editing are kept across polls, per connection.
@@ -216,7 +227,9 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
   cardsBox.append(el("h2", "card-title", "Connector cards"),
     el("p", "cc-hint", "A card is a connector someone set up, without their keys. Import it, then sign in or paste your own key. Only tools that match the card are switched on, and tools that change things ask you every time."),
     curatedList, labelled("Import a card", cardText), cardFile, importRow);
-  element.append(addBox, cardsBox, list, activity);
+  const addMethods = el("details", "v3-connection-methods");
+  addMethods.append(el("summary", "v3-disclosure-label", "Add or import a connection"), addBox, cardsBox);
+  element.append(registerNote, list, addMethods, activity);
 
   // ------------------------------------------------------------------ connections
 
@@ -240,7 +253,8 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
     const box = card("cc-card cc-connection");
     const head = el("div", "cc-row");
     const [label, tone] = STATUS[c.status];
-    head.append(el("strong", undefined, c.name), chip(label, tone));
+    head.classList.add("v4-connection-heading");
+    head.append(el("h2", "card-title", c.name), chip(label, tone));
     if (c.kind === "local") head.append(chip(c.running ? "On this PC · running" : "On this PC", "accent"), el("span", "muted", c.launch?.pinned ?? ""));
     else if (c.kind === "api") head.append(chip("API", "accent"), el("span", "muted", `${c.api?.title ?? ""}${c.api?.version ? ` ${c.api.version}` : ""} · ${c.url}`));
     else head.append(el("span", "muted", c.url), ...(c.transport === "sse" ? [chip("older transport", "neutral")] : []));
@@ -248,7 +262,13 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
     box.append(head);
     if (c.probe.length) {
       const steps = el("ul", "cc-probe");
-      for (const step of c.probe) steps.append(el("li", step.ok ? "cc-probe-ok" : "cc-probe-no", `${step.ok ? "✓" : "•"} ${step.step}${step.detail ? `: ${step.detail}` : ""}`));
+      for (const step of c.probe) {
+        const row = el("li", step.ok ? "cc-probe-ok" : "cc-probe-no");
+        const label = `${step.step}${step.detail ? `: ${step.detail}` : ""}`;
+        paintLabeledIcon(row, step.ok ? "check" : "info", label);
+        row.setAttribute("aria-label", `${step.ok ? "Passed" : "Not passed"}: ${label}`);
+        steps.append(row);
+      }
       box.append(steps);
     } else if (c.detail) box.append(el("p", "cc-hint", c.detail));
 
@@ -605,6 +625,12 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
   }
 
   function renderList(): void {
+    registerNote.hidden = !listLoaded || !listFailed;
+    registerNote.textContent = listLoaded && listFailed ? "Showing the last known connections." : "";
+    if (!listLoaded) {
+      setChildren(list, el("p", "muted", listFailed ? "Could not load connections" : "Loading connections…"));
+      return;
+    }
     if (!connections.length) {
       setChildren(list, emptyState({ icon: "plug", title: "No connections yet", body: "Add Higgsfield, any MCP server you use, or a server program on this PC." }));
       return;
@@ -617,12 +643,12 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
 
   // ------------------------------------------------------------------ activity
 
-  function renderActivity(calls: CcCall[], artifacts: CcArtifact[]): void {
+  function renderCalls(calls: CcCall[] | null | undefined): void {
     const callBox = card("cc-card");
     callBox.append(el("h2", "card-title", "Recent calls"));
-    if (!calls.length) callBox.append(el("p", "muted", "No calls yet."));
-    for (const call of calls.slice(0, 12)) {
-      const name = connections.find((c) => c.id === call.connectionId)?.name ?? "Removed connection";
+    if (!calls?.length) callBox.append(el("p", "muted", calls === undefined ? "Loading recent calls…" : calls ? "No calls yet." : "Could not load recent calls"));
+    for (const call of (calls ?? []).slice(0, 12)) {
+      const name = connections.find((c) => c.id === call.connectionId)?.name ?? (listLoaded && !listFailed ? "Removed connection" : "Unknown connection");
       const tone = call.state === "done" ? "success" : call.state === "waiting" ? "warning" : call.state === "running" ? "accent" : call.state === "failed" ? "danger" : "neutral";
       const row = el("div", "cc-row");
       row.append(
@@ -632,10 +658,14 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
       );
       callBox.append(row);
     }
+    setChildren(callsSlot, callBox);
+  }
+
+  function renderFiles(artifacts: CcArtifact[] | null | undefined): void {
     const fileBox = card("cc-card");
     fileBox.append(el("h2", "card-title", "Files made"), el("p", "cc-hint", "Kept on this PC by their SHA-256. A task that posts one sends it to the phone's gallery first."));
-    if (!artifacts.length) fileBox.append(el("p", "muted", "No files yet."));
-    for (const artifact of artifacts.slice(0, 24)) {
+    if (!artifacts?.length) fileBox.append(el("p", "muted", artifacts === undefined ? "Loading files…" : artifacts ? "No files yet." : "Could not load files made"));
+    for (const artifact of (artifacts ?? []).slice(0, 24)) {
       const row = el("div", "cc-row cc-artifact");
       const download = actionButton("Download", { variant: "ghost" });
       download.addEventListener("click", () => void saveArtifact(artifact));
@@ -647,7 +677,7 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
       );
       fileBox.append(row);
     }
-    setChildren(activity, callBox, fileBox);
+    setChildren(filesSlot, fileBox);
   }
 
   async function saveArtifact(artifact: CcArtifact): Promise<void> {
@@ -667,18 +697,38 @@ export function createConnectionsView(ctx: GlassContext, say: (text: string, ton
   }
 
   async function load(): Promise<void> {
-    try {
-      const [listed, calls, artifacts] = await Promise.all([command.connections(ctx.client), command.calls(ctx.client), command.artifacts(ctx.client)]);
-      if (destroyed) return;
+    const read = ++readGeneration;
+    const isCurrent = (): boolean => !destroyed && read === readGeneration;
+    const listRead = command.connections(ctx.client).then((listed) => {
+      if (!isCurrent()) return;
       connections = listed.connections;
       higgsfield = listed.higgsfield;
+      listLoaded = true;
+      listFailed = false;
       renderList();
-      renderActivity(calls, artifacts);
-    } catch (err) {
-      if (!destroyed) say((err as Error).message || "Connections are not reachable.", "error");
-    }
+      if (callsState !== undefined) renderCalls(callsState);
+    }, () => {
+      if (!isCurrent()) return;
+      listFailed = true;
+      renderList();
+      if (callsState !== undefined) renderCalls(callsState);
+    });
+    const showCalls = (calls: CcCall[] | null): void => {
+      if (!isCurrent()) return;
+      callsState = calls;
+      renderCalls(calls);
+    };
+    const showFiles = (files: CcArtifact[] | null): void => {
+      if (isCurrent()) renderFiles(files);
+    };
+    const callsRead = command.calls(ctx.client).then(showCalls, () => showCalls(null));
+    const filesRead = command.artifacts(ctx.client).then(showFiles, () => showFiles(null));
+    await Promise.all([listRead, callsRead, filesRead]);
   }
 
+  renderList();
+  renderCalls(undefined);
+  renderFiles(undefined);
   void load();
   const timer = setInterval(() => void load(), POLL_MS);
   return {

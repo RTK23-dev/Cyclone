@@ -84,7 +84,7 @@ class CycloneV39AiPageContractTest {
         assertTrue(nav.contains("navigationBarsPadding()"))
         assertTrue(nav.contains("WindowInsets.ime"))
         assertTrue(nav.contains("if (imeVisible) return"))
-        assertTrue(nav.contains("ic_cyclone_ai_42"))
+        assertTrue(nav.contains("CycloneIcons.MessageCircle"))
         assertTrue(nav.contains("CycloneLiquidTray(height = 62.dp"))
         assertTrue(nav.contains("CycloneLiquidSelectionLens("))
         assertTrue(nav.contains("height = 48.dp"))

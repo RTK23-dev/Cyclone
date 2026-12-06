@@ -1,0 +1,191 @@
+/* The PC app's actual shell and components, not a second UI.
+   Bright Home; restrained navigation and dense working views; dark Ask. */
+.glass-app, .glass-launch {
+  background: var(--r11-shell-wash), var(--bg);
+}
+.glass-app {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+.glass-app :focus-visible, .glass-launch :focus-visible {
+  outline: 2px solid var(--r11-focus);
+  outline-offset: 2px;
+}
+.glass-sidebar {
+  background: var(--r11-rail-sheet);
+  color: var(--r11-ask-ink);
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  scrollbar-color: var(--r11-rail-hover) transparent;
+}
+.glass-sidebar.ws-sidebar {
+  --ws-side: var(--r11-ask);
+  --ws-hover: var(--r11-rail-hover);
+  --ws-active: var(--r11-rail-hover);
+  --ws-ink: var(--r11-ask-ink);
+  --ws-muted: var(--r11-ask-muted);
+  --ws-faint: var(--r11-ask-muted);
+  --ws-line: var(--r11-rim);
+}
+.glass-sidebar.ws-sidebar .ws-scroll { flex-shrink: 1; }
+.glass-sidebar.ws-sidebar :is(.ws-menu, .ws-rename) {
+  background: var(--r11-ask-input);
+  color: var(--r11-ask-ink);
+}
+.glass-sidebar > * { flex-shrink: 0; }
+.glass-sidebar > .sidebar-spacer { flex: 1 1 var(--space-2); }
+.glass-sidebar :where(.picker-label, .picker-status, .picker-empty, .brand-version, .brand-swap, .sidebar-note, .nav-item) {
+  color: var(--r11-ask-muted);
+}
+.glass-sidebar .brand-switch:hover { background: var(--r11-rail-hover); }
+.glass-sidebar .brand-front { box-shadow: 0 0 0 2px var(--r11-ask), var(--shadow-sm); }
+.glass-sidebar .device-picker, .glass-sidebar .picker-select {
+  background: var(--r11-ask);
+  border-color: var(--r11-rim);
+  color-scheme: dark;
+}
+.glass-sidebar .nav-item, .glass-sidebar .nav-help {
+  width: 100%;
+  min-height: var(--r11-target);
+  border-radius: var(--radius-pill);
+  overflow-wrap: anywhere;
+}
+.glass-sidebar .nav-item:hover { background: var(--r11-rail-hover); color: var(--r11-ask-ink); }
+.glass-sidebar .nav-item.active {
+  background: var(--r11-rail-selected);
+  box-shadow: inset 0 0 0 1px var(--r11-rim);
+  color: var(--r11-ask-ink);
+}
+.glass-sidebar .cyber-dock {
+  background: var(--r11-reflection), var(--r11-ask-input);
+  border-color: var(--r11-rim);
+  color: var(--r11-ask-ink);
+}
+.glass-sidebar .cyber-dock .cyber-reel { color: var(--r11-ask-muted); }
+
+.companion-stage {
+  display: grid;
+  gap: var(--space-5);
+  padding: clamp(var(--space-4), 3vw, var(--space-10));
+  color: var(--r11-hero-ink);
+  border-radius: var(--r11-radius);
+  background: var(--r11-hero);
+  box-shadow: var(--shadow-md), inset 0 0 0 1px var(--r11-rim);
+}
+.companion-stage .page-header { flex-wrap: wrap; align-items: flex-start; }
+.companion-stage .page-actions, .glass-app .page-actions { flex-wrap: wrap; }
+.companion-stage .page-title {
+  font-size: clamp(2rem, 3.2vw, 3rem);
+  line-height: 1.06;
+  font-weight: 720;
+  letter-spacing: -0.035em;
+}
+.companion-stage .page-subtitle { color: var(--r11-hero-muted); max-width: 46ch; margin-top: var(--space-2); }
+.companion-eyebrow { color: var(--r11-hero-muted); font-weight: 650; letter-spacing: .12em; font-size: var(--text-xs); text-transform: uppercase; }
+.companion-stage .btn {
+  min-height: var(--r11-target);
+  height: auto;
+  padding-block: var(--space-2);
+  white-space: normal;
+  background: var(--r11-hero-button);
+  border-color: var(--r11-rim);
+  color: var(--r11-hero-ink);
+  border-radius: var(--radius-pill);
+}
+.companion-stage .btn:hover:not(:disabled) { background: var(--r11-hero-hover); }
+.companion-stage :focus-visible, .glass-sidebar :focus-visible, .ai-panel :focus-visible {
+  outline-color: var(--r11-focus-on-blue);
+}
+.companion-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: 28rem;
+}
+.companion-shortcut {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  color: var(--r11-hero-ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-md);
+}
+.companion-shortcut-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  background: var(--r11-reflection), var(--r11-hero-button);
+  border: 1px solid var(--r11-rim);
+  border-radius: 50%;
+}
+.companion-shortcut:hover .companion-shortcut-icon { background-color: var(--r11-hero-hover); }
+.glass-app .page-home .home-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+.glass-app .glass-main :is(.card, .stat) { border-radius: var(--r11-radius); }
+
+.ai-panel {
+  background: var(--r11-ask);
+  color-scheme: dark;
+  --surface: var(--r11-ask-input);
+  --text: var(--r11-ask-ink);
+  --text-muted: var(--r11-ask-muted);
+  --text-faint: var(--r11-ask-muted);
+  --border: var(--r11-rim);
+  --border-strong: var(--r11-rim);
+  --ws-ink: var(--r11-ask-ink);
+  --ws-muted: var(--r11-ask-muted);
+  --ws-faint: var(--r11-ask-muted);
+  --ws-line: var(--r11-rim);
+  --ws-hover: var(--r11-rail-hover);
+  color: var(--r11-ask-ink);
+}
+/* Both existing Ask composers share the treatment; navigation remains a separate surface. */
+:is(.ai-panel .ai-input, .ask-panel .ask-input) {
+  color: var(--r11-ask-ink);
+  color-scheme: dark;
+  border: 1px solid var(--r11-rim);
+  border-radius: var(--r11-radius);
+  background: var(--r11-reflection), var(--r11-ask-input);
+  box-shadow: inset 0 1px 0 var(--r11-rim);
+}
+:is(.ai-panel .ai-input, .ask-panel .ask-input)::placeholder { color: var(--r11-ask-muted); opacity: 1; }
+:is(.ai-panel .ai-input, .ask-panel .ask-input):focus-visible {
+  outline: 2px solid var(--r11-focus);
+  outline-offset: 3px;
+  border-color: var(--r11-rim);
+}
+:is(.ai-panel .ai-foot, .ask-panel .ask-form) {
+  background-image: var(--r11-dots);
+  background-size: 4px 4px;
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  padding-bottom: var(--space-3);
+}
+.ai-panel .ai-foot-row { flex-wrap: wrap; }
+
+@media (max-width: 860px) {
+  .glass-app { grid-template-columns: minmax(0, 1fr); }
+  .glass-sidebar { height: auto; overflow: visible; }
+  .glass-sidebar .sidebar-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); }
+  .glass-sidebar .sidebar-spacer { display: none; }
+  .glass-sidebar .cyber-dock { position: relative; inset: auto; width: 100%; max-width: none; }
+}
+@media (max-height: 760px) and (min-width: 861px) {
+  .glass-sidebar .nav-item { min-height: 36px; }
+}
+@media (max-width: 380px) {
+  .companion-stage .companion-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (forced-colors: active) {
+  .companion-stage, .companion-shortcut-icon, .glass-sidebar .nav-item.active, .ai-panel .ai-input {
+    border: 1px solid ButtonText;
+  }
+}

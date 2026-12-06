@@ -36,7 +36,11 @@ class SearchR6ContractTest {
         assertTrue(app.contains("if (section == \"Set up Cyclone\") setupOpen = true"))
         // The page picks up what the search left for it.
         assertTrue(source("com/cyclone/mobile/ui/v32/CycloneV39AiChatPage.kt").contains("LaunchedEffect(session.pendingOpenRun) {"))
-        assertTrue(source("com/cyclone/mobile/ui/v32/CycloneRoutinesPage.kt").contains("RoutinesNav.pending?.let { selected = it; RoutinesNav.pending = null }"))
+        val routines = source("com/cyclone/mobile/ui/v32/CycloneRoutinesPage.kt")
+        assertTrue(routines.contains("val requested = RoutinesNav.pending"))
+        assertTrue(routines.contains("RoutinesNav.pending = null"))
+        assertTrue(routines.contains("selected = HomeResultLink.existingRoutine(requested, all.map { it.id })"))
+        assertTrue(routines.contains("staleRoutine = selected == null"))
     }
 
     @Test fun searchOpensFromHomeAndSettings() {

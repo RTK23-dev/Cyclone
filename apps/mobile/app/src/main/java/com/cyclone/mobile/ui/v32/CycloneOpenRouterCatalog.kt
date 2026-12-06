@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,9 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -193,7 +191,7 @@ internal fun CycloneOpenRouterCatalog(context: Context, onSelectionChanged: () -
                             )
                         }
                         Icon(
-                            if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            if (checked) CycloneIcons.CheckCircle else CycloneIcons.RadioButtonUnchecked,
                             contentDescription = if (checked) "Selected" else "Not selected",
                             modifier = Modifier.size(24.dp),
                             tint = if (checked) Color(0xFF2EAD62) else MaterialTheme.colorScheme.outline,

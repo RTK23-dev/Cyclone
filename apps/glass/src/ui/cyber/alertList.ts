@@ -7,6 +7,7 @@
  * https://github.com/adrielzimbril/space-ui); no Space UI source is copied.
  */
 import { el } from "../dom.js";
+import { icon } from "../icons.js";
 
 export interface CyberAlert {
   id: string;
@@ -77,7 +78,8 @@ export function createAlertList(initial: CyberAlert[], options: AlertListOptions
     if (alert.detail) text.append(el("span", "cyber-alert-detail", alert.detail));
     open.append(text, el("span", "cyber-alert-time", time(alert.at)));
     open.addEventListener("click", () => options.onOpen?.(alert));
-    const close = el("button", "cyber-alert-close", "✕");
+    const close = el("button", "cyber-alert-close");
+    close.append(icon("close", "icon pack-slot-icon"));
     close.type = "button";
     close.setAttribute("aria-label", `Dismiss: ${alert.title}`);
     close.addEventListener("click", () => dismiss(alert));

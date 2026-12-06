@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,7 +35,7 @@ fun RootFeaturesCard() {
             Modifier.fillMaxWidth().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Rounded.Person, null, modifier = Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
+            Icon(CycloneIcons.Person, null, modifier = Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
             Text("Profiles", style = MaterialTheme.typography.titleLarge)
             Text(
                 if (count == 0) "Create another phone space for separate accounts and app data."

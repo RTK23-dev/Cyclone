@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.overlay
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -34,12 +35,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LocalParking
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -245,11 +240,11 @@ private fun Pill(frame: DriveIntroFrame) {
 }
 
 private fun pillIcon(kind: PillIcon): Pair<ImageVector?, Color> = when (kind) {
-    PillIcon.YOU -> Icons.Rounded.Mic to GlassMuted
-    PillIcon.CYCLONE -> Icons.Rounded.GraphicEq to GlassTeal
-    PillIcon.DONE -> Icons.Rounded.CheckCircle to GlassTeal
-    PillIcon.WAIT -> Icons.Rounded.PauseCircle to GlassWarm
-    PillIcon.READY -> Icons.Rounded.LocalParking to GlassWarm
+    PillIcon.YOU -> CycloneIcons.Mic to GlassMuted
+    PillIcon.CYCLONE -> CycloneIcons.GraphicEq to GlassTeal
+    PillIcon.DONE -> CycloneIcons.CheckCircle to GlassTeal
+    PillIcon.WAIT -> CycloneIcons.PauseCircle to GlassWarm
+    PillIcon.READY -> CycloneIcons.LocalParking to GlassWarm
     PillIcon.NONE -> null to GlassInk
 }
 

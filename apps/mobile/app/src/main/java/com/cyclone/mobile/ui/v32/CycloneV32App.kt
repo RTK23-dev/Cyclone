@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousCapsule
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -16,14 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -32,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.cyclone.mobile.runtime.background.TaskPhase
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,7 +51,6 @@ import com.cyclone.mobile.automation.AutomationDefinition
 import com.cyclone.mobile.automation.AutomationRuntime
 import com.cyclone.mobile.automation.TriggerType
 import com.cyclone.mobile.permissions.CyclonePermissionSetup
-import com.cyclone.mobile.runtime.background.TaskPhase
 import com.cyclone.mobile.ui.ProfileRescueBar
 import java.time.LocalTime
 
@@ -108,7 +102,7 @@ fun CycloneMobileV32App() {
         // The rain runs once for the whole app; the AI page in front adds the official scene (or the owner's video).
         com.cyclone.mobile.ui.v32.ask.AskGlassWorld(aiStage = destination == V32Destination.AI && !settingsOpen && !marketOpen) {
         CycloneSignatureTheme(enabled = destination == V32Destination.AI && !settingsOpen) {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().then(if (settingsOpen || marketOpen || (destination != V32Destination.HOME && destination != V32Destination.AI)) Modifier.background(androidx.compose.ui.graphics.Color(0xF2111720)) else Modifier)) {
                 Scaffold(
                     containerColor = androidx.compose.ui.graphics.Color.Transparent,
                     topBar = {
@@ -157,6 +151,18 @@ fun CycloneMobileV32App() {
                                             onSearch = { searchOpen = true },
                                             onProfiles = { destination = V32Destination.PROFILES },
                                             onBrain = { destination = V32Destination.BRAIN },
+                                            onOpenRecent = {
+                                                V39AiChatSessionRuntime.pendingRecentTaskId = it.taskId
+                                                destination = V32Destination.AI
+                                            },
+                                            onOpenRoutine = {
+                                                RoutinesNav.pending = it.id
+                                                destination = V32Destination.ROUTINES
+                                            },
+                                            onReadiness = {
+                                                setupOnly = com.cyclone.mobile.setup.SetupCard.PHONE_CONTROL.id
+                                                setupOpen = true
+                                            },
                                         )
                                         V32Destination.PROFILES -> CycloneProfilesPage(context, refreshTick) { destination = V32Destination.AI }
                                         V32Destination.AI -> V39AiChatPage(
@@ -225,21 +231,58 @@ private fun V32HomePage(
     onSearch: () -> Unit,
     onProfiles: () -> Unit,
     onBrain: () -> Unit,
+    onOpenRecent: (RecentActivityItem) -> Unit,
+    onOpenRoutine: (AutomationDefinition) -> Unit,
+    onReadiness: () -> Unit,
 ) {
     val ready = CyclonePermissionSetup.phoneControlSnapshot(context)
     val task by com.cyclone.mobile.runtime.background.WorkspaceTasks.state.collectAsState()
     val recent by CycloneRecentActivity.items.collectAsState()
     val routines = remember(refreshTick) { AutomationRuntime.store.listAutomations() }
     val profiles = rememberHomeProfiles(context, refreshTick)
-    val readinessLabel = when {
-        ready.ready -> "Ready"
-        ready.needsRepair -> "Repair"
-        else -> "Setup"
-    }
+    val readinessLabel = HomePhoneControlCopy.action(ready)
     val live = task?.takeIf { it.phase != TaskPhase.STOPPED }
     // The live task is already shown as the full card; recent rows list everything else.
     val history = recent.filter { it.taskId != live?.taskId }
 
+    V32HomeContent(
+        profiles = profiles,
+        readinessLabel = readinessLabel,
+        live = live, history = history, routines = routines,
+        onAi = onAi, onRoutines = onRoutines, onSettings = onSettings, onSearch = onSearch, onBrain = onBrain,
+        onOpenRecent = onOpenRecent, onOpenRoutine = onOpenRoutine, onReadiness = onReadiness,
+        onProfile = { p ->
+            val entry = p.connector
+            if (entry == null) onProfiles()
+            else if (!com.cyclone.mobile.connector.ConnectorLauncher.open(context, entry)) onProfiles()
+        },
+        onSubmit = { request ->
+            V39AiChatSessionRuntime.pendingRequest = request
+            onAi()
+        },
+    )
+}
+
+/** Shared with design tooling so sample Home renders use the exact production layout. */
+@Composable
+internal fun V32HomeContent(
+    profiles: List<HomeProfile>,
+    readinessLabel: String?,
+    live: com.cyclone.mobile.runtime.background.WorkspaceTaskUi?,
+    history: List<RecentActivityItem>,
+    routines: List<AutomationDefinition>,
+    onAi: () -> Unit,
+    onRoutines: () -> Unit,
+    onSettings: () -> Unit,
+    onSearch: () -> Unit,
+    onBrain: () -> Unit,
+    onProfile: (HomeProfile) -> Unit,
+    onSubmit: (String) -> Unit,
+    presentationOnly: Boolean = false,
+    onOpenRecent: (RecentActivityItem) -> Unit = {},
+    onOpenRoutine: (AutomationDefinition) -> Unit = {},
+    onReadiness: () -> Unit = {},
+) {
     // R6 (docs/design/redesign/rounds/R6-calm.md): Home on the calm blue, like a banking app's home. The header with the
     // search pill, the profile slider, four round actions, then the live task, recent activity and routines.
     com.cyclone.mobile.ui.v32.ask.AskGlassPage(withScene = false, greetingShade = false) {
@@ -251,19 +294,12 @@ private fun V32HomePage(
             ) {
                 item { HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi) }
 
-                item {
-                    val context = LocalContext.current
-                    ProfileSlider(profiles) { p ->
-                        val entry = p.connector
-                        if (entry == null) onProfiles()
-                        else if (!com.cyclone.mobile.connector.ConnectorLauncher.open(context, entry)) onProfiles()
-                    }
-                }
+                item { ProfileSlider(profiles, onProfile) }
 
-                if (!ready.ready) {
+                if (readinessLabel != null) {
                     item {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            com.cyclone.mobile.ui.v32.ask.AskStatusChip(readinessLabel, positive = false, onClick = onSettings)
+                            com.cyclone.mobile.ui.v32.ask.AskStatusChip(readinessLabel, positive = false, onClick = onReadiness)
                         }
                     }
                 }
@@ -272,9 +308,8 @@ private fun V32HomePage(
 
                 live?.let { current ->
                     item { com.cyclone.mobile.ui.v32.ask.AskSectionHeader("Current task") }
-                    item {
-                        com.cyclone.mobile.ui.overlay.glass.FollowPhoneLight()
-                        InAppTaskStack(current)
+                    item(key = "home-task-${current.taskId}") {
+                        HomeCurrentTaskCard(current)
                     }
                 }
 
@@ -284,7 +319,7 @@ private fun V32HomePage(
                         com.cyclone.mobile.ui.v32.ask.AskGlassList(shineOffset = 0.45f) {
                             history.forEachIndexed { index, entry ->
                                 if (index > 0) com.cyclone.mobile.ui.v32.ask.AskDivider(Modifier.padding(start = 62.dp))
-                                HomeRecentRow(entry, onAi)
+                                HomeRecentRow(entry) { onOpenRecent(entry) }
                             }
                         }
                     }
@@ -300,17 +335,17 @@ private fun V32HomePage(
                                 onClick = onRoutines,
                                 leading = {
                                     com.cyclone.mobile.ui.v32.ask.AskTile {
-                                        Icon(Icons.Rounded.Bolt, null, Modifier.size(20.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Ink)
+                                        Icon(CycloneIcons.Bolt, null, Modifier.size(20.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Ink)
                                     }
                                 },
                                 trailing = {
-                                    Icon(Icons.Rounded.ChevronRight, null, Modifier.size(19.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Faint)
+                                    Icon(CycloneIcons.ChevronRight, null, Modifier.size(19.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Faint)
                                 },
                             )
                         } else {
                             routines.take(5).forEachIndexed { index, routine ->
                                 if (index > 0) com.cyclone.mobile.ui.v32.ask.AskDivider(Modifier.padding(start = 62.dp))
-                                HomeRoutineRow(routine, onRoutines)
+                                HomeRoutineRow(routine) { onOpenRoutine(routine) }
                             }
                         }
                     }
@@ -319,10 +354,7 @@ private fun V32HomePage(
 
             // One Ask Cyclone capsule, pinned above the tab bar: the AI page's Ask bar.
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 4.dp, bottom = 6.dp)) {
-                CycloneHomeComposer(seed = 0 to "") { request ->
-                    V39AiChatSessionRuntime.pendingRequest = request
-                    onAi()
-                }
+                CycloneHomeComposer(seed = 0 to "", presentationOnly = presentationOnly, onSubmit = onSubmit)
             }
         }
     }
@@ -369,15 +401,15 @@ private fun openSearchResult(
 internal fun HomeQuickActions(onSeed: (String) -> Unit, onRoutines: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            com.cyclone.mobile.ui.v32.ask.AskChip(Icons.Rounded.CalendarMonth, "Plan my day", "Calendar and to-dos", Modifier.weight(1f), 0.30f,
+            com.cyclone.mobile.ui.v32.ask.AskChip(CycloneIcons.CalendarMonth, "Plan my day", "Calendar and to-dos", Modifier.weight(1f), 0.30f,
                 onClickLabel = "Write in the Ask bar") { onSeed("Plan my day") }
-            com.cyclone.mobile.ui.v32.ask.AskChip(Icons.Rounded.Search, "Research a topic", "Sources and a summary", Modifier.weight(1f), 0.35f,
+            com.cyclone.mobile.ui.v32.ask.AskChip(CycloneIcons.Search, "Research a topic", "Sources and a summary", Modifier.weight(1f), 0.35f,
                 onClickLabel = "Write in the Ask bar") { onSeed("Research ") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            com.cyclone.mobile.ui.v32.ask.AskChip(Icons.Rounded.Apps, "Open an app", "And do something in it", Modifier.weight(1f), 0.40f,
+            com.cyclone.mobile.ui.v32.ask.AskChip(CycloneIcons.Apps, "Open an app", "And do something in it", Modifier.weight(1f), 0.40f,
                 onClickLabel = "Write in the Ask bar") { onSeed("Open ") }
-            com.cyclone.mobile.ui.v32.ask.AskChip(Icons.Rounded.AutoAwesome, "Create a routine", "Automate something", Modifier.weight(1f), 0.45f,
+            com.cyclone.mobile.ui.v32.ask.AskChip(CycloneIcons.AutoAwesome, "Create a routine", "Automate something", Modifier.weight(1f), 0.45f,
                 onClick = onRoutines)
         }
     }
@@ -395,7 +427,9 @@ internal fun HomeRecentRow(item: RecentActivityItem, onOpen: () -> Unit) {
             com.cyclone.mobile.ui.v32.ask.AskTile { CycloneAppIcon(item.packageName.takeIf(String::isNotBlank), Modifier.size(26.dp)) }
         },
         trailing = {
-            com.cyclone.mobile.ui.v32.ask.AskStatePip(
+            if (item.state == CycloneTaskVisualState.FAILED) {
+                Icon(CycloneIcons.Warning, null, Modifier.size(22.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Problem)
+            } else com.cyclone.mobile.ui.v32.ask.AskStatePip(
                 when (item.state) {
                     CycloneTaskVisualState.DONE -> com.cyclone.mobile.ui.v32.ask.AskPipState.DONE
                     CycloneTaskVisualState.WORKING -> com.cyclone.mobile.ui.v32.ask.AskPipState.WORKING
@@ -420,7 +454,7 @@ private fun HomeRoutineRow(routine: AutomationDefinition, onOpen: () -> Unit) {
             if (routine.enabled) {
                 Box(Modifier.size(8.dp).background(com.cyclone.mobile.ui.v32.ask.AskGlass.Done, CircleShape))
             }
-            Icon(Icons.Rounded.ChevronRight, null, Modifier.size(19.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Faint)
+            Icon(CycloneIcons.ChevronRight, null, Modifier.size(19.dp), tint = com.cyclone.mobile.ui.v32.ask.AskGlass.Faint)
         },
     )
 }
@@ -459,7 +493,7 @@ internal fun V32RoutineDetail(
                     }
                     if (step.confirmationRequired) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
+                            shape = ContinuousCapsule,
                             color = MaterialTheme.colorScheme.tertiaryContainer,
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         ) {

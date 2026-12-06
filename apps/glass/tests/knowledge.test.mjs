@@ -60,6 +60,8 @@ test("Scenarios: health, routes and runs from the phone; a route opens on the ma
   assert.match(text, /Passes a guarded door/);
   assert.match(text, /2 doors/);
   assert.match(text, /Runs that went here/);
+  assert.match(page.element.querySelector(".scenario-run").href, /[?]device=d1$/);
+  assert.equal(page.element.querySelector(".scenario-card .v4-app-supporting").hasAttribute("open"), false, "evidence starts secondary to the scenario");
   assert.equal(page.element.querySelectorAll(".scenario-card").length, 2);
   assert.equal(page.element.querySelector(".tab.active").textContent, "Scenarios");
   page.element.querySelector('[data-scenario-id="sc_0123456789abcdef01"] .btn').click();

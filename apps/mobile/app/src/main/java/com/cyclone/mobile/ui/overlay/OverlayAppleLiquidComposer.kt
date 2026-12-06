@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.overlay
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,16 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.ScreenShare
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,8 +29,6 @@ import androidx.compose.runtime.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -206,17 +195,17 @@ internal fun OverlayAppleToolsContent(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OverlayAppleToolTile(Icons.Rounded.PhotoLibrary, "Photos", onPhotos, Modifier.weight(1f))
-                OverlayAppleToolTile(Icons.Rounded.CameraAlt, "Camera", onCamera, Modifier.weight(1f))
+                OverlayAppleToolTile(CycloneIcons.PhotoLibrary, "Photos", onPhotos, Modifier.weight(1f))
+                OverlayAppleToolTile(CycloneIcons.CameraAlt, "Camera", onCamera, Modifier.weight(1f))
             }
             Column(
                 Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                OverlayAppleMenuRow(Icons.Rounded.AttachFile, "Files", onFiles)
-                OverlayAppleMenuRow(Icons.Rounded.ScreenShare, "Share screen", onShareScreen, enabled = !sharingActive)
-                OverlayAppleMenuRow(Icons.Rounded.Apps, "Cross-app share", onCrossAppShare, enabled = !sharingActive)
-                OverlayAppleMenuRow(Icons.Rounded.Tune, "Model & intelligence", onModelAndIntelligence)
+                OverlayAppleMenuRow(CycloneIcons.AttachFile, "Files", onFiles)
+                OverlayAppleMenuRow(CycloneIcons.ScreenShare, "Share screen", onShareScreen, enabled = !sharingActive)
+                OverlayAppleMenuRow(CycloneIcons.Apps, "Cross-app share", onCrossAppShare, enabled = !sharingActive)
+                OverlayAppleMenuRow(CycloneIcons.Tune, "Model & intelligence", onModelAndIntelligence)
             }
         }
     }

@@ -36,10 +36,10 @@
   --text: #17171c;
   --text-muted: #62626f;
   --text-faint: #8c8c99;
-  --accent: #5b5bd6;
-  --accent-hover: #4b4bc4;
-  --accent-soft: #ededfc;
-  --accent-text: #3e3eb0;
+  --accent: #354bd5;
+  --accent-hover: #2b3cb2;
+  --accent-soft: #e9edff;
+  --accent-text: #2c3fb2;
   --success: #1f9d5c;
   --success-soft: #e5f6ec;
   --warning: #b7791f;
@@ -100,10 +100,10 @@
     --text: #ececf2;
     --text-muted: #a3a3b2;
     --text-faint: #767684;
-    --accent: #7c7cf0;
-    --accent-hover: #9090f4;
-    --accent-soft: #23234a;
-    --accent-text: #b3b3fa;
+    --accent: #8ba0ff;
+    --accent-hover: #9babff;
+    --accent-soft: #202b54;
+    --accent-text: #c6d0ff;
     --success: #3ccf86;
     --success-soft: #133222;
     --warning: #e8b24f;
@@ -148,10 +148,10 @@
   --text: #ececf2;
   --text-muted: #a3a3b2;
   --text-faint: #767684;
-  --accent: #7c7cf0;
-  --accent-hover: #9090f4;
-  --accent-soft: #23234a;
-  --accent-text: #b3b3fa;
+  --accent: #8ba0ff;
+  --accent-hover: #9babff;
+  --accent-soft: #202b54;
+  --accent-text: #c6d0ff;
   --success: #3ccf86;
   --success-soft: #133222;
   --warning: #e8b24f;
@@ -182,4 +182,39 @@
   --mgr-heat-3: #2b9a5f;
   --mgr-heat-4: #3ccf86;
   --mgr-glass: rgba(23, 23, 29, 0.82);
+}
+
+/* R11 desktop companion: the phone's vivid stage, ink glass and cool specular rim. */
+:root {
+  --r11-hero: radial-gradient(ellipse at 72% 3%, #766fff 0%, transparent 54%), linear-gradient(155deg, #393feb, #20239c 56%, #141750);
+  --r11-hero-ink: #fff;
+  --r11-hero-muted: #e2e4ff;
+  --r11-hero-button: rgba(15, 17, 74, 0.62);
+  --r11-hero-hover: rgba(10, 12, 62, 0.88);
+  --r11-rim: rgba(198, 208, 255, 0.48);
+  --r11-reflection: linear-gradient(115deg, rgba(174, 193, 255, 0.22), transparent 28%, transparent 65%, rgba(196, 209, 255, 0.13));
+  --r11-dots: radial-gradient(circle, rgba(186, 202, 255, 0.38) 0.65px, transparent 0.95px);
+  --r11-ask: #11163c;
+  --r11-ask-input: #080c24;
+  --r11-ask-ink: #f2f5ff;
+  --r11-ask-muted: #c1cbea;
+  --r11-focus: #6277eb;
+  --r11-radius: 22px;
+  --r11-target: 40px;
+  --r11-focus-on-blue: #fff;
+  --r11-shell-wash: radial-gradient(ellipse at 75% 0%, rgba(92, 116, 255, 0.12), transparent 60%);
+  --r11-rail-sheet: linear-gradient(145deg, #101636, #080c21);
+  --r11-rail-hover: #232e59;
+  --r11-rail-selected: linear-gradient(140deg, #37478b, #252d64);
+}
+
+/* Desktop workbench tokens. Keep translucent chrome distinct from opaque content. */
+:root {
+  --workbench-rail: 224px;
+  --workbench-toolbar-height: 65px;
+  --workbench-gap: clamp(14px, 2.2vw, 28px);
+  --workbench-chrome: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  --workbench-glass: color-mix(in srgb, var(--workbench-chrome) 88%, transparent);
+  --workbench-font: clamp(1.6rem, 2.65vw, 2.35rem);
+  --workbench-focus: color-mix(in srgb, var(--accent) 78%, var(--text));
 }

@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ai
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -27,13 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -150,9 +144,6 @@ class TaskResultActivityV292 : ComponentActivity() {
 private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownload: (String) -> Unit) {
     val session = AgentTraceRuntime.store.session(sessionId)
     val events = if (session == null) emptyList() else AgentTraceRuntime.store.events(session.id)
-    val status = session?.status
-    val ok = status == "COMPLETED"
-    val activeOrWaiting = status in setOf("RUNNING", "SUSPENDED", "HUMAN_OR_GATE")
     val visible = events.filter { it.kind !in setOf("MODEL", "OBSERVE") }
     val metrics = AgentRunDiagnosticV39.metrics(events)
     val liveTurns = maxOf(
@@ -163,13 +154,8 @@ private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownl
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text("Cyclone task result", fontWeight = FontWeight.SemiBold)
-                        Text("3.9.2 decision & evidence timeline", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, "Back") } },
+                title = { Text("Task result", fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { IconButton(onClick = onClose) { Icon(CycloneIcons.ArrowBack, "Back") } },
             )
         },
     ) { padding ->
@@ -178,34 +164,13 @@ private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownl
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                val container = when {
-                    ok -> MaterialTheme.colorScheme.secondaryContainer
-                    activeOrWaiting -> MaterialTheme.colorScheme.tertiaryContainer
-                    else -> MaterialTheme.colorScheme.errorContainer
-                }
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = container),
-                    shape = RoundedCornerShape(26.dp),
-                ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                when {
-                                    ok -> Icons.Rounded.CheckCircle
-                                    activeOrWaiting -> Icons.Rounded.AutoAwesome
-                                    else -> Icons.Rounded.Error
-                                },
-                                null,
-                                modifier = Modifier.size(34.dp),
-                            )
-                            Spacer(Modifier.size(9.dp))
-                            Text(traceStatusTitle(status), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        }
-                        Text(session?.goal ?: "Task history unavailable")
-                        session?.result?.takeIf(String::isNotBlank)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        session?.endedAt?.let { Text(formatTraceTime(it), style = MaterialTheme.typography.labelSmall) }
-                        if (session != null) {
+            item { V4TraceOutcomeHeader(session) }
+            if (session != null) {
+                item {
+                    Card(shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("What you are seeing", fontWeight = FontWeight.SemiBold)
+                            Text("Cyclone records compact model-visible context, explicit decisions, requested tools, Android results, verification and recovery evidence. Provider-private hidden chain-of-thought and secrets are never recorded.", style = MaterialTheme.typography.bodySmall)
                             Text(
                                 "$liveTurns turns · ${metrics.toolCalls} tools · ${metrics.failures} failures · ${metrics.recoveries} recovery events",
                                 style = MaterialTheme.typography.bodySmall,
@@ -215,22 +180,10 @@ private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownl
                                 onClick = { onDownload(AgentRunDiagnosticV39.suggestedFilename(session)) },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Icon(Icons.Rounded.Download, null)
+                                Icon(CycloneIcons.Download, null)
                                 Spacer(Modifier.size(7.dp))
                                 Text("Download diagnostic log")
                             }
-                        }
-                    }
-                }
-            }
-            item {
-                Card(shape = RoundedCornerShape(20.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AutoAwesome, null)
-                        Spacer(Modifier.size(8.dp))
-                        Column {
-                            Text("What you are seeing", fontWeight = FontWeight.SemiBold)
-                            Text("Cyclone records compact model-visible context, explicit decisions, requested tools, Android results, verification and recovery evidence. Provider-private hidden chain-of-thought and secrets are never recorded.", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -241,7 +194,7 @@ private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownl
                 if (learning != null) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(20.dp)) {
                         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.Top) {
-                            Icon(Icons.Rounded.Memory, null)
+                            Icon(CycloneIcons.Memory, null)
                             Spacer(Modifier.size(8.dp))
                             Column {
                                 Text("Compiled into Cyclone Brain", fontWeight = FontWeight.Bold)
@@ -252,6 +205,36 @@ private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownl
                     }
                 }
             }
+        }
+    }
+}
+
+/** Consumer result presentation, separate from the detailed diagnostic timeline and export. */
+@Composable
+internal fun V4TraceOutcomeHeader(session: AiTraceSession?) {
+    val kind = V4TraceOutcomeCopy.kind(session?.status)
+    val color = when (kind) {
+        V4TraceOutcomeKind.COMPLETE -> MaterialTheme.colorScheme.secondaryContainer
+        V4TraceOutcomeKind.ACTIVE -> MaterialTheme.colorScheme.tertiaryContainer
+        V4TraceOutcomeKind.FAILED -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = color), shape = RoundedCornerShape(26.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                when (kind) {
+                    V4TraceOutcomeKind.COMPLETE -> Icon(CycloneIcons.CheckCircle, null, modifier = Modifier.size(28.dp))
+                    V4TraceOutcomeKind.ACTIVE -> Icon(CycloneIcons.AutoAwesome, null, modifier = Modifier.size(28.dp))
+                    V4TraceOutcomeKind.FAILED -> Icon(CycloneIcons.Error, null, modifier = Modifier.size(28.dp))
+                    else -> Unit
+                }
+                Text(V4TraceOutcomeCopy.title(session?.status), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
+            session?.result?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            session?.goal?.takeIf(String::isNotBlank)?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            session?.endedAt?.let { Text(formatTraceTime(it), style = MaterialTheme.typography.labelSmall) }
         }
     }
 }
@@ -309,15 +292,6 @@ private val DETAIL_KINDS = setOf(
     "RECOVERY", "RECOVERY_SELECTED", "FREE_MODE_ENTER", "FREE_MODE_EXIT", "BOUNDARY", "GATE", "GATE_SUSPEND", "LEARNING", "LEARNING_ACCEPTED",
     "LEARNING_REJECTED", "RESULT",
 )
-
-private fun traceStatusTitle(status: String?): String = when (status) {
-    "COMPLETED" -> "Task completed"
-    "RUNNING" -> "Task running"
-    "SUSPENDED", "HUMAN_OR_GATE" -> "Waiting for you"
-    "CANCELLED" -> "Task cancelled"
-    "NON_CONVERGENT", "NON_CONVERGENCE" -> "Task did not converge"
-    else -> "Task failed"
-}
 
 private fun formatTraceTime(time: Long) = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault()).format(Date(time))
 private fun formatTraceClock(time: Long) = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(time))

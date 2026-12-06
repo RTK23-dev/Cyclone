@@ -80,6 +80,7 @@ export function createPalette(deps: PaletteDeps): Palette {
   let pages: Array<{ id: string; title: string }> = [];
   let searchToken = 0;
   let lastQuery = "";
+  let opener: HTMLElement | null = null;
 
   function compute(): Row[] {
     const q = String(input.value ?? "").trim();
@@ -107,6 +108,7 @@ export function createPalette(deps: PaletteDeps): Palette {
       }
       const item = el("button", `cyber-palette-row${index === selected ? " cyber-palette-on" : ""}`);
       item.type = "button";
+      item.tabIndex = -1; // The combobox owns keyboard focus via aria-activedescendant.
       item.id = `cyber-palette-row-${index}`;
       item.setAttribute("role", "option");
       item.setAttribute("aria-selected", String(index === selected));
@@ -126,10 +128,19 @@ export function createPalette(deps: PaletteDeps): Palette {
     input.setAttribute("aria-activedescendant", rows.length ? `cyber-palette-row-${selected}` : "");
   }
 
+  function revealHighlight(): void {
+    const active = list.querySelector(".cyber-palette-on");
+    if (!active?.getBoundingClientRect || !list.getBoundingClientRect) return;
+    const row = active.getBoundingClientRect();
+    const viewport = list.getBoundingClientRect();
+    if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
+    else if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
+  }
+
   function choose(index: number): void {
     const row = rows[index];
     if (!row) return;
-    close();
+    close(false);
     row.run();
   }
 
@@ -162,12 +173,13 @@ export function createPalette(deps: PaletteDeps): Palette {
       if (!rows.length) return;
       selected = (selected + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length;
       draw();
+      revealHighlight();
     } else if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();
       const q = String(input.value ?? "").trim();
       if (rows.length) choose(selected);
       else if (q) {
-        close();
+        close(false);
         deps.ask(q);
       }
     } else if (e.key === "Escape") {
@@ -176,11 +188,25 @@ export function createPalette(deps: PaletteDeps): Palette {
       close();
     }
   });
+  scrim.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      input.focus?.();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  });
   scrim.addEventListener("mousedown", (e: MouseEvent) => {
-    if (e.target === scrim) close();
+    if (e.target === scrim) {
+      e.preventDefault();
+      close();
+    }
   });
 
   function open(): void {
+    if (scrim.hidden) opener = document.activeElement as HTMLElement | null;
     scrim.hidden = false;
     input.value = "";
     lastQuery = "";
@@ -190,10 +216,13 @@ export function createPalette(deps: PaletteDeps): Palette {
     queueMicrotask(() => input.focus?.());
   }
 
-  function close(): void {
+  function close(restoreFocus = true): void {
     if (scrim.hidden) return;
     scrim.hidden = true;
     deps.onListening?.(false);
+    const target = opener;
+    opener = null;
+    if (restoreFocus && target?.isConnected) target.focus?.({ preventScroll: true });
   }
 
   return {
@@ -202,7 +231,7 @@ export function createPalette(deps: PaletteDeps): Palette {
     close,
     isOpen: () => !scrim.hidden,
     destroy() {
-      close();
+      close(false);
       scrim.remove();
     },
   };

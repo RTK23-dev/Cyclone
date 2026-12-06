@@ -245,3 +245,14 @@
 .vault-identity { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--space-3); margin: var(--space-2) 0 0; font-size: var(--text-sm); }
 .vault-identity dt { color: var(--text-muted); }
 .vault-identity dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Keep identity and status in reach; supporting columns scroll locally. */
+.nm-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
+.nm-scroll:focus-visible { outline: 2px solid var(--workbench-focus); outline-offset: -2px; }
+.nm-scroll .nm-table { display: table; width: 100%; min-width: 47rem; overflow: visible; }
+.nm-scroll .nm-table :is(th,td) { display: table-cell; white-space: normal; overflow-wrap: anywhere; }
+.nm-scroll .nm-table :is(th,td):first-child { min-width: 9.5rem; }
+.nm-scroll .nm-table :is(th,td):nth-child(2) { min-width: 6rem; }
+.nm-scroll .nm-table :is(th,td):nth-child(3) { min-width: 9.5rem; overflow-wrap: break-word; }
+.nm-scroll .nm-table :is(th,td):last-child { min-width: 7rem; }
+.nm-freshness { margin: 0; color: var(--warning); font-size: var(--text-sm); }

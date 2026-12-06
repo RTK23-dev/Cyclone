@@ -96,7 +96,8 @@ test("a linked bank reads by name and opens its own row, with its orders", async
   assert.ok(gw.calls.some((c) => c.path === `/v1/cc/tables/${BANKS}/rows/rw_wise0000001`));
   const peek = document.body.querySelector(".tb-peek");
   assert.equal(peek.querySelector(".tb-peek-title").value, "Wise ES | 002");
-  assert.equal(peek.querySelector(".tb-peek-from").textContent, "🏦 Banks");
+  assert.equal(peek.querySelector(".tb-peek-from .pack-leading").textContent, "🏦");
+  assert.match(peek.querySelector(".tb-peek-from").textContent, /Banks$/);
   assert.match(peek.querySelector(".tb-peek-props").textContent, /Meesman/);
   assert.match(peek.querySelector(".tb-peek-props").textContent, /1,361/);
 });

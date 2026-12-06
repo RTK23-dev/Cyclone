@@ -290,7 +290,7 @@ export function createVaultView(ctx: GlassContext, accounts: () => CcAccount[], 
 
   function unlockedView(): HTMLElement {
     const wrap = el("div", "vault-open");
-    const bar = el("div", "cc-actions");
+    const bar = el("div", "cc-actions v4-vault-tools");
     const add = actionButton("Add item", { variant: "primary", icon: "lock" });
     add.addEventListener("click", () => {
       editing = "new";
@@ -306,7 +306,7 @@ export function createVaultView(ctx: GlassContext, accounts: () => CcAccount[], 
       query = String(search.value ?? "");
       setChildren(list, itemsTable());
     });
-    bar.append(add, search, lockButton);
+    bar.append(search, lockButton, add);
     const h = health(items);
     const summary = el("div", "cc-row vault-health");
     summary.append(
@@ -317,9 +317,11 @@ export function createVaultView(ctx: GlassContext, accounts: () => CcAccount[], 
     );
     const list = el("div");
     list.append(itemsTable());
-    wrap.append(bar, summary);
+    const security = el("details", "v3-vault-health");
+    security.append(el("summary", "v3-disclosure-label", "Item health"), summary);
+    wrap.append(bar);
     if (editing) wrap.append(editor(editing === "new" ? null : editing));
-    wrap.append(list, deliveryCard(), phonesCard(), createHiveCard(ctx, () => vk, say).element,
+    wrap.append(list, security, deliveryCard(), phonesCard(), createHiveCard(ctx, () => vk, say).element,
       createHiveAccounts(ctx, () => vk, () => items, say).element, importCard(), settingsCard());
     return wrap;
   }

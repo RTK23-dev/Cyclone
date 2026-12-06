@@ -19,7 +19,7 @@ export function deviceGate(ctx: GlassContext): HTMLElement | null {
       icon: "plug",
       tone: "danger",
       title: "Cyclone's gateway is not answering",
-      body: "Glass talks to the phone through the local gateway on this PC. Start it with Cyclone One or `cyclone-device-gateway serve`.",
+      body: "Open Cyclone One on this PC, then try again.",
       action: retry,
     });
   }
@@ -30,7 +30,7 @@ export function deviceGate(ctx: GlassContext): HTMLElement | null {
     return emptyState({
       icon: "phone",
       title: "No phone connected",
-      body: "Connect an Android phone with Cyclone over USB or wireless debugging.",
+      body: "Open Devices to look for your phone and see the connection steps.",
       action: retry,
     });
   }
@@ -46,7 +46,8 @@ export function deviceGate(ctx: GlassContext): HTMLElement | null {
         ? "Update Cyclone on the phone"
         : readiness.reason === "unpaired"
           ? `${device.name} is not connected to Glass yet`
-          : `${device.name} is not ready`,
+          : device.state === "UNAUTHORIZED" ? `Confirm the connection on ${device.name}`
+            : device.state === "DISCONNECTED" ? `${device.name} is offline` : `${device.name} is not ready`,
     body: readiness.message,
     action: readiness.reason === "needs-update" ? undefined : toDevices,
   });

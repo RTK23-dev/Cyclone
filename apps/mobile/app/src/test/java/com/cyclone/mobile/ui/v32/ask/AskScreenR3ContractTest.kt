@@ -96,10 +96,10 @@ class AskScreenR3ContractTest {
         assertFalse(page.contains("AskCycloneOrb"))
     }
 
-    @Test fun homeIsGreetingSuggestionsAndRecentRuns() {
+    @Test fun homeIsAskEntrySuggestionsAndRecentRuns() {
         val home = ask("AskScreen.kt")
-        val greeting = home.indexOf("AskCopy.greeting(")
-        val suggestions = home.indexOf("AskCopy.SUGGESTIONS.chunked(2)")
+        val greeting = home.indexOf("Text(\"Ask Cyclone\"")
+        val suggestions = home.indexOf("AskCopy.SUGGESTIONS.forEachIndexed")
         val runs = home.indexOf("AskCopy.RUNS_LABEL")
         assertTrue(greeting in 0 until suggestions)
         assertTrue(suggestions in 0 until runs)

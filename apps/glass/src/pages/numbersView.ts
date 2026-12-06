@@ -81,6 +81,9 @@ export function createNumbersView(ctx: GlassContext, say: (text: string, tone?: 
   const phones = el("div", "nm-phones");
   const toolbar = el("div", "nm-toolbar");
   const listBox = el("div", "nm-list");
+  const freshness = el("p", "nm-freshness");
+  freshness.setAttribute("role", "status");
+  freshness.hidden = true;
   const addBox = card("cc-card nm-add");
   let data: NumbersOverview | null = null;
   let error: { code?: string; message: string } | null = null;
@@ -107,8 +110,10 @@ export function createNumbersView(ctx: GlassContext, say: (text: string, tone?: 
     adding = !adding;
     renderAdd();
   });
-  toolbar.append(filters.element, el("span", "nm-spacer"), refreshButton, addButton);
-  element.append(summary, phones, toolbar, addBox, listBox);
+  toolbar.append(filters.element, el("span", "nm-spacer"), addButton, refreshButton);
+  const routing = el("details", "v3-number-sources");
+  routing.append(el("summary", "v3-disclosure-label", "Source phones and routing totals"), summary, phones);
+  element.append(toolbar, addBox, freshness, listBox, routing);
 
   const schedule = (): void => {
     cancel?.();
@@ -140,6 +145,8 @@ export function createNumbersView(ctx: GlassContext, say: (text: string, tone?: 
   }
 
   function render(): void {
+    freshness.hidden = !(data && error);
+    freshness.textContent = data && error ? "Showing last known numbers. Refresh failed." : "";
     if (!data && !error) {
       setChildren(listBox, loadingState("Reading your numbers…"));
       return;
@@ -209,12 +216,21 @@ export function createNumbersView(ctx: GlassContext, say: (text: string, tone?: 
     }
     const table = el("table", "cc-table nm-table");
     const head = el("tr");
-    for (const title of ["Number", "Where texts arrive", "State", "Account", ""]) head.append(el("th", undefined, title));
+    for (const title of ["Number", "State", "Where texts arrive", "Account", "Actions"]) {
+      const col = el("th", undefined, title);
+      col.scope = "col";
+      head.append(col);
+    }
     table.append(el("thead"), el("tbody"));
     table.querySelector("thead")?.append(head);
     const body = table.querySelector("tbody")!;
     for (const n of rows) body.append(...numberRows(n));
-    setChildren(listBox, table);
+    const scroll = el("div", "nm-scroll");
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", "Numbers");
+    scroll.tabIndex = 0;
+    scroll.append(table);
+    setChildren(listBox, scroll);
   }
 
   function numberRows(n: OwnedNumber): HTMLElement[] {
@@ -227,8 +243,10 @@ export function createNumbersView(ctx: GlassContext, say: (text: string, tone?: 
     where.append(el("div", undefined, originLabel(n)));
     if (n.expiresAt) {
       const left = n.expiresAt - deps.now();
-      where.append(el("div", n.expiresSoon || left <= 0 ? "nm-warn" : "nm-muted",
-        left <= 0 ? "Rental ended" : `Rented until ${new Date(n.expiresAt).toLocaleDateString()} (${Math.ceil(left / DAY)} days)`));
+      if (left > 0 || n.state !== "expired") {
+        where.append(el("div", n.expiresSoon || left <= 0 ? "nm-warn" : "nm-muted",
+          left <= 0 ? "Rental ended" : `Rented until ${new Date(n.expiresAt).toLocaleDateString()} (${Math.ceil(left / DAY)} days)`));
+      }
     }
     if (n.origin === "phone" && n.seenAt) where.append(el("div", "nm-muted", `Seen ${relativeTime(n.seenAt, deps.now())}`));
     const state = el("td");
@@ -245,7 +263,7 @@ export function createNumbersView(ctx: GlassContext, say: (text: string, tone?: 
     const pause = actionButton(n.paused ? "Resume" : "Pause", { variant: "ghost" });
     pause.addEventListener("click", () => void act(n.paused ? "Resumed" : "Paused", () => numbersApi.update(ctx.client, n.id, { paused: !n.paused })));
     actions.append(edit, pause);
-    tr.append(who, where, state, account, actions);
+    tr.append(who, state, where, account, actions);
     if (editing !== n.id) return [tr];
     const editRow = el("tr", "nm-edit-row");
     const cell = el("td");

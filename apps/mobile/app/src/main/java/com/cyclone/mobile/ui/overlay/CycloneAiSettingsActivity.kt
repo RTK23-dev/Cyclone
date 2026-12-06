@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.overlay
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -21,12 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -104,7 +99,7 @@ private fun AiSettingsContent(context: Context, onBack: () -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, null)
+                    Icon(CycloneIcons.ArrowLeftRTL, null)
                     Spacer(Modifier.size(6.dp))
                     Text("Back")
                 }
@@ -116,7 +111,7 @@ private fun AiSettingsContent(context: Context, onBack: () -> Unit) {
         item {
             SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.SmartToy, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(CycloneIcons.SmartToy, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.size(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Model", fontWeight = FontWeight.Bold)
@@ -730,7 +725,7 @@ private fun AiSettingsContent(context: Context, onBack: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Rounded.Refresh, null)
+                    Icon(CycloneIcons.Refresh, null)
                     Spacer(Modifier.size(7.dp))
                     Text(if (checking) "Checking model…" else "Check model access")
                 }
@@ -750,7 +745,7 @@ private fun AiSettingsContent(context: Context, onBack: () -> Unit) {
         item {
             SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.PowerSettingsNew, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(CycloneIcons.PowerSettingsNew, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.size(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Power button → Cyclone", fontWeight = FontWeight.Bold)
@@ -761,7 +756,7 @@ private fun AiSettingsContent(context: Context, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (assistantHeld) Icon(Icons.Rounded.CheckCircle, "Enabled", tint = MaterialTheme.colorScheme.primary)
+                    if (assistantHeld) Icon(CycloneIcons.CheckCircle, "Enabled", tint = MaterialTheme.colorScheme.primary)
                 }
                 if (roleAvailable && !assistantHeld) {
                     Button(
@@ -892,14 +887,17 @@ private fun ColumnScope.BackgroundCheckSection(onDone: () -> Unit) {
         }
     }
     report?.steps?.forEach { step ->
-        val mark = when (step.result) {
-            com.cyclone.mobile.runtime.plane.CheckResult.PASSED -> "✓"
-            com.cyclone.mobile.runtime.plane.CheckResult.FAILED -> "✗"
-            com.cyclone.mobile.runtime.plane.CheckResult.SKIPPED -> "–"
+        val (mark, status) = when (step.result) {
+            com.cyclone.mobile.runtime.plane.CheckResult.PASSED -> CycloneIcons.Check to "Passed"
+            com.cyclone.mobile.runtime.plane.CheckResult.FAILED -> CycloneIcons.Close to "Failed"
+            com.cyclone.mobile.runtime.plane.CheckResult.SKIPPED -> CycloneIcons.Minus to "Skipped"
         }
-        Text("$mark ${step.step.label}: ${step.detail}", style = MaterialTheme.typography.bodySmall,
-            color = if (step.result == com.cyclone.mobile.runtime.plane.CheckResult.FAILED) MaterialTheme.colorScheme.error
-            else MaterialTheme.colorScheme.onSurfaceVariant)
+        val ink = if (step.result == com.cyclone.mobile.runtime.plane.CheckResult.FAILED) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(mark, status, Modifier.size(15.dp), tint = ink)
+            Text("${step.step.label}: ${step.detail}", style = MaterialTheme.typography.bodySmall, color = ink)
+        }
     }
 }
 

@@ -1,7 +1,10 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,10 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -29,6 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -68,7 +72,7 @@ private fun OwnerCardContent(moment: OwnerMoment) {
             }
             moment.dismissal?.let { dismissal ->
                 IconButton(onClick = { send(dismissal.command) }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = dismissal.label)
+                    Icon(CycloneIcons.Close, contentDescription = dismissal.label)
                 }
             }
         }
@@ -85,7 +89,7 @@ private fun OwnerCardContent(moment: OwnerMoment) {
                 com.cyclone.mobile.ui.overlay.BackgroundGlimpse(moment.taskId)
                 ActionRow(moment.actions, send)
             }
-            MomentKind.HANDOVER -> ActionRow(moment.actions, send)
+            MomentKind.HANDOVER -> ActionRow(moment.actions, send, adaptive = true)
         }
     }
 }
@@ -143,14 +147,38 @@ private fun QuestionBody(moment: OwnerMoment, send: (TaskCommand) -> Unit) {
  * typed ([MomentAction.needsInput]) takes it from [input] and is enabled only when [ready].
  */
 @Composable
-private fun ActionRow(actions: List<MomentAction>, send: (TaskCommand) -> Unit, ready: Boolean = true, input: () -> TaskCommand? = { null }) {
+private fun ActionRow(
+    actions: List<MomentAction>, send: (TaskCommand) -> Unit, ready: Boolean = true,
+    adaptive: Boolean = false, input: () -> TaskCommand? = { null },
+) {
     if (actions.isEmpty()) return
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val buttons: @Composable (Modifier) -> Unit = { slot ->
         actions.forEach { action ->
             val onClick = { (if (action.needsInput) input() else action.command)?.let(send); Unit }
-            val modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = action.label }
-            if (action.primary) Button(onClick = onClick, enabled = !action.needsInput || ready, modifier = modifier, shape = RoundedCornerShape(16.dp)) { Text(action.label) }
-            else OutlinedButton(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(16.dp)) { Text(action.label) }
+            val modifier = slot.heightIn(min = 48.dp).semantics { contentDescription = action.label }
+            if (action.primary) Button(onClick = onClick, enabled = !action.needsInput || ready,
+                modifier = modifier, shape = ContinuousRoundedRectangle(16.dp)) {
+                if (adaptive) Text(action.label, textAlign = TextAlign.Center) else Text(action.label)
+            } else OutlinedButton(onClick = onClick, modifier = modifier, shape = ContinuousRoundedRectangle(16.dp)) {
+                if (adaptive) Text(action.label, textAlign = TextAlign.Center) else Text(action.label)
+            }
+        }
+    }
+    if (!adaptive) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { buttons(Modifier.weight(1f)) }
+    } else {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val measure = rememberTextMeasurer()
+            val style = MaterialTheme.typography.labelLarge
+            val density = LocalDensity.current
+            val widest = actions.maxOf { measure.measure(AnnotatedString(it.label), style, maxLines = 1).size.width }
+            val slot = (maxWidth - 10.dp * (actions.size - 1)) / actions.size
+            // M3 buttons have 24 dp padding on each side. Keep the existing equal-width row when labels fit.
+            if (TaskControlLayout.fits(widest, with(density) { (slot - 48.dp).toPx() })) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { buttons(Modifier.weight(1f)) }
+            } else {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
+            }
         }
     }
 }

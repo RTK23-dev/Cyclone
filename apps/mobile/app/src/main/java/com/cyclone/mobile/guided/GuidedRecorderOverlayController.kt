@@ -117,10 +117,10 @@ class GuidedRecorderOverlayController(
             root.addView(toolRow(
                 actionButton("Tap") { place(GuidedActionKind.TAP, "Tap the exact control Cyclone should press") },
                 actionButton("Hold") { place(GuidedActionKind.HOLD, "Tap where Cyclone should press and hold") },
-                actionButton("Swipe ↗") { place(GuidedActionKind.SWIPE, "Drag the arrow from start to end") },
+                actionButton("Swipe") { place(GuidedActionKind.SWIPE, "Drag the arrow from start to end") },
             ))
             root.addView(toolRow(
-                actionButton("Check ✓") { place(GuidedActionKind.ASSERT, "Tap an element that must exist before continuing") },
+                actionButton("Check") { place(GuidedActionKind.ASSERT, "Tap an element that must exist before continuing") },
                 actionButton("Back") { recordSystem(GuidedActionKind.BACK) },
                 actionButton("Home") { recordSystem(GuidedActionKind.HOME) },
             ))

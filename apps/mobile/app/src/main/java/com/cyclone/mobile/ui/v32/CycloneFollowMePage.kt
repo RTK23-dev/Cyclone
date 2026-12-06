@@ -1,16 +1,12 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.app.Activity
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,7 +41,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to routines")
+                    Icon(CycloneIcons.ArrowLeftRTL, "Back to routines")
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Teach by doing", style = MaterialTheme.typography.headlineSmall)
@@ -62,7 +58,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = ContinuousRoundedRectangle(24.dp),
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
@@ -72,9 +68,9 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                            Surface(shape = ContinuousRoundedRectangle(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.School, null, tint = MaterialTheme.colorScheme.primary)
+                                    Icon(CycloneIcons.School, null, tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -96,7 +92,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             ) {
-                                Icon(if (progress.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, null, Modifier.size(18.dp))
+                                Icon(if (progress.paused) CycloneIcons.PlayArrow else CycloneIcons.Pause, null, Modifier.size(18.dp))
                                 Spacer(Modifier.size(5.dp))
                                 Text(if (progress.paused) "Continue" else "Pause")
                             }
@@ -114,7 +110,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = ContinuousRoundedRectangle(24.dp),
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
@@ -152,7 +148,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = ContinuousRoundedRectangle(22.dp),
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp,
@@ -206,7 +202,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
             itemsIndexed(routine.steps, key = { _, step -> step.id }) { index, step ->
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = ContinuousRoundedRectangle(18.dp),
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
@@ -244,7 +240,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = ContinuousRoundedRectangle(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
                     Text(

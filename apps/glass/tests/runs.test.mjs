@@ -113,7 +113,7 @@ test("Runs page lists runs with how they ended and why, and filters on the phone
   await flush();
   const rows = page.element.querySelectorAll("a.run-row");
   assert.equal(rows.length, 2);
-  assert.equal(rows[0].href, "#/runs/ai-run-1");
+  assert.equal(rows[0].href, "#/runs/ai-run-1?device=d1");
   assert.match(rows[0].textContent, /Waiting/);
   assert.match(rows[0].textContent, /Login wall/);
   assert.match(rows[0].textContent, /1 failed/);
@@ -128,6 +128,38 @@ test("Runs page lists runs with how they ended and why, and filters on the phone
   page.element.querySelector(".search-input").value = "clock";
   page.element.querySelector(".search-input").dispatchEvent({ type: "input" });
   assert.match(page.element.textContent, /No runs match/);
+  page.destroy();
+});
+
+test("Runs clears the loaded count when Refresh fails and distinguishes a later empty history", async () => {
+  installMiniDom();
+  let requests = 0;
+  const gateway = fakeGateway({
+    "GET /v1/devices/d1/runs": () => {
+      requests++;
+      if (requests === 1) return { runs: [DONE] };
+      if (requests === 2) return json({ detail: { code: "UNAVAILABLE", message: "Synthetic read failure" } }, 503);
+      return { runs: [] };
+    },
+  });
+  const page = createRunsPage(ctx(gateway.fetch));
+  const buttons = page.element.querySelectorAll("button");
+  const refresh = buttons.find((b) => b.textContent === "Refresh");
+  const exportCsv = buttons.find((b) => b.textContent === "Export CSV");
+  const count = page.element.querySelector(".run-workbench-count");
+  await flush();
+  assert.equal(count.textContent, "1 of 1 loaded run");
+  assert.equal(page.element.querySelector("a.run-row").getAttribute("role"), null);
+  refresh.click();
+  assert.equal(count.textContent, "");
+  await flush();
+  assert.match(page.element.textContent, /Couldn't load runs/);
+  assert.equal(count.textContent, "");
+  assert.equal(exportCsv.disabled, true);
+  refresh.click();
+  await flush();
+  assert.match(page.element.textContent, /No runs yet/);
+  assert.equal(count.textContent, "0 of 0 loaded runs");
   page.destroy();
 });
 
@@ -151,7 +183,10 @@ test("run inspector opens on the step where the run broke, with cause and fix", 
   await flush();
   const text = page.element.textContent;
   assert.match(page.element.querySelector(".run-title").textContent, /Louella/);
-  assert.match(text, /Cause of death/);
+  assert.match(text, /What needs attention/);
+  const parts = [...page.element.querySelector(".run-body").children];
+  assert.ok(parts.indexOf(page.element.querySelector(".cause-card")) < parts.indexOf(page.element.querySelector(".run-tools")),
+    "the reason and recovery precede utility actions in reading and focus order");
   assert.match(text, /Stopped at a login wall/);
   assert.match(text, /Set the password slot/);
   assert.equal(page.element.querySelectorAll(".timeline-item").length, 3);
@@ -168,7 +203,7 @@ test("run inspector opens on the step where the run broke, with cause and fix", 
   page.element.querySelectorAll(".cause-card .btn")[0].click();
   assert.equal(page.element.querySelector(".timeline-item.selected .timeline-button").dataset.step, "2");
 
-  [...page.element.querySelectorAll(".run-header .btn")].find((b) => /Download report/.test(b.textContent)).click();
+  [...page.element.querySelectorAll(".run-tools .btn")].find((b) => /Download report/.test(b.textContent)).click();
   assert.equal(saved[0].name, "cyclone-run-ai-run-1.json");
   assert.equal(JSON.parse(saved[0].text).cause.kind, "needs-secret");
   page.destroy();
@@ -182,7 +217,7 @@ test("a finished run shows its result; a missing run is named", async () => {
   });
   let page = createRunPage(ctx(gateway.fetch), { name: "run", runId: "ai-run-2" });
   await flush();
-  assert.doesNotMatch(page.element.textContent, /Cause of death/);
+  assert.doesNotMatch(page.element.textContent, /What needs attention/);
   assert.match(page.element.textContent, /Clock is open\./);
   page = createRunPage(ctx(gateway.fetch), { name: "run", runId: "ai-gone" });
   await flush();
@@ -226,7 +261,7 @@ test("run record v2: rooms, app version and map vs model per step; the route ope
   assert.match(detail, /List screen · aaaa/);
 
   [...page.element.querySelectorAll(".route-card .btn")].find((b) => /Show on the map/.test(b.textContent)).click();
-  assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1" });
+  assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1", runDeviceId: READY_DEVICE.deviceId });
   [...page.element.querySelectorAll(".step-detail .btn")].find((b) => /Open this room/.test(b.textContent)).click();
   assert.deepEqual(navigated.at(-1).route, [HOME, LIST]);
   page.destroy();
@@ -263,7 +298,11 @@ test("v2 parsing drops rooms and places that are not structural; app routes carr
   assert.equal(parsed.places[0].appVersion, null);
   assert.equal(parseRunSummary(FAILED).mapSteps, null, "older phones have no map/model split");
   const href = routeHref({ name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1" });
-  assert.deepEqual(parseRoute(href), { name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1" });
+  const legacy = { name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1" };
+  assert.deepEqual(parseRoute(href), legacy);
+  const pinned = { ...legacy, runDeviceId: "original:phone" };
+  assert.deepEqual(parseRoute(routeHref(pinned)), pinned);
+  assert.deepEqual(parseRoute(`${href}&runDevice=invalid%2Fid`), legacy);
   assert.deepEqual(parseRoute(`#/apps/${encodeURIComponent(FB)}/map?route=bad,${HOME}`).route, [HOME]);
 });
 
@@ -316,7 +355,7 @@ test("a stopped run can be marked expected on the phone, and unmarked", async ()
   });
   const page = createRunPage(ctx(gateway.fetch), { name: "run", runId: "ai-run-1" });
   await flush();
-  const button = () => [...page.element.querySelectorAll(".run-header .btn")].find((b) => /expected|Count it again/.test(b.textContent));
+  const button = () => [...page.element.querySelectorAll(".run-tools .btn")].find((b) => /expected|Count it again/.test(b.textContent));
   assert.match(button().textContent, /Mark as expected/);
   button().click();
   await flush();
@@ -338,7 +377,7 @@ test("a map-caused death offers the room on the map and, for a stale door, the a
   await flush();
   const buttons = [...page.element.querySelectorAll(".cause-card .btn")];
   buttons.find((b) => /Open the room on the map/.test(b.textContent)).click();
-  assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1" });
+  assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1", runDeviceId: READY_DEVICE.deviceId });
   buttons.find((b) => /See app versions/.test(b.textContent)).click();
   assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "versions" });
   page.destroy();
@@ -369,7 +408,7 @@ test("compare: the last good run of the same goal and where the routes split", a
   assert.match(card.textContent, /The good run went on to Menu screen · bbbb; this run went to List screen · aaaa instead/);
   assert.equal(gateway.calls.find((c) => c.path === "/v1/devices/d1/runs").query.filter, "completed");
   [...card.querySelectorAll(".btn")].find((b) => /Show the split/.test(b.textContent)).click();
-  assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "map", route: [HOME, MENU, LIST], runId: "ai-run-1" });
+  assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "map", route: [HOME, MENU, LIST], runId: "ai-run-1", runDeviceId: READY_DEVICE.deviceId });
   page.destroy();
 });
 
@@ -382,7 +421,7 @@ test("Ask again sends the same sentence to the phone and opens the Phone page; m
   });
   const page = createRunPage({ ...ctx(gateway.fetch), navigate: (r) => navigated.push(r) }, { name: "run", runId: "ai-run-1" }, { fetch: gateway.fetch });
   await flush();
-  [...page.element.querySelectorAll(".run-header .btn")].find((b) => /Ask again/.test(b.textContent)).click();
+  [...page.element.querySelectorAll(".run-tools .btn")].find((b) => /Ask again/.test(b.textContent)).click();
   await flush();
   assert.equal(gateway.calls.find((c) => c.path.endsWith("/ask/start")).body.goal, V2.goal);
   assert.deepEqual(navigated.at(-1), { name: "phone" });
@@ -392,7 +431,7 @@ test("Ask again sends the same sentence to the phone and opens the Phone page; m
   const mapping = fakeGateway({ "GET /v1/devices/d1/runs/ai-run-1": () => ({ ...V2, model: "cyclone-mapper", goal: "Map Facebook" }) });
   const pass = createRunPage(ctx(mapping.fetch), { name: "run", runId: "ai-run-1" });
   await flush();
-  assert.ok(![...pass.element.querySelectorAll(".run-header .btn")].some((b) => /Ask again/.test(b.textContent)));
+  assert.ok(![...pass.element.querySelectorAll(".run-tools .btn")].some((b) => /Ask again/.test(b.textContent)));
   pass.destroy();
 });
 
@@ -420,7 +459,7 @@ test("Goals view: runs grouped by sentence with how often they worked; mapping p
   const rows = page.element.querySelectorAll("a.goal-row");
   assert.equal(rows.length, 2);
   assert.match(rows[1].textContent, /50% · 1 of 2/);
-  assert.equal(rows[1].href ?? rows[1].getAttribute("href"), "#/runs/ai-run-g1");
+  assert.equal(rows[1].href ?? rows[1].getAttribute("href"), "#/runs/ai-run-g1?device=d1");
   page.destroy();
 });
 
@@ -504,7 +543,7 @@ test("Learn on a finished run asks the phone to learn it and shows the phone's s
   });
   const page = createRunPage(ctx(gateway.fetch), { name: "run", runId: "ai-run-1" });
   await flush();
-  const learn = () => [...page.element.querySelectorAll(".run-header .btn")].find((b) => /^Learn/.test(b.textContent));
+  const learn = () => [...page.element.querySelectorAll(".run-tools .btn")].find((b) => /^Learn/.test(b.textContent));
   learn().click();
   await flush();
   assert.ok(gateway.calls.some((c) => c.method === "POST" && c.path === "/v1/devices/d1/runs/ai-run-1/learn"));
@@ -524,7 +563,7 @@ test("a run the phone cannot learn from says why", async () => {
   });
   const page = createRunPage(ctx(gateway.fetch), { name: "run", runId: "ai-run-1" });
   await flush();
-  [...page.element.querySelectorAll(".run-header .btn")].find((b) => /^Learn/.test(b.textContent)).click();
+  [...page.element.querySelectorAll(".run-tools .btn")].find((b) => /^Learn/.test(b.textContent)).click();
   await flush();
   assert.match(page.element.textContent, /from before Learn existed/);
   page.destroy();
@@ -555,14 +594,58 @@ test("replay steps through a run: prev/next, filmstrip, arrow keys and expected 
   assert.match(replay().textContent, /landed elsewhere/);
   assert.equal(replay().querySelector(".replay-next").disabled, true);
 
-  page.element.onkeydown({ key: "ArrowLeft", target: null, preventDefault() {} });
+  page.element.onkeydown({ key: "ArrowLeft", target: { closest() { return true; } }, preventDefault() {} });
   assert.equal(count(), "Step 2 of 3");
-  page.element.onkeydown({ key: "ArrowLeft", target: null, preventDefault() {} });
+  page.element.onkeydown({ key: "ArrowLeft", target: { closest() { return true; } }, preventDefault() {} });
   assert.equal(count(), "Step 1 of 3");
   assert.equal(replay().querySelector(".replay-prev").disabled, true);
 
   replay().querySelectorAll(".replay-frame")[2].click();
   replay().querySelector(".replay-map-link").click();
-  assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1" });
+  assert.deepEqual(navigated.at(-1), { name: "app", placeId: FB, tab: "map", route: [HOME, LIST], runId: "ai-run-1", runDeviceId: READY_DEVICE.deviceId });
+  page.destroy();
+});
+
+test("a pinned run cannot read a different phone before explicit selection", async () => {
+  installMiniDom();
+  const gateway = fakeGateway({});
+  const switches = [];
+  const c = ctx(gateway.fetch);
+  const target = { ...c.device, id: "another-phone", name: "Notes phone" };
+  const page = createRunPage({ ...c, devices: [...c.devices, target], selectDevice: (id) => switches.push(id) },
+    { name: "run", runId: "ai-run-1", deviceId: target.id });
+  await flush();
+  assert.match(page.element.textContent, /This run belongs to Notes phone/);
+  assert.equal(gateway.calls.length, 0);
+  page.element.querySelector(".empty-state .btn").click();
+  assert.deepEqual(switches, ["another-phone"]);
+  assert.equal(gateway.calls.length, 0, "selection is explicit; this page never fetches a different phone");
+  page.destroy();
+});
+
+test("outcome precedes steps, with detailed evidence still available by disclosure", async () => {
+  installMiniDom();
+  const gateway = fakeGateway({ "GET /v1/devices/d1/runs/ai-run-1": () => DETAIL });
+  const page = createRunPage(ctx(gateway.fetch), { name: "run", runId: "ai-run-1" });
+  await flush();
+  const body = page.element.querySelector(".run-body");
+  assert.ok([...body.children].indexOf(body.querySelector(".run-outcome")) < [...body.children].indexOf(body.querySelector(".run-layout")));
+  assert.equal(body.querySelector(".run-advanced").open, false);
+  assert.ok(body.querySelector(".run-advanced .stats"));
+  assert.equal(body.querySelector(".step-evidence").open, false);
+  assert.ok(body.querySelector(".step-evidence .replay"));
+  page.destroy();
+});
+
+test("linked fault evidence does not overwrite a step's recorded outcome", async () => {
+  installMiniDom();
+  const steps = DETAIL.steps.map((value) => value.index === DETAIL.cause.stepIndex ? { ...value, outcome: "ok" } : value);
+  const gateway = fakeGateway({ "GET /v1/devices/d1/runs/ai-run-1": () => ({ ...DETAIL, steps }) });
+  const page = createRunPage(ctx(gateway.fetch), { name: "run", runId: "ai-run-1" });
+  await flush();
+  const detail = page.element.querySelector(".step-detail").textContent;
+  assert.match(detail, /Issue linked here/);
+  assert.match(detail, /Worked/);
+  assert.doesNotMatch(detail, /Where it broke/);
   page.destroy();
 });

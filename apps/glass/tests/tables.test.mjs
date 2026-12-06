@@ -128,7 +128,8 @@ test("the table view draws the rows the gateway computed and edits a cell in pla
   await flush();
   const el = view.element;
   assert.equal(el.querySelector(".tb-title").value, "Orders Ledger");
-  assert.deepEqual(el.querySelectorAll(".tb-tab").slice(0, 2).map((t) => t.textContent), ["▦ All Accounts", "▥ Pipeline by Status"]);
+  assert.deepEqual(el.querySelectorAll(".tb-tab").slice(0, 2).map((t) => t.textContent), ["All Accounts", "Pipeline by Status"]);
+  assert.ok(el.querySelectorAll(".tb-tab").slice(0, 2).every((tab) => tab.querySelector("svg")));
   const rows = el.querySelectorAll(".tb-tr");
   assert.equal(rows.length, 2);
   assert.equal(rows[0].querySelector(".tb-title-text").textContent, "Meesman Wise");

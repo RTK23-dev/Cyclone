@@ -1,5 +1,8 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousCapsule
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -18,10 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -107,7 +106,7 @@ internal fun CycloneChatDrawerSurface(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { translationY = dragOffset },
-        shape = RoundedCornerShape(CycloneConversationTokens.sheetRadius),
+        shape = ContinuousRoundedRectangle(CycloneConversationTokens.sheetRadius),
         color = containerColor,
         contentColor = contentColor,
         tonalElevation = 0.dp,
@@ -204,7 +203,7 @@ internal fun CycloneCollapsedAskPill(
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = "Ask Cyclone. Open current chat."
             },
-            shape = RoundedCornerShape(999.dp),
+            shape = ContinuousCapsule,
             color = containerColor,
             contentColor = contentColor,
             tonalElevation = 0.dp,
@@ -226,7 +225,7 @@ internal fun CycloneCollapsedAskPill(
                     shadowElevation = 0.dp,
                 ) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Add, null, Modifier.size(25.dp), tint = contentColor)
+                        Icon(CycloneIcons.Add, null, Modifier.size(25.dp), tint = contentColor)
                         if (active) {
                             Box(
                                 Modifier
@@ -262,7 +261,7 @@ internal fun CycloneCollapsedAskPill(
                 ) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Rounded.KeyboardArrowUp,
+                            CycloneIcons.KeyboardArrowUp,
                             null,
                             Modifier.size(26.dp),
                             tint = accentColor,

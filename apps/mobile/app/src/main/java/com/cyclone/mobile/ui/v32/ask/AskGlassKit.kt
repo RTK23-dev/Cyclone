@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32.ask
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -21,10 +22,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -201,10 +198,10 @@ fun AskStatePip(state: AskPipState, progress: Float? = null) {
             CircularProgressIndicator(Modifier.size(22.dp), color = AskGlass.Ink, trackColor = AskGlass.Hairline, strokeWidth = 2.4.dp)
         }
         AskPipState.DONE -> Box(Modifier.size(24.dp).clip(CircleShape).background(AskGlass.Done.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = Color.White)
+            Icon(CycloneIcons.Check, null, Modifier.size(16.dp), tint = Color.White)
         }
         AskPipState.NEEDS_YOU -> Box(Modifier.size(24.dp).clip(CircleShape).background(AskGlass.Problem.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.PriorityHigh, null, Modifier.size(15.dp), tint = Color.White)
+            Icon(CycloneIcons.PriorityHigh, null, Modifier.size(15.dp), tint = Color.White)
         }
     }
 }
@@ -213,11 +210,10 @@ fun AskStatePip(state: AskPipState, progress: Float? = null) {
 @Composable
 fun AskStatusChip(label: String, positive: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 36.dp)
+        Modifier.heightIn(min = 44.dp)
             .askGlass(18.dp, GlassTier.CHROME, shineOffset = 0.25f, shape = ContinuousCapsule)
             .clip(ContinuousCapsule)
-            .clickable(role = Role.Button, onClickLabel = "Open settings", onClick = onClick)
-            .semantics { contentDescription = "Settings, $label" }
+            .clickable(role = Role.Button, onClickLabel = "Open phone control setup", onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -239,7 +235,7 @@ fun AskHomeHeader(onSettings: () -> Unit, onAi: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AskRoundChip("Settings", onSettings, shineOffset = 0.1f) {
-            Icon(Icons.Rounded.Menu, null, Modifier.size(22.dp), tint = AskGlass.Ink)
+            Icon(CycloneIcons.Menu, null, Modifier.size(22.dp), tint = AskGlass.Ink)
         }
         Text(
             "Cyclone",

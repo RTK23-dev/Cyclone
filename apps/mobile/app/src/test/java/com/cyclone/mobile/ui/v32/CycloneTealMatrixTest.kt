@@ -63,7 +63,7 @@ class CycloneTealMatrixTest {
         assertTrue(home.contains("AskSectionHeader(\"Recent activity\", \"Open chat\", onAi)"))
         assertTrue(home.contains("com.cyclone.mobile.ui.v32.ask.AskPipState.DONE"))
         assertTrue(home.contains("item.progress,"))
-        assertTrue(home.contains("CycloneHomeComposer(seed = 0 to \"\")"))
+        assertTrue(home.contains("CycloneHomeComposer(seed = 0 to \"\", presentationOnly = presentationOnly, onSubmit = onSubmit)"))
         assertTrue(home.contains("LaunchedEffect(task) { CycloneRecentActivity.record(task) }"))
         assertTrue(home.contains("CycloneSignatureSystemBars(enabled = true, glass = true)"))
     }

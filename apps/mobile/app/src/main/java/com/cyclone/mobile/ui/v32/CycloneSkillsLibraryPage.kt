@@ -1,14 +1,12 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,8 +25,10 @@ import com.cyclone.mobile.market.*
 internal object SkillsNav { var pending by mutableStateOf<String?>(null) }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun CycloneSkillsLibraryPage(context: Context, refreshTick: Int, routines: List<AutomationDefinition>,
-    onRoutine: (String) -> Unit, onAi: () -> Unit, onTeach: () -> Unit, onAdvanced: () -> Unit, onMarketplace: () -> Unit) {
+    onRoutine: (String) -> Unit, onAi: () -> Unit, onTeach: () -> Unit, onAdvanced: () -> Unit, onMarketplace: () -> Unit,
+    showMissingRoutine: Boolean = false) {
     val revision by Marketplace.revision.collectAsState()
     val labels = remember(refreshTick) { Marketplace.installedApps(context) }
     val available = remember(refreshTick, revision) { Marketplace.available(context) }
@@ -42,26 +42,47 @@ internal fun CycloneSkillsLibraryPage(context: Context, refreshTick: Int, routin
     var app by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSkill by rememberSaveable { mutableStateOf<String?>(null) }
     var create by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showMissingRoutine) {
+        if (showMissingRoutine) {
+            tab = 2
+            query = ""
+            app = null
+        }
+    }
     LaunchedEffect(SkillsNav.pending) { SkillsNav.pending?.let { selectedSkill = it; SkillsNav.pending = null } }
     BackHandler(app != null || create) { if (create) create = false else app = null }
     val results = SkillLibrary.search(query, apps, available, routines)
     val searching = query.isNotBlank()
     val activeApp = apps.firstOrNull { it.packageName == app }
     LazyColumn(contentPadding = cyclonePageInsets(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { CyclonePageHeader("Skills", "${skills.size} tested or route-verified skills · ${routines.size} routines", trailing = {
-            FilledIconButton(onClick = { create = !create }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Add, "Create a routine") }
-        }) }
-        item { CycloneSimpleCard(Modifier.fillMaxWidth().clickable(onClick = onMarketplace)) {
-            Text("Get more skills", style = MaterialTheme.typography.titleSmall)
-            Text("Browse the Marketplace and add skills to your library. Instagram starters are already included.", style = MaterialTheme.typography.bodySmall)
-        } }
+        item {
+            CyclonePageHeader("Skills", "Find something to run or make a routine of your own.")
+        }
+        item {
+            CycloneLiquidSearchField(query, { query = it; if (it.isNotBlank()) app = null },
+                placeholder = "Search library", modifier = Modifier.fillMaxWidth())
+        }
+        if (!searching && activeApp == null) {
+            item {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(onClick = { create = !create }) { Text(if (create) "Close create options" else "Create routine") }
+                    TextButton(onClick = onMarketplace) { Text("Marketplace") }
+                }
+            }
+        }
+        if (showMissingRoutine) item(key = "missing-routine") {
+            Text("This routine is no longer available. Choose another routine.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (create) item { CycloneSimpleCard(Modifier.fillMaxWidth()) {
             Text("Create a routine", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { create = false; onAi() }) { Text("Describe it to Cyclone") }
             TextButton(onClick = { create = false; onTeach() }) { Text("Teach by doing") }
             TextButton(onClick = { create = false; onAdvanced() }) { Text("Advanced routine builder") }
         } }
-        item { CycloneLiquidSearchField(query, { query = it; if (it.isNotBlank()) app = null }, placeholder = "Search", modifier = Modifier.fillMaxWidth()) }
         item { CycloneSegmentedControl(listOf("Apps", "Skills", "Routines"), tab, onSelect = { tab = it; app = null }) }
         if (activeApp != null && !searching) item { CycloneBackRow(activeApp.name) { app = null } }
 
@@ -80,7 +101,7 @@ internal fun CycloneSkillsLibraryPage(context: Context, refreshTick: Int, routin
                             Text(entry.name, style = MaterialTheme.typography.titleMedium)
                             Text("${entry.skills.size} skills · ${entry.routines.size} routines" + if (entry.installed) "" else " · Not installed", style = MaterialTheme.typography.bodySmall)
                         }
-                        Icon(Icons.Rounded.ChevronRight, "Open app library", Modifier.size(20.dp))
+                        Icon(CycloneIcons.ChevronRight, "Open app library", Modifier.size(20.dp))
                     }
                 }
             }
@@ -133,7 +154,7 @@ private fun LibrarySkillRow(listing: MarketListing, grounded: Boolean, onClick: 
                     else -> "Added · Awaiting route verification"
                 }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
-            Icon(Icons.Rounded.ChevronRight, "Open skill", Modifier.size(20.dp))
+            Icon(CycloneIcons.ChevronRight, "Open skill", Modifier.size(20.dp))
         }
     }
 }

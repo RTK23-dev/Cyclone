@@ -129,18 +129,20 @@ test("the shell shows the run/stop card once, and the sidebar button shows it ag
     "POST /v1/pc/welcome/seen": () => { seen = true; return { seen }; },
   });
   const root = document.createElement("div");
+  document.body.append(root);
   const app = new GlassApp({
     root, client: new GatewayClient({ token: "t", fetch: gateway.fetch }), version: "x", location: { hash: "#/settings" },
     storage: null, setHash() {}, onHashChange: () => () => {}, setInterval: () => 1, clearInterval() {},
   });
   await app.start();
   await flush();
-  assert.equal(root.querySelectorAll(".welcome-card").length, 1);
-  root.querySelectorAll("button").find((b) => b.textContent === "Got it").click();
+  assert.equal(document.body.querySelectorAll(".welcome-card").length, 1);
+  document.body.querySelectorAll(".welcome-card")[0].querySelectorAll("button").find((b) => b.textContent === "Got it").click();
   await flush();
-  assert.equal(root.querySelectorAll(".welcome-card").length, 0);
+  assert.equal(document.body.querySelectorAll(".welcome-card").length, 0);
   assert.equal(seen, true);
   root.querySelectorAll("button").find((b) => b.textContent === "Start and stop").click();
-  assert.equal(root.querySelectorAll(".welcome-card").length, 1);
+  assert.equal(document.body.querySelectorAll(".welcome-card").length, 1);
   app.stop();
+  assert.equal(document.body.querySelectorAll(".welcome-card").length, 0);
 });

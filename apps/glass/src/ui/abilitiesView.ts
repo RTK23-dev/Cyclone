@@ -6,6 +6,7 @@
 import { effectLabel, quizLine, type Ability, type AppManualView } from "../services/manual.js";
 import { actionButton, card, chip, emptyState, statTile, type Tone } from "./components.js";
 import { el } from "./dom.js";
+import { icon } from "./icons.js";
 
 export interface AbilitiesHandlers {
   search(query: string): void;
@@ -35,7 +36,7 @@ export function abilitiesView(view: AppManualView, query: string, handlers: Abil
     statTile("Self-quiz", pct(view.scores.quiz), tone(view.scores.quiz)),
     statTile("Walks that arrived", pct(view.scores.walks), tone(view.scores.walks, 0.9, 0.7)),
   );
-  root.append(stats);
+
 
   const report = card("manual-report");
   const line = quizLine(view.quiz);
@@ -56,23 +57,25 @@ export function abilitiesView(view: AppManualView, query: string, handlers: Abil
   exporter.addEventListener("click", () => handlers.exportManual());
   actions.append(deeper, exporter);
   report.append(actions, el("p", "muted table-note", "Map deeper tries first the menus and tabs whose words fit the goals above. It is still look only."));
-  root.append(report);
+
 
   const form = el("form", "ability-search");
-  const input = el("input", "input") as HTMLInputElement;
+  const field = el("label", "search");
+  const input = el("input", "search-input") as HTMLInputElement;
   input.type = "search";
   input.placeholder = `Try: ${view.abilities.find((a) => a.kind === "switch")?.name ?? "open settings"}`;
   input.value = query;
   input.maxLength = 200;
   input.setAttribute("aria-label", `What you can do in ${view.appLabel}`);
-  const go = actionButton("Find", { icon: "search" });
+  const go = actionButton("Find");
   go.type = "submit";
-  form.append(input, go);
+  field.append(icon("search"), input);
+  form.append(field, go);
   form.addEventListener("submit", (event) => {
     event.preventDefault?.();
     handlers.search(input.value);
   });
-  root.append(el("h2", "section-title", `What you can do in ${view.appLabel || "this app"}`), form);
+  root.append(form);
   if (note) root.append(el("p", "muted", note));
 
   const byId = new Map(view.abilities.map((a) => [a.id, a]));
@@ -91,6 +94,9 @@ export function abilitiesView(view: AppManualView, query: string, handlers: Abil
   if (view.query) root.append(el("h3", "inspector-section", "Everything else"));
   root.append(list);
   if (shown.length > 200 || view.truncated) root.append(el("p", "muted table-note", "Showing the first 200. Search to find the rest."));
+  const details = el("details", "v4-manual-details");
+  details.append(el("summary", "v3-disclosure-label", "Manual totals"), stats);
+  root.append(report, details);
   return root;
 }
 
@@ -106,8 +112,13 @@ function abilityRow(ability: Ability, handlers: AbilitiesHandlers, fit?: number,
   row.append(head);
   if (ability.path.length) {
     const way = el("ol", "ability-path");
+    way.setAttribute("role", "list");
     ability.path.forEach((step, i) => {
-      if (i > 0) way.append(el("li", "skill-arrow", "›"));
+      if (i > 0) {
+        const arrow = el("li", "skill-arrow", "›");
+        arrow.setAttribute("aria-hidden", "true");
+        way.append(arrow);
+      }
       way.append(el("li", `ability-step${i === ability.path.length - 1 ? " last" : ""}`, step));
     });
     row.append(way);

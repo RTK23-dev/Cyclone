@@ -4,9 +4,10 @@ import { icon, type IconName } from "./icons.js";
 
 export type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 
-export function pageHeader(title: string, subtitle?: string, actions: Node[] = []): HTMLElement {
+export function pageHeader(title: string, subtitle?: string, actions: Node[] = [], context?: string): HTMLElement {
   const header = el("header", "page-header");
   const titles = el("div", "page-titles");
+  if (context) titles.append(el("p", "v3-kicker", context));
   titles.append(el("h1", "page-title", title));
   if (subtitle) titles.append(el("p", "page-subtitle", subtitle));
   header.append(titles);

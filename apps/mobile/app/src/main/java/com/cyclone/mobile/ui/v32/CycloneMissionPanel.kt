@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -60,8 +60,8 @@ fun CycloneLiveMissionCard(mission: Mission) {
                 // Plan 38: a real pause (the mission holds at its next step) and Resume, through Task Kit.
                 TextButton(onClick = { com.cyclone.mobile.task.TaskCommands.send(context, "mission-${mission.id}",
                         if (mission.paused) com.cyclone.mobile.task.TaskCommand.Unpause else com.cyclone.mobile.task.TaskCommand.Pause) },
-                    shape = RoundedCornerShape(18.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (mission.paused) "Resume" else "Pause") }
-                TextButton(onClick = { com.cyclone.mobile.task.TaskCommands.send(context, "mission-${mission.id}", com.cyclone.mobile.task.TaskCommand.Stop) }, shape = RoundedCornerShape(18.dp),
+                    shape = ContinuousRoundedRectangle(18.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (mission.paused) "Resume" else "Pause") }
+                TextButton(onClick = { com.cyclone.mobile.task.TaskCommands.send(context, "mission-${mission.id}", com.cyclone.mobile.task.TaskCommand.Stop) }, shape = ContinuousRoundedRectangle(18.dp),
                     modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Stop the mission" }) { Text("Stop") }
             }
         }
@@ -96,7 +96,7 @@ fun CycloneBehindMissions() {
                         if (open) CyclonePlanView(mission)
                     }
                     TextButton(onClick = { com.cyclone.mobile.task.TaskCommands.send(context, "mission-${mission.id}", com.cyclone.mobile.task.TaskCommand.Stop) },
-                        shape = RoundedCornerShape(18.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Stop this task" }) { Text("Stop") }
+                        shape = ContinuousRoundedRectangle(18.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Stop this task" }) { Text("Stop") }
                 }
             }
         }

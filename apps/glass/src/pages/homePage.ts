@@ -12,7 +12,7 @@ import { appName, causeLabel, listRuns, statusLabel, statusTone, type RunSummary
 import { actionButton, card, chip, loadingState, pageHeader, statTile } from "../ui/components.js";
 import { el, setChildren } from "../ui/dom.js";
 import { relativeTime } from "../ui/format.js";
-import { icon } from "../ui/icons.js";
+import { icon, type IconName } from "../ui/icons.js";
 import { deviceGate } from "./deviceGate.js";
 import { saveWithBlob } from "./runPage.js";
 import type { GlassPage } from "./page.js";
@@ -26,7 +26,7 @@ export interface Attention {
 }
 
 /** Apps worth a look, worst first: critical scenarios, then a failed last run, then needs remap. */
-export function attentionList(apps: PhoneApp[], runs: RunSummary[]): Attention[] {
+export function attentionList(apps: PhoneApp[], runs: RunSummary[], deviceId?: string): Attention[] {
   const last = new Map<string, RunSummary>();
   for (const run of runs) {
     for (const place of run.places) {
@@ -42,7 +42,7 @@ export function attentionList(apps: PhoneApp[], runs: RunSummary[]): Attention[]
     if (critical) {
       rows.push({ ...base, rank: 0, tone: "danger", reason: `${critical} critical ${critical === 1 ? "scenario" : "scenarios"}`, href: routeHref({ name: "app", placeId: app.placeId, tab: "scenarios" }) });
     } else if (run && run.status === "failed" && run.expected !== true) {
-      rows.push({ ...base, rank: 1, tone: "danger", reason: `Last run failed${run.cause ? `: ${causeLabel(run.cause.kind)}` : ""}`, href: routeHref({ name: "run", runId: run.runId }) });
+      rows.push({ ...base, rank: 1, tone: "danger", reason: `Last run failed${run.cause ? `: ${causeLabel(run.cause.kind)}` : ""}`, href: routeHref({ name: "run", runId: run.runId, deviceId }) });
     } else if (app.needsRemap) {
       rows.push({ ...base, rank: 2, tone: "warning", reason: "App updated since it was mapped", href: routeHref({ name: "app", placeId: app.placeId, tab: "versions" }) });
     }
@@ -129,7 +129,24 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   const refresh = actionButton("Refresh", { icon: "refresh" });
   const download = actionButton("Download report", { icon: "download" });
   download.disabled = true;
-  element.append(pageHeader("Home", "The phone at a glance. Cyclone decides on the phone; this is what it knows and did.", [download, refresh]));
+  const stage = el("section", "companion-stage");
+  const links = el("nav", "companion-shortcuts");
+  links.setAttribute("aria-label", "Home shortcuts");
+  const shortcuts: Array<[string, IconName, "phone" | "apps" | "runs" | "devices"]> = [
+    ["Phone", "phone", "phone"], ["Apps", "apps", "apps"], ["Runs", "runs", "runs"], ["Devices", "plug", "devices"],
+  ];
+  for (const [label, glyph, name] of shortcuts) {
+    const link = el("a", "companion-shortcut");
+    link.href = routeHref({ name });
+    const bubble = el("span", "companion-shortcut-icon");
+    bubble.append(icon(glyph));
+    link.append(bubble, el("span", undefined, label));
+    links.append(link);
+  }
+  stage.append(
+    pageHeader("Home", undefined, [refresh]),
+  );
+  element.append(stage);
   let latest: HomeReport | null = null;
   download.addEventListener("click", () => {
     if (!latest) return;
@@ -137,7 +154,7 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   });
   const gate = deviceGate(ctx);
   if (gate || !ctx.device) {
-    element.append(gate ?? el("div"));
+    element.append(gate ?? el("div"), links);
     return { element, destroy() {} };
   }
   const device = ctx.device;
@@ -149,15 +166,24 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   const health = card("home-profile-health");
   const trend = card("home-trend");
   trend.hidden = true;
-  const grid = el("div", "home-grid");
-  grid.append(attention, recent, known, cloak, health);
-  element.append(stats, trend, grid);
+  const dashboard = el("div", "monitor-dashboard");
+  const activity = el("section", "monitor-main");
+  activity.setAttribute("aria-label", "Activity");
+  activity.append(attention, recent, trend);
+  const glance = el("aside", "monitor-inspector");
+  glance.setAttribute("aria-label", "Phone at a glance");
+  const diagnostics = el("details", "v3-home-diagnostics");
+  diagnostics.append(el("summary", "v3-disclosure-label", "Profile details and report"), download, cloak, health);
+  glance.append(known, stats, diagnostics, links);
+  dashboard.append(activity, glance);
+  element.append(dashboard);
   let controller = new AbortController();
 
   const load = async (): Promise<void> => {
     controller.abort();
     controller = new AbortController();
     const signal = controller.signal;
+    attention.dataset.attention = "checking";
     setChildren(attention, el("h2", "card-title", "Needs attention"), loadingState("Checking apps…"));
     setChildren(recent, el("h2", "card-title", "Latest runs"), loadingState("Loading runs…"));
     setChildren(known, el("h2", "card-title", "Knowledge"), loadingState("Asking the phone…"));
@@ -303,7 +329,10 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     const most = Math.max(1, ...bars.map((bar) => bar.finished + bar.failed + bar.other));
     const chart = el("div", "trend-chart");
     chart.setAttribute("role", "img");
-    chart.setAttribute("aria-label", bars.map((b) => `${b.label}: ${b.finished} finished, ${b.failed} failed`).join("; "));
+    const chartSummary = bars.map((bar) =>
+      `${bar.label}: ${bar.finished} finished, ${bar.failed} failed${bar.other ? `, ${bar.other} other` : ""}`,
+    );
+    chart.setAttribute("aria-label", chartSummary.join("; "));
     for (const bar of bars) {
       const column = el("div", "trend-day");
       const stack = el("div", "trend-stack");
@@ -330,7 +359,6 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     const failed = today?.filter((r) => r.status === "failed" && r.expected !== true).length;
     setChildren(
       stats,
-      statTile(device.mobileVersion ? `Cyclone ${device.mobileVersion}` : "Phone", device.name, "success"),
       statTile("Apps mapped", apps ? `${mapped} of ${apps.length}` : "—"),
       statTile("Runs today", today ? String(today.length) : "—"),
       statTile("Failed today", failed == null ? "—" : String(failed), failed ? "danger" : "neutral"),
@@ -340,12 +368,17 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   function renderAttention(apps: PhoneApp[] | null, runs: RunSummary[] | null): void {
     const title = el("h2", "card-title", "Needs attention");
     if (!apps) {
+      attention.dataset.attention = "unavailable";
       setChildren(attention, title, el("p", "muted", "The phone did not list its apps. Try Refresh."));
       return;
     }
-    const rows = attentionList(apps, runs ?? []);
+    const rows = attentionList(apps, runs ?? [], device.id);
     if (!rows.length) {
-      setChildren(attention, title, el("p", "muted", "Nothing needs you. Every mapped app is current and no scenario is critical."));
+      attention.dataset.attention = runs && apps.length ? "clear" : "partial";
+      const copy = !runs ? "No app issues reported. Runs could not be checked."
+        : apps.length === 0 ? "No apps were reported. Open Apps to check what's available."
+        : "No app or run issues in the latest data.";
+      setChildren(attention, runs && apps.length ? el("h2", "card-title", "No current issues") : title, el("p", "muted", copy));
       return;
     }
     const list = el("ul", "home-list");
@@ -358,6 +391,7 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
       item.append(open);
       list.append(item);
     }
+    attention.dataset.attention = "actionable";
     setChildren(attention, title, list);
     if (rows.length > 8) attention.append(el("p", "muted", `and ${rows.length - 8} more in Apps`));
   }
@@ -376,7 +410,7 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     for (const run of [...runs].sort((a, b) => b.startedAt - a.startedAt).slice(0, 6)) {
       const item = el("li", "home-row");
       const open = el("a", "home-link");
-      open.href = routeHref({ name: "run", runId: run.runId });
+      open.href = routeHref({ name: "run", runId: run.runId, deviceId: device.id });
       const names = el("span", "device-names");
       names.append(el("span", "device-name", run.goal || "Run"), el("span", "muted", relativeTime(run.startedAt)));
       open.append(names, chip(run.expected ? "Expected" : statusLabel(run.status), run.expected ? "neutral" : statusTone(run.status)));

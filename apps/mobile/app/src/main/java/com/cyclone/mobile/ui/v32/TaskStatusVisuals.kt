@@ -1,12 +1,11 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousCapsule
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +70,7 @@ fun CycloneTaskStatusPill(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
+        shape = ContinuousCapsule,
         color = container,
         contentColor = content,
         tonalElevation = 0.dp,
@@ -84,22 +83,14 @@ fun CycloneTaskStatusPill(
         ) {
             when (state) {
                 CycloneTaskVisualState.WORKING -> CycloneNineDotSpinner()
-                CycloneTaskVisualState.ACTION_NEEDED -> Text(
-                    "✦",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                CycloneTaskVisualState.ACTION_NEEDED -> Icon(CycloneIcons.Sparkles, null, Modifier.size(13.dp), tint = content)
                 CycloneTaskVisualState.DONE -> Icon(
-                    Icons.Rounded.Check,
+                    CycloneIcons.Check,
                     contentDescription = null,
                     modifier = Modifier.size(13.dp),
                     tint = content,
                 )
-                CycloneTaskVisualState.FAILED -> Text(
-                    "!",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                CycloneTaskVisualState.FAILED -> Icon(CycloneIcons.ErrorOutline, null, Modifier.size(13.dp), tint = content)
             }
             Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
         }

@@ -45,6 +45,7 @@ test("the overview parses defensively and labels each number's origin", () => {
   assert.equal(formatNumber("+31612345678"), "+31 612 345 678");
   assert.equal(formatNumber("+447700900123"), "+44 770 090 0123");
   assert.equal(formatNumber("0612345678"), "061 234 5678");
+  assert.equal(formatNumber("+12025550101"), "+1 202 555 0101");
 });
 
 test("the page shows the totals, the phones to set up and every number with where its texts arrive", async () => {

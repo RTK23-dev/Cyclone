@@ -72,7 +72,7 @@ test("Issues tab: lists each issue with its fix and routes to it", async () => {
   assert.match(text, /The app was updated since it was mapped/);
   assert.equal(page.element.querySelector(".tab.active").textContent, "Issues");
   page.element.querySelector('[data-issue-id="runs:stale-door"] .btn').click();
-  assert.deepEqual(navigated.at(-1), { name: "run", runId: "ai-run-1" });
+  assert.deepEqual(navigated.at(-1), { name: "run", runId: "ai-run-1", deviceId: "d1" });
   page.element.querySelector('[data-issue-id="needs-remap"] .btn').click();
   assert.deepEqual(navigated.at(-1), { name: "app", placeId: GM, tab: "versions" });
   page.destroy();

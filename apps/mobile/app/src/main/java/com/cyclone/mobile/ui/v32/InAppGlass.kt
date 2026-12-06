@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -16,12 +18,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,10 +69,16 @@ import com.cyclone.mobile.ui.v32.ask.askGlass
  * place. Every button goes through Task Kit.
  */
 @Composable
-internal fun InAppTaskStack(task: WorkspaceTaskUi) {
+internal fun InAppTaskStack(
+    task: WorkspaceTaskUi,
+    homePresentation: Boolean = false,
+) {
     val context = LocalContext.current
     val moment = com.cyclone.mobile.owner.rememberOwnerMoment()?.takeIf { it.taskId == task.taskId }
-    var folded by rememberSaveable(task.taskId) { mutableStateOf(false) }
+    val homeStatus = if (homePresentation) HomeCurrentTaskStatus.from(task, moment?.kind) else null
+    // An attention phase must reopen progress on Home even if the previous working card was folded.
+    val needsControls = homeStatus?.revealControls == true
+    var folded by rememberSaveable(task.taskId, needsControls) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         if (task.taskId.startsWith(TaskEngines.MIND_TASK_PREFIX)) {
             PlaneRow(task.taskId)
@@ -89,7 +94,7 @@ internal fun InAppTaskStack(task: WorkspaceTaskUi) {
             label = "In-app task glass",
         ) { shape ->
             when (shape) {
-                0 -> moment?.let { OverlayOwnerCard(it) }
+                0 -> moment?.let { OverlayOwnerCard(it, statusLabel = homeStatus?.chipLabel) }
                 2 -> {
                     val snapshot = TaskPresentationProjector.project(task)
                     WorkIsland(
@@ -108,11 +113,18 @@ internal fun InAppTaskStack(task: WorkspaceTaskUi) {
                     val live by com.cyclone.mobile.mind.mission.MindMissions.live.collectAsState()
                     val diversion = live?.takeIf { task.taskId == "mission-${it.id}" }
                         ?.let(com.cyclone.mobile.ui.overlay.PlanDiversion::of)
-                    OverlayWorkCard(task, diversion) { folded = true }
+                    OverlayWorkCard(task, diversion, statusLabel = homeStatus?.chipLabel) { folded = true }
                 }
             }
         }
     }
+}
+
+/** Home uses its original layout. A necessary status replaces an existing chip, never a new row. */
+@Composable
+internal fun HomeCurrentTaskCard(task: WorkspaceTaskUi) {
+    com.cyclone.mobile.ui.overlay.glass.FollowPhoneLight()
+    InAppTaskStack(task, homePresentation = true)
 }
 
 /** The grabber colour of a glass sheet: the working card's grabber. */
@@ -129,11 +141,12 @@ internal fun InAppGlassSheet(
     content: @Composable () -> Unit,
 ) {
     val radius = OverlayStackGeometry.CARD_RADIUS_DP.dp
-    Box(modifier.fillMaxWidth().tiltGlass(radius, palette = LocalGlassPalette.current).clip(RoundedCornerShape(radius))) {
+    val inset = 14.dp
+    Box(modifier.fillMaxWidth().tiltGlass(radius, palette = LocalGlassPalette.current).clip(ContinuousRoundedRectangle(radius))) {
         TiltGlassTheme {
-            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = inset, end = inset, bottom = inset)) {
                 handle()
-                Box(Modifier.fillMaxWidth().background(Color(0x4D04181D), RoundedCornerShape(22.dp)).padding(12.dp)) {
+                Box(Modifier.fillMaxWidth().background(Color(0x4D04181D), ContinuousRoundedRectangle(cycloneInsetRadius(radius, inset))).padding(12.dp)) {
                     content()
                 }
             }
@@ -182,7 +195,7 @@ internal fun GlassComposerBar(
     val veil = if (askBackdrop != null) com.cyclone.mobile.ui.v32.ask.AskGlass.Veil else Color(0x4D04181D)
     Box(modifier.fillMaxWidth().heightIn(min = 66.dp).then(material)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 66.dp).clip(RoundedCornerShape(33.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = 66.dp).clip(ContinuousRoundedRectangle(33.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -191,7 +204,7 @@ internal fun GlassComposerBar(
                 value = text,
                 onValueChange = onTextChanged,
                 modifier = Modifier.weight(1f).heightIn(min = 46.dp, max = 104.dp)
-                    .clip(RoundedCornerShape(23.dp)).background(veil)
+                    .clip(ContinuousRoundedRectangle(23.dp)).background(veil)
                     .padding(horizontal = 18.dp, vertical = 12.dp)
                     .semantics { contentDescription = fieldDescription },
                 maxLines = maxLines,
@@ -216,7 +229,7 @@ internal fun GlassComposerBar(
             }
             onExpand?.let { expand ->
                 GlassRoundButton("Expand chat", expand, size = 36.dp) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, null, Modifier.size(20.dp), tint = SignatureInk)
+                    Icon(CycloneIcons.KeyboardArrowUp, null, Modifier.size(20.dp), tint = SignatureInk)
                 }
             }
         }

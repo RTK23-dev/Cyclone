@@ -1,3 +1,4 @@
+import { iconSlot, identitySlot, paintLabeledIcon, type IconName } from "../ui/icons.js";
 /**
  * A table inside a page (plan 43, T1): the owner's own database, shown through its saved views. The gateway keeps the
  * rows and computes every view (filters, sorts, board groups); this component draws them and edits cells, properties
@@ -9,7 +10,7 @@ import { GatewayError } from "../services/gateway.js";
 import type { Block } from "../services/pages.js";
 import { parseBlock } from "../services/pages.js";
 import {
-  COMPUTED, GROUPABLE, LAYOUTS, LAYOUT_ICON, LAYOUT_LABEL, OPS_FOR, OP_LABEL, PROP_TYPES, ROLLUP_FNS, ROLLUP_LABEL, SYSTEM_TARGETS, TYPE_ICON, TYPE_LABEL,
+  COMPUTED, GROUPABLE, LAYOUTS, LAYOUT_LABEL, OPS_FOR, OP_LABEL, PROP_TYPES, ROLLUP_FNS, ROLLUP_LABEL, SYSTEM_TARGETS, TYPE_LABEL,
   addDays, calendarDays, cellText, daysBetween, defaultFilter, formatDate, effectiveType, linkLabels, nextColor, optionOf, parseInput, rowsOfGroup, spanOf, tablesApi,
   titleProp, valueForGroup, visibleProps, type Links, type RollupFn,
   type Cell, type DateValue, type Filter, type Group, type HistoryEntry, type PropType, type RowsResult, type Sort, type Table, type TableLayout,
@@ -79,7 +80,8 @@ export function renderCell(prop: TableProp, value: Cell, links: Links = {}, open
       }
       break;
     case "checkbox":
-      box.textContent = value ? "☑" : "☐";
+      box.append(iconSlot("span", "", value ? "squareCheck" : "square"));
+      box.setAttribute("aria-label", value ? "Checked" : "Unchecked");
       break;
     case "button": {
       const run = value as ButtonCell;
@@ -258,7 +260,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       if (!tables.length) existing.append(el("p", "tb-empty", "No tables yet."));
       for (const t of tables) {
         const b = btn("", "tb-chooser-row");
-        b.append(el("span", "", `${t.icon} ${t.title}`), el("span", "tb-muted", ` · ${t.rows} ${t.rows === 1 ? "row" : "rows"}`));
+        b.append(identitySlot("span", "pack-leading", t.icon, "table"), el("span", "", t.title), el("span", "tb-muted", ` · ${t.rows} ${t.rows === 1 ? "row" : "rows"}`));
         b.addEventListener("click", () => {
           commitBlock({ ...block, tableId: t.id, viewId: null });
           void load();
@@ -277,7 +279,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
     const current = view();
     if (!current) return;
     const head = el("div", "tb-head");
-    const icon = el("span", "tb-icon", table.icon);
+    const icon = identitySlot("span", "tb-icon", table.icon, "table");
     const title = el("input", "tb-title");
     title.value = table.title;
     title.setAttribute("aria-label", "Table name");
@@ -302,7 +304,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
     const tabs = el("div", "tb-tabs");
     tabs.setAttribute("role", "tablist");
     for (const v of table!.views) {
-      const tab = btn(`${LAYOUT_ICON[v.layout]} ${v.name}`, `tb-tab${v.id === current.id ? " active" : ""}`);
+      const tab = iconButton(LAYOUT_ICONS[v.layout], v.name, `tb-tab${v.id === current.id ? " active" : ""}`);
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-selected", String(v.id === current.id));
       tab.addEventListener("click", () => {
@@ -322,7 +324,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       const box = el("div", "tb-menu");
       box.append(el("div", "tb-menu-title", "New view"));
       for (const layout of LAYOUTS) {
-        const b = btn(`${LAYOUT_ICON[layout]} ${LAYOUT_LABEL[layout]}`, "tb-menu-row");
+        const b = iconButton(LAYOUT_ICONS[layout], LAYOUT_LABEL[layout], "tb-menu-row");
         b.addEventListener("click", async () => {
           closePopover();
           const out = await act(() => tablesApi.addView(ctx.client, block.tableId, { name: LAYOUT_LABEL[layout], layout }));
@@ -385,7 +387,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       if (width) th.style.width = `${width}px`;
       const anchor = el("span", "tb-anchor");
       const b = btn("", "tb-th-button tb-pop-anchor");
-      b.append(el("span", "tb-type-icon", TYPE_ICON[p.type]), el("span", "tb-th-name", p.name));
+      b.append(iconSlot("span", "tb-type-icon", TYPE_ICONS[p.type]), el("span", "tb-th-name", p.name));
       if (p.config.personal) b.append(el("span", "tb-personal", "personal"));
       b.addEventListener("click", () => openPropMenu(b, p, current));
       anchor.append(b);
@@ -577,7 +579,9 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
     const listBox = el("div", "tb-choice-list");
     let seq = 0;
     const drawPicked = () => setChildren(picked, ...chosen.map((id) => {
-      const c = btn(`${labels[id] ?? "Removed"} ✕`, "tb-link-chip", `Unlink ${labels[id] ?? ""}`);
+      const c = btn(labels[id] ?? "Removed", "tb-link-chip", `Unlink ${labels[id] ?? ""}`);
+      c.replaceChildren(el("span", "", labels[id] ?? "Removed"), iconSlot("span", "pack-trailing", "close"));
+      c.setAttribute("aria-label", `Unlink ${labels[id] ?? ""}`);
       c.addEventListener("click", () => { chosen = chosen.filter((x) => x !== id); drawPicked(); void search(); });
       return c;
     }));
@@ -589,7 +593,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
         const rows = items.slice(0, 50).map((item) => {
           const b = btn("", `tb-choice${chosen.includes(item.id) ? " active" : ""}`);
           b.append(el("span", "", item.label));
-          if (chosen.includes(item.id)) b.append(el("span", "tb-check", "✓"));
+          if (chosen.includes(item.id)) b.append(iconSlot("span", "tb-check", "check"));
           b.addEventListener("click", () => {
             labels[item.id] = item.label;
             chosen = chosen.includes(item.id) ? chosen.filter((x) => x !== item.id) : [...chosen, item.id];
@@ -637,7 +641,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       for (const option of options) {
         const b = btn("", `tb-choice${chosen.includes(option.id) ? " active" : ""}`);
         b.append(prop.type === "status" ? statusChip(option) : chip(option));
-        if (chosen.includes(option.id)) b.append(el("span", "tb-check", "✓"));
+        if (chosen.includes(option.id)) b.append(iconSlot("span", "tb-check", "check"));
         b.addEventListener("click", () => {
           if (!multi) return commit(chosen[0] === option.id ? null : option.id);
           chosen = chosen.includes(option.id) ? chosen.filter((c) => c !== option.id) : [...chosen, option.id];
@@ -743,7 +747,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
           const v = row.cells[p.id];
           if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length) || v === false) continue;
           // A check on its own says nothing on a card: name what is checked.
-          meta.append(p.type === "checkbox" ? el("span", "tb-value", `☑ ${p.name}`) : renderCell(p, v, result!.links, (tableId, id) => void openPeek(id, tableId)));
+          meta.append(p.type === "checkbox" ? iconText("squareCheck", p.name, "tb-value") : renderCell(p, v, result!.links, (tableId, id) => void openPeek(id, tableId)));
         }
         card.append(meta);
         card.addEventListener("click", () => void openPeek(row.id));
@@ -919,7 +923,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       for (const p of shown) {
         const v = row.cells[p.id];
         if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length) || v === false) continue;
-        meta.append(p.type === "checkbox" ? el("span", "tb-value", `☑ ${p.name}`) : renderCell(p, v, result!.links, (t, id) => void openPeek(id, t)));
+        meta.append(p.type === "checkbox" ? iconText("squareCheck", p.name, "tb-value") : renderCell(p, v, result!.links, (t, id) => void openPeek(id, t)));
       }
       card.append(meta);
       card.addEventListener("click", () => void openPeek(row.id));
@@ -946,7 +950,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       for (const p of shown) {
         const v = row.cells[p.id];
         if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length) || v === false) continue;
-        meta.append(p.type === "checkbox" ? el("span", "tb-value", `☑ ${p.name}`) : renderCell(p, v, result!.links));
+        meta.append(p.type === "checkbox" ? iconText("squareCheck", p.name, "tb-value") : renderCell(p, v, result!.links));
       }
       line.append(meta);
       line.addEventListener("click", () => void openPeek(row.id));
@@ -966,7 +970,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
     const dated = table!.properties.filter((p) => p.type === "date" || p.type === "created_time" || p.type === "edited_time");
     if (!dated.length) box.append(el("p", "tb-empty", "Add a date property first."));
     for (const p of dated) {
-      const b = btn(`${TYPE_ICON[p.type]} ${p.name}${current.config.dateProp === p.id ? "  ✓" : ""}`, "tb-menu-row");
+      const b = iconButton(TYPE_ICONS[p.type], p.name, "tb-menu-row", current.config.dateProp === p.id);
       b.addEventListener("click", () => { closePopover(); void saveView(current, { dateProp: p.id }); });
       box.append(b);
     }
@@ -1007,7 +1011,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
     });
     box.append(name);
     for (const layout of LAYOUTS) {
-      const b = btn(`${LAYOUT_ICON[layout]} ${LAYOUT_LABEL[layout]}${current.layout === layout ? "  ✓" : ""}`, "tb-menu-row");
+      const b = iconButton(LAYOUT_ICONS[layout], LAYOUT_LABEL[layout], "tb-menu-row", current.layout === layout);
       b.addEventListener("click", () => {
         closePopover();
         if (layout !== current.layout) void saveView(current, {}, { layout });
@@ -1080,7 +1084,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
         op.addEventListener("change", () => { filters[i] = { ...filters[i], op: String(op.value) }; drawBox(); });
         line.append(op);
         if (f.op !== "empty" && f.op !== "not_empty") line.append(filterValue(prop, f, (value) => { filters[i] = { ...filters[i], value }; }));
-        const remove = btn("✕", "tb-ghost tb-small", "Remove this filter");
+        const remove = closeControl("tb-ghost tb-small", "Remove this filter");
         remove.addEventListener("click", () => { filters = filters.filter((_, j) => j !== i); drawBox(); });
         line.append(remove);
         rows.push(line);
@@ -1185,7 +1189,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
         }
         dir.value = s.direction;
         dir.addEventListener("change", () => { sorts[i] = { ...sorts[i], direction: dir.value === "desc" ? "desc" : "asc" }; });
-        const remove = btn("✕", "tb-ghost tb-small", "Remove this sort");
+        const remove = closeControl("tb-ghost tb-small", "Remove this sort");
         remove.addEventListener("click", () => { sorts = sorts.filter((_, j) => j !== i); drawBox(); });
         line.append(dir, remove);
         rows.push(line);
@@ -1214,7 +1218,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
     const options = table!.properties.filter((p) => GROUPABLE.includes(p.type));
     if (!options.length) box.append(el("p", "tb-empty", "Add a select, status or checkbox property first."));
     for (const p of options) {
-      const b = btn(`${TYPE_ICON[p.type]} ${p.name}${current.config.groupBy === p.id ? "  ✓" : ""}`, "tb-menu-row");
+      const b = iconButton(TYPE_ICONS[p.type], p.name, "tb-menu-row", current.config.groupBy === p.id);
       b.addEventListener("click", () => { closePopover(); void saveView(current, { groupBy: p.id }); });
       box.append(b);
     }
@@ -1235,7 +1239,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
         current = { ...current, config: { ...current.config, hidden } };
         void saveView(current, { hidden });
       });
-      label.append(toggle, el("span", "", `${TYPE_ICON[p.type]} ${p.name}`));
+      label.append(toggle, iconText(TYPE_ICONS[p.type], p.name, ""));
       box.append(label);
     }
     openPopover(anchor, box);
@@ -1284,7 +1288,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
     box.append(el("div", "tb-menu-title", "New property"), name);
     for (const type of PROP_TYPES) {
       if (type === "title") continue;
-      const b = btn(`${TYPE_ICON[type]}  ${TYPE_LABEL[type]}`, "tb-menu-row");
+      const b = iconButton(TYPE_ICONS[type], TYPE_LABEL[type], "tb-menu-row");
       b.addEventListener("click", () => {
         const label = String(name.value ?? "").trim() || TYPE_LABEL[type];
         if (LINKED.includes(type)) {
@@ -1331,7 +1335,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       target.setAttribute("aria-label", "Link to");
       const tables = await tablesApi.list(ctx.client).catch(() => []);
       for (const t of tables) {
-        const o = el("option", "", `${t.icon} ${t.title}${t.id === block.tableId ? " (this table)" : ""}`);
+        const o = el("option", "", `${t.title}${t.id === block.tableId ? " (this table)" : ""}`);
         o.value = t.id;
         target.append(o);
       }
@@ -1378,7 +1382,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
         const options: Array<[string, string]> = [];
         if (target.startsWith("tb_")) {
           const t = await tablesApi.get(ctx.client, target).catch(() => null);
-          for (const p of t?.properties ?? []) options.push([p.id, `${TYPE_ICON[p.type]} ${p.name}`]);
+          for (const p of t?.properties ?? []) options.push([p.id, p.name]);
         }
         setChildren(over, ...options.map(([id, text]) => { const o = el("option", "", text); o.value = id; return o; }));
         if (existing?.config.property) over.value = existing.config.property;
@@ -1430,7 +1434,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       type.setAttribute("aria-label", "Property type");
       for (const t of PROP_TYPES) {
         if (t === "title" || LINKED.includes(t)) continue;
-        const o = el("option", "", `${TYPE_ICON[t]} ${TYPE_LABEL[t]}`);
+        const o = el("option", "", TYPE_LABEL[t]);
         o.value = t;
         type.append(o);
       }
@@ -1524,7 +1528,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
         group.addEventListener("change", () => save(options.map((o, j) => (j === i ? { ...o, group: group.value as "todo" | "doing" | "done" } : o))));
         line.append(group);
       }
-      const remove = btn("✕", "tb-ghost tb-small", `Remove ${option.name}`);
+      const remove = closeControl("tb-ghost tb-small", `Remove ${option.name}`);
       remove.addEventListener("click", () => {
         if (!globalThis.confirm?.(`Remove “${option.name}”? Rows that have it lose it.`)) return;
         save(options.filter((_, j) => j !== i));
@@ -1608,7 +1612,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
 
     const drawPanel = () => {
       const top = el("div", "tb-peek-top");
-      const closeButton = btn("✕", "tb-ghost", "Close");
+      const closeButton = closeControl("tb-ghost", "Close");
       closeButton.addEventListener("click", close);
       const undo = btn("Undo last change", "tb-ghost tb-small");
       undo.addEventListener("click", async () => {
@@ -1630,7 +1634,11 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
           peekNotice.textContent = err instanceof Error ? err.message : "Not deleted.";
         }
       });
-      if (tableId !== block.tableId) top.append(el("span", "tb-peek-from", `${peekTable.icon} ${peekTable.title}`));
+      if (tableId !== block.tableId) {
+        const from = el("span", "tb-peek-from");
+        from.append(identitySlot("span", "pack-leading", peekTable.icon, "table"), el("span", "", peekTable.title));
+        top.append(from);
+      }
       top.append(undo, trash, closeButton);
       const titleP = titleProp(peekTable);
       const name = el("input", "tb-peek-title");
@@ -1651,7 +1659,7 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       for (const p of peekTable.properties) {
         if (p.type === "title") continue;
         const line = el("div", "tb-peek-prop");
-        line.append(el("span", "tb-peek-label", `${TYPE_ICON[p.type]}  ${p.name}`));
+        line.append(iconText(TYPE_ICONS[p.type], p.name, "tb-peek-label"));
         const valueBox = el("div", "tb-peek-value");
         const drawValue = () => {
           const value = row.cells[p.id] ?? null;
@@ -1739,4 +1747,35 @@ export function createTableBlock(ctx: GlassContext, initial: TableBlock, change:
       globalThis.document?.removeEventListener?.("mousedown", onDocClick as EventListener);
     },
   };
+}
+
+const LAYOUT_ICONS = {
+  table: "table", board: "board", timeline: "timeline", calendar: "calendar", gallery: "gallery", list: "list",
+} as const;
+
+const TYPE_ICONS = {
+  title: "heading1", text: "text", number: "hash", currency: "currency", percent: "percentage",
+  date: "calendar", select: "down", multi_select: "list", status: "pulse", checkbox: "squareCheck",
+  email: "email", url: "external", phone_number: "phone", created_time: "clock", edited_time: "history",
+  relation: "link", rollup: "rollup", formula: "formula", button: "play",
+} as const;
+
+function iconButton(name: IconName, text: string, cls: string, checked = false): HTMLButtonElement {
+  const b = btn("", cls);
+  paintLabeledIcon(b, name, text, checked ? "check" : undefined);
+  if (checked) b.setAttribute("aria-label", `${text}, selected`);
+  return b;
+}
+
+function iconText(name: IconName, text: string, cls: string): HTMLElement {
+  const label = el("span", cls);
+  paintLabeledIcon(label, name, text);
+  return label;
+}
+
+function closeControl(cls: string, label: string): HTMLButtonElement {
+  const b = btn("", cls, label);
+  b.append(iconSlot("span", "", "close"));
+  b.setAttribute("aria-label", label);
+  return b;
 }

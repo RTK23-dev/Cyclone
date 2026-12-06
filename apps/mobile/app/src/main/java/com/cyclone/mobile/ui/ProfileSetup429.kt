@@ -24,16 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -399,7 +389,7 @@ private fun ProfileSetupTopBar(step: Int?, onBack: () -> Unit, onClose: () -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AskRoundChip("Back", onBack, shineOffset = 0.1f) {
-            Icon(Icons.Rounded.ArrowBack, "Back", modifier = Modifier.size(21.dp), tint = AskGlass.Ink)
+            Icon(CycloneIcons.ArrowBack, "Back", modifier = Modifier.size(21.dp), tint = AskGlass.Ink)
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (step != null) {
@@ -412,7 +402,7 @@ private fun ProfileSetupTopBar(step: Int?, onBack: () -> Unit, onClose: () -> Un
             }
         }
         AskRoundChip("Close", onClose, shineOffset = 0.2f) {
-            Icon(Icons.Rounded.Close, null, modifier = Modifier.size(21.dp), tint = AskGlass.Ink)
+            Icon(CycloneIcons.Close, null, modifier = Modifier.size(21.dp), tint = AskGlass.Ink)
         }
     }
 }
@@ -486,7 +476,7 @@ private fun ChooseAppsStep(
         ) {
             item { StepHeader("Choose apps", "Each one starts fresh here.") }
             item { Spacer(Modifier.height(16.dp)) }
-            item { ProfileTextField(query, onQuery, "Search apps", leading = Icons.Rounded.Search) }
+            item { ProfileTextField(query, onQuery, "Search apps", leading = CycloneIcons.Search) }
             item { Spacer(Modifier.height(14.dp)) }
             if (essentials.isNotEmpty() && query.isBlank()) {
                 item {
@@ -495,7 +485,7 @@ private fun ChooseAppsStep(
                             "Essentials",
                             null,
                             subtitle = "Always included",
-                            leading = { ProfileIconTile(Icons.Rounded.Check, Color(0xFF30B85A)) },
+                            leading = { ProfileIconTile(CycloneIcons.Check, Color(0xFF30B85A)) },
                             trailing = { ProfileAppStack(essentials.map { it.packageName }) },
                         )
                     }
@@ -679,7 +669,7 @@ private fun ReadyProfileStep(
                                 .clickable(role = Role.Button) { onRenaming(true) }
                                 .semantics { contentDescription = "Rename" },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp), tint = AskGlass.Ink) }
+                        ) { Icon(CycloneIcons.Edit, null, Modifier.size(18.dp), tint = AskGlass.Ink) }
                     }
                     ProfileStatus(if (ready) "Ready" else "Setting up", if (ready) AskGlass.Done else AskGlass.Waiting)
                 }
@@ -688,7 +678,7 @@ private fun ReadyProfileStep(
 
         item {
             ProfileButton("Switch to $profileName", onOpenProfile, Modifier.fillMaxWidth(), style = ProfileButtonStyle.PRIMARY,
-                icon = Icons.Rounded.SwapHoriz, enabled = ready)
+                icon = CycloneIcons.SwapHoriz, enabled = ready)
         }
 
         val packages = if (workspaces.isNotEmpty()) workspaces.map { it.appPackage } else packageNames.sorted()
@@ -703,11 +693,11 @@ private fun ReadyProfileStep(
 
         item {
             ProfileGroup(shineOffset = 0.6f) {
-                ProfileRow("Edit apps", onManageApps, leading = { ProfileIconTile(Icons.Rounded.Apps, Color(0xFF5E5CE6)) })
+                ProfileRow("Edit apps", onManageApps, leading = { ProfileIconTile(CycloneIcons.Apps, Color(0xFF5E5CE6)) })
                 ProfileRowDivider()
-                ProfileRow("New profile", onAddProfile, leading = { ProfileIconTile(Icons.Rounded.Add, Color(0xFF3E7BFA)) })
+                ProfileRow("New profile", onAddProfile, leading = { ProfileIconTile(CycloneIcons.Add, Color(0xFF3E7BFA)) })
                 ProfileRowDivider()
-                ProfileRow("Back to Main", onReturnMain, leading = { ProfileIconTile(Icons.Rounded.Home, Color(0xFF30B85A)) })
+                ProfileRow("Back to Main", onReturnMain, leading = { ProfileIconTile(CycloneIcons.Home, Color(0xFF30B85A)) })
             }
         }
     }

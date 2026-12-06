@@ -97,7 +97,7 @@ class CycloneConversationSystem472Test {
         assertTrue(composer.contains("filesLabel: String = \"Files\""))
         assertTrue(composer.contains("\"Photos\""))
         assertFalse(composer.contains("\"Files & photos\""))
-        assertTrue(overlayComposer.contains("OverlayAppleToolTile(Icons.Rounded.PhotoLibrary, \"Photos\""))
-        assertTrue(overlayComposer.contains("OverlayAppleMenuRow(Icons.Rounded.AttachFile, \"Files\""))
+        assertTrue(overlayComposer.contains("OverlayAppleToolTile(CycloneIcons.PhotoLibrary, \"Photos\""))
+        assertTrue(overlayComposer.contains("OverlayAppleMenuRow(CycloneIcons.AttachFile, \"Files\""))
     }
 }

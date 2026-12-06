@@ -59,7 +59,7 @@ test("watching uses the full-rate focus stream without taking control from Cyclo
   assert.equal(renderers[0].input.streamUrl, "ws://127.0.0.1:8765/v1/devices/d1/video?profile=focus");
   assert.deepEqual(renderers[0].input.streamProtocols, ["cyclone-v1", "cyclone-token.tok"]);
   assert.deepEqual(controls(), []);
-  assert.match(page.element.textContent, /Cyclone has control/);
+  assert.match(page.element.textContent, /PC control not active/);
   assert.equal(page.element.querySelector(".live-view").classList.contains("interactive"), true);
   page.destroy();
   assert.equal(renderers[0].stopped, true);
@@ -130,7 +130,7 @@ test("a locked phone is explained and never stolen", async () => {
   page.element.querySelector(".phone-controls .btn").click();
   await flush();
   assert.match(page.element.querySelector(".control-note").textContent, /locked/);
-  assert.match(page.element.textContent, /Cyclone has control/);
+  assert.match(page.element.textContent, /PC control not active/);
   page.destroy();
 });
 
@@ -155,8 +155,8 @@ test("Ask sends the sentence unchanged and mirrors the phone's run", async () =>
   await flush();
   assert.match(page.element.querySelector(".ask-hud").textContent, /Opened Louella's conversation/);
   const runLink = page.element.querySelector(".ask-runs-link");
-  assert.equal(runLink.textContent, "Open this run", "a finished Ask links to its own run");
-  assert.equal(runLink.href ?? runLink.getAttribute("href"), "#/runs/ai-run-9");
+  assert.equal(runLink.textContent, "Browse runs on this phone", "the phone does not supply an authoritative Runs ID");
+  assert.equal(runLink.href ?? runLink.getAttribute("href"), "#/runs");
   assert.equal(timers.length, 0, "polling stops when the run is done");
   page.destroy();
 });
@@ -223,7 +223,7 @@ test("live view follows portrait and landscape frame dimensions", async () => {
   page.destroy();
 });
 
-test("You are here: the app, version and room on the phone now, with a way to the map", async () => {
+test("You are here: app and room in the viewing stage, without build metadata", async () => {
   installMiniDom();
   const here = { placeId: "package:com.google.android.gm", roomId: "screen:list:aaaaaaaaaaaaaaaa", appVersion: "2026.09.14", observedAt: 5 };
   const fake = phone();
@@ -245,10 +245,50 @@ test("You are here: the app, version and room on the phone now, with a way to th
   const card = page.element.querySelector(".here-card");
   assert.equal(card.hidden, false);
   assert.match(card.textContent, /Gmail/);
-  assert.match(card.textContent, /version 2026\.09\.14/);
+  assert.doesNotMatch(card.textContent, /2026\.09\.14/);
+  assert.ok(page.element.querySelector(".phone-stage .phone-location"));
   assert.match(card.textContent, /List screen · aaaa/);
   card.querySelector(".btn").click();
   assert.deepEqual(navigated.at(-1), { name: "app", placeId: here.placeId, tab: "map", route: [here.roomId] });
+  page.destroy();
+});
+
+test("the unchanged location reappears after a temporary read failure", async () => {
+  installMiniDom();
+  const initial = { placeId: "package:example.notes", roomId: "screen:list:aaaaaaaaaaaaaaaa" };
+  const fake = phone();
+  let reads = 0;
+  let poll;
+  const gateway = fakeGateway({
+    "GET /v1/devices/d1/atlas/here": () => {
+      reads++;
+      return reads === 2 ? json({ detail: { code: "UNAVAILABLE", message: "Synthetic read failure" } }, 503) : initial;
+    },
+  });
+  const fetch = (input, init) => (String(input).includes("/atlas/here") ? gateway.fetch(input, init) : fake.gateway.fetch(input, init));
+  const client = new GatewayClient({ token: "tok", fetch });
+  const devices = [parseDevice(READY_DEVICE)];
+  const ctx = { client, version: "x", devices, device: devices[0], devicesError: null, navigate() {}, selectDevice() {}, refreshDevices: async () => {} };
+  const page = createPhonePage(ctx, {
+    origin: "http://127.0.0.1:8765",
+    fetch,
+    rendererFactory: () => ({ start() {}, stop() {} }),
+    askTimer: { setTimer() {}, clearTimer() {} },
+    hereTimer: { setInterval: (fn) => { poll = fn; return 1; }, clearInterval() {} },
+  });
+  await flush();
+  const card = page.element.querySelector(".here-card");
+  const map = card.querySelector(".btn");
+  assert.equal(card.hidden, false);
+  poll();
+  await flush();
+  assert.equal(card.hidden, true);
+  poll();
+  await flush();
+  assert.equal(reads, 3);
+  assert.equal(card.hidden, false);
+  assert.equal(card.querySelector(".btn"), map);
+  assert.equal(fake.gateway.calls.filter((c) => c.path.endsWith("/control")).length, 0);
   page.destroy();
 });
 
@@ -288,7 +328,7 @@ test("recent sentences fill the Ask box without sending", async () => {
   page.destroy();
 });
 
-test("while an Ask is working, Glass links to its live run", async () => {
+test("while an Ask is working, Glass does not guess a linked trace", async () => {
   const fake = phone();
   const { page } = open(fake);
   await flush();
@@ -298,8 +338,8 @@ test("while an Ask is working, Glass links to its live run", async () => {
   await flush();
   await flush();
   const live = page.element.querySelector(".ask-runs-link");
-  assert.equal(live.textContent, "Watch it step by step");
-  assert.equal(live.href ?? live.getAttribute("href"), "#/runs/ai-run-live");
+  assert.equal(live.textContent, "Browse runs on this phone");
+  assert.equal(live.href ?? live.getAttribute("href"), "#/runs");
   page.destroy();
 });
 
@@ -369,5 +409,60 @@ test("Keep background work on asks the gateway's fixed step and shows its answer
   assert.ok(call);
   assert.deepEqual(call.body, {});
   assert.match(page.element.querySelector(".background-card").textContent, /Start on boot/);
+  page.destroy();
+});
+
+test("the Phone Ask plus opens an initially inert tools tray without making a request", async () => {
+  const fake = phone();
+  const { page } = open(fake);
+  await flush();
+  const plus = page.element.querySelector(".cyclone-compose-toggle");
+  const tray = page.element.querySelector(".cyclone-compose-tray");
+  assert.equal(plus.getAttribute("aria-expanded"), "false");
+  assert.equal(tray.inert, true);
+  plus.click();
+  assert.equal(plus.getAttribute("aria-expanded"), "true");
+  assert.equal(tray.inert, false);
+  assert.equal(fake.gateway.calls.filter((c) => c.path.endsWith("/ask/start")).length, 0);
+  plus.click();
+  assert.equal(tray.inert, true);
+  page.destroy();
+});
+
+test("viewing controls sit with the viewport, while Ask and optional utilities stay separate", async () => {
+  const fake = phone();
+  const { page } = open(fake);
+  await flush();
+  const viewport = page.element.querySelector(".phone-stage .phone-viewport-stage .live-view");
+  assert.ok(viewport);
+  assert.ok(page.element.querySelector(".phone-stage .phone-controls-dock .phone-keys"));
+  assert.equal(page.element.querySelector(".phone-stage .ask-panel"), null);
+  assert.ok(page.element.querySelector(".phone-side .ask-panel"));
+  assert.ok(page.element.querySelector(".phone-utilities .share-box"));
+  assert.equal(fake.gateway.calls.filter((call) => /\/share\/request|\/ask\/start/.test(call.path)).length, 0);
+  page.destroy();
+});
+
+test("Ask skips unrelated and ambiguous runs instead of guessing its result", async () => {
+  const fake = phone();
+  const { page, timers } = open(fake);
+  await flush();
+  const goal = "Read the sample";
+  page.element.querySelector(".ask-input").value = goal;
+  page.element.querySelector(".ask-form").dispatchEvent({ type: "submit" });
+  await flush();
+  const now = Date.now() + 10;
+  fake.state.runs = [
+    { runId: "fx-unrelated", goal: "Look at another item", model: "m", status: "completed", startedAt: now + 2 },
+    { runId: "fx-one", goal, model: "m", status: "completed", startedAt: now + 1 },
+    { runId: "fx-two", goal, model: "m", status: "completed", startedAt: now },
+  ];
+  fake.state.ask = { ...fake.state.ask, state: "done", outcomeCopy: "Read a sample.", milestones: [] };
+  for (const fn of timers.splice(0)) fn();
+  await flush();
+  await flush();
+  const result = page.element.querySelector(".ask-runs-link");
+  assert.equal(result.href ?? result.getAttribute("href"), "#/runs");
+  assert.match(result.textContent, /Browse runs/);
   page.destroy();
 });

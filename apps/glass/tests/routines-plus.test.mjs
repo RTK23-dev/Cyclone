@@ -105,7 +105,8 @@ test("identical approvals get Approve all, which asks first and answers each by 
   assert.equal(all.length, 1, "only the two sends form a group; the payment stands alone");
   all[0].click();
   assert.equal(batches.length, 0, "the first press asks");
-  buttons(page, "Yes, approve these 2")[0].click();
+  assert.match(page.element.textContent, /Read each one above first/);
+  buttons(page, "Yes, approve these 2 as shown above")[0].click();
   await flush();
   assert.deepEqual(batches, [{ ids: ["apv_1", "apv_2"], action: "approve" }]);
   assert.match(page.element.textContent, /How long approvals wait/);

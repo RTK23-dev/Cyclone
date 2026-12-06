@@ -4,7 +4,7 @@
  * (`apps.list`), the runs (`runs.list`) and the mapping job (`mapping.status`); Glass only groups and links.
  */
 import type { GlassContext } from "../app.js";
-import { routeHref, type Route } from "../core/router.js";
+import { APPS_QUERY_LIMIT, routeHref, type AppsFilter, type AppsSort, type Route } from "../core/router.js";
 import {
   catalogStats,
   currentShare,
@@ -33,8 +33,8 @@ import { createAppPage } from "./appPage.js";
 import { deviceGate } from "./deviceGate.js";
 import type { GlassPage } from "./page.js";
 
-type FleetFilter = "all" | AppKnowledge | "web" | "failing";
-type FleetSort = "activity" | "least" | "name";
+type FleetFilter = AppsFilter;
+type FleetSort = AppsSort;
 
 const FILTERS: Array<{ id: FleetFilter; label: string }> = [
   { id: "all", label: "All" },
@@ -59,6 +59,45 @@ interface FleetFacts {
   skills: Map<string, { count: number; recheck: number }>;
 }
 
+const CATALOG_RETURN = "cycloneAppsReturn";
+
+interface CatalogReturn {
+  hash: string;
+  deviceId: string;
+  placeId: string;
+  offset: number;
+}
+
+function takeCatalogReturn(deviceId: string): CatalogReturn | null {
+  try {
+    const history = globalThis.history;
+    const state = history?.state as Record<string, unknown> | null | undefined;
+    const saved = state?.[CATALOG_RETURN] as Partial<CatalogReturn> | undefined;
+    if (!saved || saved.hash !== globalThis.location?.hash) return null;
+    const next = { ...state };
+    delete next[CATALOG_RETURN];
+    history.replaceState(next, "");
+    return saved.deviceId === deviceId && typeof saved.placeId === "string" && Number.isFinite(saved.offset)
+      ? saved as CatalogReturn : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberCatalogReturn(deviceId: string, placeId: string, row: HTMLAnchorElement): void {
+  try {
+    const history = globalThis.history;
+    const hash = globalThis.location?.hash;
+    if (!history || !hash) return;
+    history.replaceState({
+      ...history.state,
+      [CATALOG_RETURN]: { hash, deviceId, placeId, offset: row.getBoundingClientRect().top },
+    }, "");
+  } catch {
+    // Navigation must still work when history is not writable.
+  }
+}
+
 export function createAppsPage(ctx: GlassContext, route: Route): GlassPage {
   if (route.name === "app") return createAppPage(ctx, route);
 
@@ -72,42 +111,104 @@ export function createAppsPage(ctx: GlassContext, route: Route): GlassPage {
     return { element, destroy() {} };
   }
   const deviceId = ctx.device.id;
+  let returnTo = takeCatalogReturn(deviceId);
+  let runFactsPending = true;
+  let runFactsUnavailable = false;
+  element.addEventListener("focusin", () => {
+    if (runFactsPending) returnTo = null;
+  });
 
   let catalog: AppCatalog | null = null;
   /** Latest run per app (phones from alpha.11 record which apps a run entered) and the app being mapped. Optional. */
   const facts: FleetFacts = { lastRuns: new Map(), mappingPlaceId: null, skills: new Map() };
-  let filter: FleetFilter = "all";
-  let sort: FleetSort = "activity";
-  let query = "";
+  const restored = route.name === "apps" ? route : null;
+  let filter: FleetFilter = restored?.filter ?? "all";
+  let sort: FleetSort = restored?.sort ?? "activity";
+  let query = restored?.query ?? "";
   let controller: AbortController | null = null;
 
+  const saveCatalog = (): void => ctx.replaceAppsCatalog?.({ name: "apps", filter, sort, query });
   const stats = el("div", "stats");
-  const filters = segmented(FILTERS, filter, (id) => {
+  const quickIds: FleetFilter[] = ["all", "attention"];
+  const setFilter = (id: FleetFilter): void => {
     filter = id;
+    syncFilters();
+    saveCatalog();
     render();
-  });
+  };
+  const filters = segmented(FILTERS.filter((item) => quickIds.includes(item.id)), filter, setFilter);
+  filters.element.setAttribute("aria-label", "Quick filters");
+  const alternate = segmented(FILTERS.filter((item) => !quickIds.includes(item.id)), filter, setFilter);
+  alternate.element.setAttribute("aria-label", "More app filters");
   const sorter = segmented(SORTS, sort, (id) => {
     sort = id;
     sorter.set(sort);
+    syncFilters();
+    saveCatalog();
     render();
   });
   sorter.element.classList.add("fleet-sort");
+  sorter.element.setAttribute("aria-label", "Sort apps");
+  const advanced = el("details", "v4-app-filter-tools");
+  const more = el("summary", "v3-disclosure-label");
+  const extra = el("div", "v4-app-filter-extra");
+  extra.append(alternate.element, sorter.element);
+  advanced.append(more, extra);
+  const syncFilters = (counts?: Partial<Record<FleetFilter, number>>): void => {
+    filters.set(filter, counts);
+    alternate.set(filter, counts);
+    const selected = !quickIds.includes(filter) ? FILTERS.find((item) => item.id === filter)?.label : "";
+    const sorting = sort !== "activity" ? SORTS.find((item) => item.id === sort)?.label : "";
+    more.textContent = [selected && `Filter: ${selected}`, sorting && `Sort: ${sorting}`].filter(Boolean).join(" · ") || "More filters and sort";
+  };
+  syncFilters();
   const toolbar = el("div", "toolbar fleet-toolbar");
-  toolbar.append(
-    searchInput("Search apps", (value) => {
-      query = value;
-      render();
-    }),
-    filters.element,
-    sorter.element,
-  );
+  const search = searchInput("Search apps", (value) => {
+    query = value.slice(0, APPS_QUERY_LIMIT).replace(/[\uD800-\uDBFF]$/, "");
+    saveCatalog();
+    render();
+  });
+  const searchField = search.querySelector("input")!;
+  searchField.value = query;
+  searchField.maxLength = APPS_QUERY_LIMIT;
+  toolbar.append(search, filters.element, advanced);
   const body = el("div", "apps-body");
-  element.append(stats, toolbar, body);
+  const inventory = el("section", "app-inventory");
+  inventory.setAttribute("aria-label", "App inventory");
+  inventory.append(toolbar, body);
+  const overview = el("details", "v3-app-overview");
+  overview.append(el("summary", "v3-disclosure-label", "Catalog totals"), stats);
+  element.append(inventory, overview);
 
   const knowledge = (app: PhoneApp): AppKnowledge => knowledgeOf(app, facts.lastRuns.get(app.placeId)?.status === "failed");
 
+  function restoreCatalogPlace(previousFocus?: string): void {
+    const trip = returnTo;
+    const needsRunFacts = filter !== "all" && filter !== "web";
+    if (trip && needsRunFacts && runFactsPending && catalog?.apps.some((app) => app.placeId === trip.placeId)) return;
+    returnTo = null;
+    if (!element.isConnected || (trip && globalThis.location?.hash !== trip.hash)) return;
+    const focused = document.activeElement;
+    // Don't interrupt a deliberate focus change while the catalogue was loading.
+    if (trip && !previousFocus && focused !== document.body && focused !== element.closest("main")) return;
+    const placeId = trip?.placeId ?? previousFocus;
+    if (!placeId) return;
+    const row = [...body.querySelectorAll<HTMLAnchorElement>("a.app-row")].find((link) => link.dataset.placeId === placeId);
+    if (!row) {
+      searchField.focus?.({ preventScroll: false });
+      return;
+    }
+    row.focus?.({ preventScroll: true });
+    if (trip) {
+      const offset = Math.max(0, Math.min(trip.offset, innerHeight - row.getBoundingClientRect().height));
+      window.scrollBy(0, row.getBoundingClientRect().top - offset);
+    }
+  }
+
   const render = (): void => {
     if (!catalog) return;
+    const focused = document.activeElement as HTMLElement | null;
+    const previousFocus = focused && body.contains(focused) && focused.matches("a.app-row") ? focused.dataset.placeId : undefined;
     const all = catalog.apps;
     const s = catalogStats(all);
     const counts: Partial<Record<FleetFilter, number>> = { all: all.length, ready: 0, attention: 0, partial: 0, unmapped: 0 };
@@ -121,7 +222,7 @@ export function createAppsPage(ctx: GlassContext, route: Route): GlassPage {
       statTile("Needs attention", String(counts.attention ?? 0), counts.attention ? "warning" : "neutral"),
       statTile("Places known", String(s.rooms), "accent"),
     );
-    filters.set(filter, counts);
+    syncFilters(counts);
     const matching = filterApps(all, "all", query).filter((app) => {
       switch (filter) {
         case "all":
@@ -135,27 +236,57 @@ export function createAppsPage(ctx: GlassContext, route: Route): GlassPage {
       }
     });
     const visible = sortFleet(matching, sort, facts);
+    if (!visible.length && filter === "failing" && (runFactsPending || runFactsUnavailable)) {
+      setChildren(body, runFactsPending
+        ? loadingState("Checking recent runs…")
+        : emptyState({ icon: "alert", title: "Couldn’t check recent runs" }));
+      restoreCatalogPlace(previousFocus);
+      return;
+    }
     if (!visible.length) {
       setChildren(body, emptyState({ icon: "search", title: all.length ? "No apps match" : "No apps reported", body: all.length ? "Try another filter or search." : "The phone did not report any launchable apps." }));
+      restoreCatalogPlace(previousFocus);
       return;
     }
     const table = el("div", "app-table fleet-table");
     table.setAttribute("role", "list");
-    table.append(tableHeader());
-    for (const app of visible) table.append(appRow(app, knowledge(app), facts));
-    setChildren(body, table, catalog.truncated ? el("p", "muted table-note", "Showing the first 600 apps the phone reported.") : null);
+    const header = tableHeader();
+    header.setAttribute("aria-hidden", "true");
+    table.append(header);
+    for (const app of visible) {
+      const item = el("div", "v4-app-inventory-item");
+      item.setAttribute("role", "listitem");
+      const link = appRow(app, knowledge(app), facts);
+      link.addEventListener("click", (event) => {
+        if (event.detail === 0 && !event.defaultPrevented && !event.metaKey && !event.altKey && !event.shiftKey && !event.ctrlKey) {
+          rememberCatalogReturn(deviceId, app.placeId, link);
+        }
+      });
+      item.append(link);
+      table.append(item);
+    }
+    const freshness = filter === "failing" && runFactsUnavailable
+      ? el("p", "muted v4-app-run-freshness", "Showing last known run status.")
+      : null;
+    freshness?.setAttribute("role", "status");
+    setChildren(body, freshness, table, catalog.truncated ? el("p", "muted table-note", "Showing the first 600 apps the phone reported.") : null);
+    restoreCatalogPlace(previousFocus);
   };
 
   const load = async (): Promise<void> => {
     controller?.abort();
-    controller = new AbortController();
+    const current = new AbortController();
+    controller = current;
+    runFactsPending = true;
     if (!catalog) setChildren(body, loadingState("Asking the phone for its apps…"));
     try {
-      catalog = await loadApps(ctx.client, deviceId, controller.signal);
+      const fresh = await loadApps(ctx.client, deviceId, current.signal);
+      if (current.signal.aborted) return;
+      catalog = fresh;
       render();
-      void loadLastRuns(controller.signal);
-      void loadMapping(controller.signal);
-      void loadSkillCounts(controller.signal);
+      void loadLastRuns(current.signal);
+      void loadMapping(current.signal);
+      void loadSkillCounts(current.signal);
     } catch (error) {
       if ((error as { name?: string })?.name === "AbortError") return;
       catalog = null;
@@ -174,10 +305,17 @@ export function createAppsPage(ctx: GlassContext, route: Route): GlassPage {
           if (!known || known.startedAt < run.startedAt) latest.set(place.placeId, run);
         }
       }
-      facts.lastRuns = latest;
-      if (catalog && !signal.aborted) render();
+      if (!signal.aborted) {
+        facts.lastRuns = latest;
+        runFactsUnavailable = false;
+      }
     } catch {
-      /* Older phones: the Apps page works without run facts. */
+      if (!signal.aborted) runFactsUnavailable = true;
+    } finally {
+      if (!signal.aborted) {
+        runFactsPending = false;
+        if (catalog) render();
+      }
     }
   }
 
@@ -260,7 +398,6 @@ function tableHeader(): HTMLElement {
 function appRow(app: PhoneApp, known: AppKnowledge, facts: FleetFacts): HTMLAnchorElement {
   const row = el("a", `app-row knowledge-${known}`);
   row.href = routeHref({ name: "app", placeId: app.placeId, tab: "map" });
-  row.setAttribute("role", "listitem");
   row.dataset.placeId = app.placeId;
   row.setAttribute("data-mgr-target", `app:${app.placeId}`);
   row.dataset.knowledge = known;
@@ -285,7 +422,7 @@ function appRow(app: PhoneApp, known: AppKnowledge, facts: FleetFacts): HTMLAnch
 
   const go = el("span", "col-go");
   const live = app.placeId === facts.mappingPlaceId;
-  const action = el("span", `fleet-action${known === "unmapped" && !live ? " primary" : ""}`, live ? "Watch" : known === "unmapped" ? "Start mapping" : "Open");
+  const action = el("span", `fleet-action${known === "unmapped" && !live ? " primary" : ""}`, live ? "Watch" : known === "unmapped" ? "Open map" : "Open");
   go.append(action);
 
   const fresh = freshnessOf(app);

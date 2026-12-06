@@ -233,15 +233,19 @@ test("web places show the board but cannot start mapping yet", async () => {
 
 test("a run's route lights up its rooms in order, with the doors between them", async () => {
   const phone = fakePhone({ rooms: [ROOM(1), ROOM(2), ROOM(3)] });
-  const { page } = open(phone, manualTimer(), PLACE, { route: [ROOM(1), ROOM(3)], runId: "ai-run-1" });
+  const { page } = open(phone, manualTimer(), PLACE, { route: [ROOM(1), ROOM(3)], runId: "ai-run-1", runDeviceId: "original:phone" });
   await flush();
   const onRoute = page.element.querySelectorAll(".map-card.on-route");
   assert.equal(onRoute.length, 2);
   assert.deepEqual(onRoute.map((card) => card.querySelector(".route-badge").textContent), ["1", "2"]);
   assert.equal(page.element.querySelectorAll(".map-edge.on-route").length, 1, "only the door ROOM(1) → ROOM(3) is on the route");
   const banner = page.element.querySelector(".route-banner").textContent;
-  assert.match(banner, /2 rooms/);
+  assert.match(banner, /Recorded run route · 2 steps/);
+  assert.doesNotMatch(banner, /2 rooms/);
   assert.match(banner, /Back to the run/);
+  assert.notEqual(READY_DEVICE.deviceId, "original:phone");
+  const backToRun = page.element.querySelectorAll(".route-banner-link").find((node) => node.textContent === "Back to the run");
+  assert.equal(backToRun.href, "#/runs/ai-run-1?device=original%3Aphone");
   page.destroy();
 });
 

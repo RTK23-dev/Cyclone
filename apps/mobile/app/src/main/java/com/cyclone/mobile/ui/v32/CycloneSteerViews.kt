@@ -1,5 +1,8 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,8 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,8 +57,8 @@ fun CycloneAskOptions(
     var reason by remember(options) { mutableStateOf<String?>(null) }
     Column(
         modifier.fillMaxWidth()
-            .then(if (framed) Modifier.clip(RoundedCornerShape(22.dp)).background(surface)
-                .border(1.dp, ink.copy(alpha = .10f), RoundedCornerShape(22.dp)) else Modifier)
+            .then(if (framed) Modifier.clip(ContinuousRoundedRectangle(22.dp)).background(surface)
+                .border(1.dp, ink.copy(alpha = .10f), ContinuousRoundedRectangle(22.dp)) else Modifier)
             .padding(vertical = 6.dp),
     ) {
         options.forEach { option ->
@@ -118,7 +121,7 @@ fun CyclonePlanView(
                     .padding(vertical = 6.dp, horizontal = 4.dp))
             if (showEarlier) {
                 earlier.last().filterNot { it.dropped }.forEach { step ->
-                    Text("${mark(step.status)}  ${step.text}", color = dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    PlanMark(mark(step.status), dim, statusDescription(step.status)) { Text(step.text, color = dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
@@ -128,23 +131,50 @@ fun CyclonePlanView(
 @Composable
 private fun PlanRow(step: MindPlanStep, ink: Color, dim: Color, accent: Color) {
     when {
-        step.dropped -> Text("✕  ${step.text}", color = dim.copy(alpha = .6f), fontSize = 13.sp,
-            textDecoration = TextDecoration.LineThrough, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { contentDescription = "Dropped: ${step.text}" })
-        step.branch -> Column {
-            Text("└→ ${step.text}", color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { contentDescription = "New step: ${step.text}" })
-            step.note?.let { Text("ⓘ $it", color = dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 22.dp)) }
+        step.dropped -> PlanMark(CycloneIcons.Close, dim.copy(alpha = .6f)) {
+            Text(step.text, color = dim.copy(alpha = .6f), fontSize = 13.sp,
+                textDecoration = TextDecoration.LineThrough, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { contentDescription = "Dropped: ${step.text}" })
         }
-        else -> Text("${mark(step.status)}  ${step.text}", color = if (step.status == "done") dim else ink, fontSize = 13.sp,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        step.branch -> Column {
+            PlanMark(CycloneIcons.CornerDownRight, accent) {
+                Text(step.text, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { contentDescription = "New step: ${step.text}" })
+            }
+            step.note?.let {
+                Row(Modifier.padding(start = 22.dp)) {
+                    PlanMark(CycloneIcons.Info, dim) { Text(it, color = dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+        }
+        else -> {
+            val color = if (step.status == "done") dim else ink
+            val spoken = statusDescription(step.status)
+            PlanMark(mark(step.status), color, spoken) {
+                Text(step.text, color = color, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
+@Composable
+private fun PlanMark(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, state: String? = null, body: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Icon(icon, state, Modifier.padding(top = 2.dp).size(14.dp), tint = color)
+        body()
+    }
+}
+
+private fun statusDescription(status: String) = when (status) {
+    "done" -> "Done"
+    "doing" -> "In progress"
+    "skipped" -> "Skipped"
+    else -> null
+}
+
 private fun mark(status: String) = when (status) {
-    "done" -> "✓"
-    "doing" -> "›"
-    "skipped" -> "–"
-    else -> "○"
+    "done" -> CycloneIcons.Check
+    "doing" -> CycloneIcons.ChevronRight
+    "skipped" -> CycloneIcons.Minus
+    else -> CycloneIcons.RadioButtonUnchecked
 }

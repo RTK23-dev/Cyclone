@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,10 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,9 +66,10 @@ fun CycloneModelIntelligencePanel(
     modelId: String,
     effort: String,
     showModelSelector: Boolean = true,
+    readableSettingsNames: Boolean = false,
     onChange: (String, String) -> Unit,
 ) {
-    if (showModelSelector) OverlaySettingsWizard(modelId, effort, onChange)
+    if (showModelSelector) OverlaySettingsWizard(modelId, effort, onChange, readableSettingsNames)
     else StandardIntelligencePanel(modelId, effort, onChange)
 }
 
@@ -100,6 +100,7 @@ internal fun CycloneModelPickerList(
 private fun ModelPickerRows(
     models: List<OpenRouterModelPreset>,
     currentModel: OpenRouterModelPreset,
+    labelLines: Int = 1,
     onSelect: (OpenRouterModelPreset) -> Unit,
 ) {
     val context = LocalContext.current
@@ -130,12 +131,12 @@ private fun ModelPickerRows(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (selected) {
-                    Icon(Icons.Rounded.Check, "Selected", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(CycloneIcons.Check, "Selected", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 } else {
                     Spacer(Modifier.size(18.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(option.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(option.label, style = MaterialTheme.typography.bodyMedium, maxLines = labelLines, overflow = TextOverflow.Ellipsis)
                     Text(
                         modelSubtitle(option),
                         style = MaterialTheme.typography.labelSmall,
@@ -160,8 +161,12 @@ private fun OverlaySettingsWizard(
     modelId: String,
     effort: String,
     onChange: (String, String) -> Unit,
+    readableSettingsNames: Boolean,
 ) {
     val context = LocalContext.current
+    val pickerLabelLines = v4SettingsPickerLabelLines(
+        readableSettingsNames, LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale,
+    )
     var step by remember { mutableStateOf(OverlaySettingsStep.MODEL) }
     var modelListOpen by remember { mutableStateOf(false) }
     val catalogRevision by OpenRouterCatalogStore.revision.collectAsState()
@@ -207,7 +212,7 @@ private fun OverlaySettingsWizard(
                     compact = true,
                 )
                 if (modelListOpen) {
-                    ModelPickerRows(pickerModels, currentModel) { option ->
+                    ModelPickerRows(pickerModels, currentModel, labelLines = pickerLabelLines) { option ->
                         OpenRouterCatalogStore.setActive(context, option.id)
                         val exact = OpenRouterCatalogStore.reasoningSelection(context, option.id).orEmpty()
                         onChange(V39AiChatContract.storageId(option), exact)
@@ -238,6 +243,13 @@ private fun OverlaySettingsWizard(
             Text("Manage models in Settings")
         }
     }
+}
+
+internal fun v4SettingsPickerLabelLines(appSettings: Boolean, widthDp: Int, fontScale: Float): Int = when {
+    !appSettings -> 1
+    fontScale >= 1.75f -> 3
+    fontScale >= 1.2f || widthDp in 1..360 -> 2
+    else -> 1
 }
 
 @Composable
@@ -310,7 +322,7 @@ fun CycloneModelPill(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
-                    Icons.Rounded.KeyboardArrowDown,
+                    CycloneIcons.KeyboardArrowDown,
                     contentDescription = "Choose model",
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -379,7 +391,7 @@ fun CycloneIntelligenceControls(
                 modifier = Modifier.size(44.dp),
             ) {
                 Icon(
-                    Icons.Rounded.Tune,
+                    CycloneIcons.Tune,
                     "Intelligence and phone autonomy",
                     Modifier.size(20.dp),
                     tint = if (intelligenceOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
@@ -17,11 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -91,12 +89,12 @@ private fun SignatureAskTaskPanel(task: WorkspaceTaskUi) {
     CycloneSignatureCard(
         modifier = Modifier.fillMaxWidth()
             .animateContentSize(animationSpec = tween(CycloneConversationTokens.stateTransitionMs))
-            .clip(RoundedCornerShape(CycloneConversationTokens.taskRadius))
+            .clip(ContinuousRoundedRectangle(CycloneConversationTokens.taskRadius))
             .semantics { stateDescription = if (progressExpanded) "Expanded" else "Collapsed" }
             .clickable(
                 onClickLabel = if (progressExpanded) "Collapse task progress" else "Expand task progress",
             ) { progressExpanded = !progressExpanded }
-            .border(.8.dp, outline, RoundedCornerShape(CycloneConversationTokens.taskRadius)),
+            .border(.8.dp, outline, ContinuousRoundedRectangle(CycloneConversationTokens.taskRadius)),
         cornerRadius = CycloneConversationTokens.taskRadius,
         // Teal Matrix state tint: attention glows coral, done glows mint, working stays teal.
         accent = when (visualState) {
@@ -186,7 +184,7 @@ private fun TaskCardHeader(
         )
         CycloneTaskStatusPill(state)
         Icon(
-            if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            if (expanded) CycloneIcons.ExpandLess else CycloneIcons.ExpandMore,
             contentDescription = null,
             modifier = Modifier.size(20.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -258,7 +256,7 @@ private fun ActionNeededBody(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).semantics {
                     contentDescription = "Autofill sign-in for ${task.app}"
                 },
-                shape = RoundedCornerShape(15.dp),
+                shape = ContinuousRoundedRectangle(15.dp),
             ) { Text("Autofill") }
         }
 
@@ -270,14 +268,14 @@ private fun ActionNeededBody(
                     OutlinedButton(
                         onClick = onTakeOver,
                         modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                        shape = RoundedCornerShape(15.dp),
+                        shape = ContinuousRoundedRectangle(15.dp),
                     ) { Text("Take Over") }
                 }
                 if (continueTask) {
                     OutlinedButton(
                         onClick = onDone,
                         modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                        shape = RoundedCornerShape(15.dp),
+                        shape = ContinuousRoundedRectangle(15.dp),
                     ) { Text("I'm Done") }
                 }
             }
@@ -339,7 +337,7 @@ private fun TerminalBody(
                 Button(
                     onClick = onPrimary,
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(15.dp),
+                    shape = ContinuousRoundedRectangle(15.dp),
                 ) {
                     Text(
                         when (primaryAction) {

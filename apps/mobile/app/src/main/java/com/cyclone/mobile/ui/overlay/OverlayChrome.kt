@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.overlay
 
+import com.cyclone.mobile.ui.CycloneIcons
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -33,9 +34,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -689,7 +687,7 @@ private fun GatePanel(
                 ) { Text("Confirm", color = GlassWarm, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
                 Spacer(Modifier.weight(1f))
                 com.cyclone.mobile.ui.overlay.glass.GlassRoundButton("Cancel", { onAction(OverlayUserAction.EXIT) }, size = 40.dp) {
-                    Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = GlassInk)
+                    Icon(CycloneIcons.Close, null, Modifier.size(20.dp), tint = GlassInk)
                 }
             }
             if (words != null) {
@@ -705,7 +703,7 @@ private fun GatePanel(
                                 .clickable(role = androidx.compose.ui.semantics.Role.Button,
                                     onClickLabel = if (whyOpen) "Hide Cyclone's reason" else "Why Cyclone wants this") { whyOpen = !whyOpen },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Rounded.Info, "Why", Modifier.size(19.dp), tint = if (whyOpen) GlassInk else GlassMuted) }
+                        ) { Icon(CycloneIcons.Info, "Why", Modifier.size(19.dp), tint = if (whyOpen) GlassInk else GlassMuted) }
                     }),
                 ) {
                     Text(words.title, color = Color(0xFFF7F8FA), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.sp)

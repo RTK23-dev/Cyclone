@@ -1,5 +1,7 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.CycloneIcons
+import com.kyant.capsule.ContinuousRoundedRectangle
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -17,34 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.CloudQueue
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.ScreenShare
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +41,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import com.cyclone.mobile.CycloneRelease
@@ -75,6 +48,7 @@ import com.cyclone.mobile.ai.CycloneAiAccessProfile
 import com.cyclone.mobile.ai.CycloneAiAccessProfileStore
 import com.cyclone.mobile.gateway.GatewaySettingsActivity
 import com.cyclone.mobile.permissions.CyclonePermissionSetup
+import com.cyclone.mobile.permissions.PhoneControlSnapshot
 import com.cyclone.mobile.runtime.background.BackgroundSetup
 import com.cyclone.mobile.runtime.background.BackgroundSetupActivity
 import com.cyclone.mobile.secrets.VaultSettingsPanel
@@ -157,51 +131,52 @@ internal fun CycloneSettingsPage426(
 
     if (section.isEmpty()) {
         Settings426Root(
+            phoneAttention = phoneControl.takeUnless { it.ready },
             groups = listOf(
                 "AI" to listOf(
-                    Settings426Row("Model & API", "Model & API", Icons.Rounded.Psychology, modelValue()),
-                    Settings426Row("Default intelligence", "Default intelligence", Icons.Rounded.Tune, effortValue()),
-                    Settings426Row("Phone autonomy", "Phone autonomy", Icons.Rounded.PhoneAndroid, settingsAutonomyLabel(accessProfile)),
-                    Settings426Row("User notes", "User notes", Icons.Rounded.Person, if (com.cyclone.mobile.brain.UserMdRuntime.enabled) "On" else "Off"),
+                    Settings426Row("Model & API", "Model & API", CycloneIcons.Psychology, modelValue()),
+                    Settings426Row("Default intelligence", "Default intelligence", CycloneIcons.Tune, effortValue()),
+                    Settings426Row("Phone autonomy", "Phone autonomy", CycloneIcons.PhoneAndroid, settingsAutonomyLabel(accessProfile)),
+                    Settings426Row("User notes", "User notes", CycloneIcons.Person, if (com.cyclone.mobile.brain.UserMdRuntime.enabled) "On" else "Off"),
                 ),
                 "Live voice" to listOf(
-                    Settings426Row("Live voice", "Live voice", Icons.Rounded.GraphicEq,
+                    Settings426Row("Live voice", "Live voice", CycloneIcons.GraphicEq,
                         if (com.cyclone.mobile.voice.DriverMode.enabled(context)) "On" else "Off", com.cyclone.mobile.setup.SetupCard.DRIVER),
-                    Settings426Row("Voice", "Voice", Icons.Rounded.RecordVoiceOver, "OpenRouter"),
+                    Settings426Row("Voice", "Voice", CycloneIcons.RecordVoiceOver, "OpenRouter"),
                 ),
                 "Appearance" to listOf(
-                    Settings426Row(VISUAL_QUALITY, VISUAL_QUALITY, Icons.Rounded.AutoAwesome, visualQualityValue()),
-                    Settings426Row("Working indicator", "Working indicator", Icons.Rounded.Tune, workingIndicatorValue()),
+                    Settings426Row(VISUAL_QUALITY, VISUAL_QUALITY, CycloneIcons.AutoAwesome, visualQualityValue()),
+                    Settings426Row("Working indicator", "Working indicator", CycloneIcons.Tune, workingIndicatorValue()),
                 ),
                 "Phone" to listOf(
-                    Settings426Row(SET_UP_CYCLONE, SET_UP_CYCLONE, Icons.Rounded.CheckCircle, "$setupDone/${setupCards.size}"),
-                    Settings426Row("Quick setup", "Quick setup", Icons.Rounded.Bolt, "With root"),
-                    Settings426Row("Phone control", "Phone control", Icons.Rounded.Smartphone, phoneValue(), com.cyclone.mobile.setup.SetupCard.PHONE_CONTROL),
-                    Settings426Row("Notifications", "Notifications", Icons.Rounded.Notifications, if (resultNotifications) "On" else "Off", com.cyclone.mobile.setup.SetupCard.RESULTS),
-                    Settings426Row("Background work", "Background work", Icons.Rounded.CloudQueue, backgroundValue(),
+                    Settings426Row(SET_UP_CYCLONE, SET_UP_CYCLONE, CycloneIcons.CheckCircle, "$setupDone/${setupCards.size}"),
+                    Settings426Row("Quick setup", "Quick setup", CycloneIcons.Bolt, "With root"),
+                    Settings426Row("Phone control", "Phone control", CycloneIcons.Smartphone, phoneValue(), com.cyclone.mobile.setup.SetupCard.PHONE_CONTROL),
+                    Settings426Row("Notifications", "Notifications", CycloneIcons.Notifications, if (resultNotifications) "On" else "Off", com.cyclone.mobile.setup.SetupCard.RESULTS),
+                    Settings426Row("Background work", "Background work", CycloneIcons.CloudQueue, backgroundValue(),
                         com.cyclone.mobile.setup.SetupCard.BACKGROUND.takeIf { it in setupCards }),
-                    Settings426Row("Permissions", "Permissions", Icons.Rounded.Security, "$essentialsReady/4"),
+                    Settings426Row("Permissions", "Permissions", CycloneIcons.Security, "$essentialsReady/4"),
                 ),
                 "Profiles" to listOf(
-                    Settings426Row("Profile engine", "Profiles", Icons.Rounded.Layers, "Manage"),
+                    Settings426Row("Profile engine", "Profiles", CycloneIcons.Layers, "Manage"),
                     // Plan 59: every account this phone keeps, with the profile it belongs to.
-                    Settings426Row("Accounts", "Accounts", Icons.Rounded.Person, "Saved"),
+                    Settings426Row("Accounts", "Accounts", CycloneIcons.Person, "Saved"),
                 ),
                 "Knowledge" to listOf(
-                    Settings426Row("App Maps", "App Maps", Icons.Rounded.Layers, "On device"),
-                    Settings426Row("Vault", "Vault", Icons.Rounded.Key, "Slots only"),
-                    Settings426Row("Storage", "Storage", Icons.Rounded.Storage, "On device"),
+                    Settings426Row("App Maps", "App Maps", CycloneIcons.Layers, "On device"),
+                    Settings426Row("Vault", "Vault", CycloneIcons.Key, "Slots only"),
+                    Settings426Row("Storage", "Storage", CycloneIcons.Storage, "On device"),
                 ),
                 "Connections" to listOf(
-                    Settings426Row("PC Gateway", "PC Gateway", Icons.Rounded.Smartphone, "Optional"),
-                    Settings426Row("Connectors", "Connectors", Icons.Rounded.Layers,
+                    Settings426Row("PC Gateway", "PC Gateway", CycloneIcons.Smartphone, "Optional"),
+                    Settings426Row("Connectors", "Connectors", CycloneIcons.Layers,
                         com.cyclone.mobile.connector.ConnectorRuntime.approvals(context).size.let { if (it == 0) "None" else "$it on" }),
                 ),
                 "Privacy & safety" to listOf(
-                    Settings426Row("Privacy & safety", "Privacy & safety", Icons.Rounded.Security),
+                    Settings426Row("Privacy & safety", "Privacy & safety", CycloneIcons.Security),
                 ),
                 "About" to listOf(
-                    Settings426Row("About", "Cyclone", Icons.Rounded.Info, CycloneRelease.label),
+                    Settings426Row("About", "Cyclone", CycloneIcons.Info, CycloneRelease.label),
                 ),
             ),
             onOpen = { id -> if (id == SET_UP_CYCLONE) onSetup(null) else onSection(id) },
@@ -285,7 +260,7 @@ internal fun CycloneSettingsPage426(
 
             "Default intelligence" -> item {
                 Settings426Surface {
-                    CycloneModelIntelligencePanel(selectedModel, reasoningEffort) { model, effort ->
+                    CycloneModelIntelligencePanel(selectedModel, reasoningEffort, readableSettingsNames = true) { model, effort ->
                         selectedModel = model
                         reasoningEffort = effort
                         prefs.edit()
@@ -300,7 +275,7 @@ internal fun CycloneSettingsPage426(
             "Phone autonomy" -> item {
                 Settings426Surface {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CycloneLiquidChoiceBar(
+                        CycloneSettingsReadableChoices(
                             options = settingsAutonomyProfiles.map(::settingsAutonomyLabel),
                             selectedIndex = settingsAutonomyProfiles.indexOf(accessProfile).coerceAtLeast(0),
                             onSelect = { index ->
@@ -326,31 +301,37 @@ internal fun CycloneSettingsPage426(
 
             "User notes" -> item { UserNotes426Card(context, refresh) }
 
-            "Phone control" -> item {
-                Settings426Surface {
+            "Phone control" -> {
+                item {
+                    V3PhoneControlCard(
+                        snapshot = phoneControl,
+                        onOpen = { open426(context, CyclonePermissionSetup.accessibilitySettings()) },
+                        action = "Open Android Accessibility",
+                    )
+                }
+                item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Settings426Readiness("Phone control", phoneControl.detail, phoneControl.ready)
-                        CyclonePermissionRow(
-                            Icons.Rounded.Security,
-                            "Phone control",
-                            phoneControl.detail,
-                            phoneControl.ready,
-                            phoneControl.actionLabel,
-                        ) { open426(context, CyclonePermissionSetup.accessibilitySettings()) }
-                        CyclonePermissionRow(
-                            Icons.Rounded.Notifications,
-                            "Notification triggers",
-                            "React to selected app notifications.",
-                            notificationAccess,
-                            if (notificationAccess) "Manage" else "Enable",
-                        ) { open426(context, CyclonePermissionSetup.notificationAccessSettings()) }
-                        CyclonePermissionRow(
-                            Icons.Rounded.BatteryChargingFull,
-                            "Unrestricted battery",
-                            "Keep scheduled work reliable while the phone is idle.",
-                            batteryUnrestricted,
-                            if (batteryUnrestricted) "Manage" else "Allow",
-                        ) { open426(context, if (batteryUnrestricted) CyclonePermissionSetup.batteryOptimizationSettings() else CyclonePermissionSetup.batteryExemptionRequest(context)) }
+                        Text("Optional", modifier = Modifier.padding(start = 4.dp),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        V3SettingsSurface {
+                            Column {
+                                CyclonePermissionRow(
+                                    CycloneIcons.Notifications,
+                                    "Notification triggers",
+                                    "React to selected app notifications.",
+                                    notificationAccess,
+                                    if (notificationAccess) "Manage" else "Enable",
+                                ) { open426(context, CyclonePermissionSetup.notificationAccessSettings()) }
+                                CycloneHairline(Modifier.padding(start = 44.dp))
+                                CyclonePermissionRow(
+                                    CycloneIcons.BatteryChargingFull,
+                                    "Unrestricted battery",
+                                    "Keep scheduled work reliable while the phone is idle.",
+                                    batteryUnrestricted,
+                                    if (batteryUnrestricted) "Manage" else "Allow",
+                                ) { open426(context, if (batteryUnrestricted) CyclonePermissionSetup.batteryOptimizationSettings() else CyclonePermissionSetup.batteryExemptionRequest(context)) }
+                            }
+                        }
                     }
                 }
             }
@@ -359,14 +340,14 @@ internal fun CycloneSettingsPage426(
                 Settings426Surface {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         CyclonePermissionRow(
-                            Icons.Rounded.Notifications,
+                            CycloneIcons.Notifications,
                             "Notification triggers",
                             "Let routines react to selected app notifications.",
                             notificationAccess,
                             if (notificationAccess) "Manage" else "Enable",
                         ) { open426(context, CyclonePermissionSetup.notificationAccessSettings()) }
                         CyclonePermissionRow(
-                            Icons.Rounded.CheckCircle,
+                            CycloneIcons.CheckCircle,
                             "Task results",
                             "Show a concise result after a task or routine.",
                             resultNotifications,
@@ -410,7 +391,7 @@ internal fun CycloneSettingsPage426(
             "Storage" -> item {
                 Settings426Surface {
                     Settings426InfoRow(
-                        Icons.Rounded.Memory,
+                        CycloneIcons.Memory,
                         "Stored on this phone",
                         "Routines and learned app knowledge stay in Cyclone's local app storage. Manage routines in Skills → Routines and learned knowledge in Brain.",
                     )
@@ -420,7 +401,7 @@ internal fun CycloneSettingsPage426(
                 Settings426Surface {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Settings426InfoRow(
-                            Icons.Rounded.Smartphone,
+                            CycloneIcons.Smartphone,
                             "Optional PC companion",
                             "Cyclone's phone experience works without PC pairing. Connect a PC only when you want desktop control or agent integration.",
                         )
@@ -433,18 +414,35 @@ internal fun CycloneSettingsPage426(
                 }
             }
             "Connectors" -> item { Connectors426Card(context) }
-            "Privacy & safety" -> item {
-                Settings426Surface {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("Cyclone Safe", Modifier.clickable {
-                            context.startActivity(Intent(context, com.cyclone.mobile.runtime.safe.SafeActivity::class.java))
-                        }.padding(vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
-                        Text("Delete all Cyclone data", Modifier.clickable {
-                            context.startActivity(Intent(context, com.cyclone.mobile.ui.settings.DeleteAllDataScreen::class.java))
-                        }.padding(vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
-                        Settings426InfoRow(Icons.Rounded.Security, "One action authority", "AI, routines and PC requests use the same Cyclone policy and phone executor.")
-                        Settings426InfoRow(Icons.Rounded.Visibility, "Verified changes", "Cyclone checks the phone state instead of treating transport success as task success.")
-                        Settings426InfoRow(Icons.Rounded.Key, "Sensitive text stays private", "Passwords, OTPs, tokens and typed values are excluded from learning reports.")
+            "Privacy & safety" -> {
+                item {
+                    Settings426Surface {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Settings426InfoRow(CycloneIcons.Security, "Cyclone Safe", "Open your protected space and its recovery options.")
+                            CycloneLiquidTextAction("Open Cyclone Safe",
+                                onClick = { context.startActivity(Intent(context, com.cyclone.mobile.runtime.safe.SafeActivity::class.java)) },
+                                modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                item {
+                    Settings426Surface {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Settings426InfoRow(CycloneIcons.Security, "One action authority", "AI, routines and PC requests use the same Cyclone policy and phone executor.")
+                            Settings426InfoRow(CycloneIcons.Visibility, "Verified changes", "Cyclone checks the phone state before reporting task success.")
+                            Settings426InfoRow(CycloneIcons.Key, "Sensitive text stays private", "Passwords, OTPs, tokens and typed values are excluded from learning reports.")
+                        }
+                    }
+                }
+                item {
+                    Settings426Surface {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("DELETE DATA", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                            Text("Review what will be removed before you confirm.", style = MaterialTheme.typography.bodyMedium)
+                            CycloneLiquidTextAction("Review deletion",
+                                onClick = { context.startActivity(Intent(context, com.cyclone.mobile.ui.settings.DeleteAllDataScreen::class.java)) },
+                                modifier = Modifier.fillMaxWidth())
+                        }
                     }
                 }
             }
@@ -479,6 +477,7 @@ internal fun settingsGroupTile(group: String): Color = when (group) {
 
 @Composable
 private fun Settings426Root(
+    phoneAttention: PhoneControlSnapshot?,
     groups: List<Pair<String, List<Settings426Row>>>,
     onOpen: (String) -> Unit,
     onInfo: (com.cyclone.mobile.setup.SetupCard) -> Unit,
@@ -487,6 +486,15 @@ private fun Settings426Root(
         contentPadding = cyclonePageInsets(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        phoneAttention?.let { attention ->
+            item(key = "phone-control-attention") {
+                V3PhoneControlCard(
+                    snapshot = attention,
+                    onOpen = { onOpen("Phone control") },
+                    action = HomePhoneControlCopy.action(attention) ?: "Phone control",
+                )
+            }
+        }
         groups.forEach { (groupTitle, rows) ->
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -496,11 +504,12 @@ private fun Settings426Root(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    CycloneSurface(Modifier.fillMaxWidth()) {
+                    V3SettingsSurface {
                         Column {
-                            rows.forEachIndexed { index, row ->
-                                Settings426ListRow(row, settingsGroupTile(groupTitle), onClick = { onOpen(row.id) }, onInfo = onInfo)
-                                if (index != rows.lastIndex) {
+                            val visibleRows = rows.filterNot { phoneAttention != null && it.id == "Phone control" }
+                            visibleRows.forEachIndexed { index, row ->
+                                Settings426ListRow(row, Color(0xFF354255), onClick = { onOpen(row.id) }, onInfo = onInfo)
+                                if (index != visibleRows.lastIndex) {
                                     CycloneHairline(Modifier.padding(start = 58.dp, end = 14.dp))
                                 }
                             }
@@ -508,6 +517,30 @@ private fun Settings426Root(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun V3PhoneControlCard(snapshot: PhoneControlSnapshot, onOpen: () -> Unit, action: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = ContinuousRoundedRectangle(22.dp),
+        color = Color(0xFF1E2938),
+        contentColor = Color(0xFFF2F6FC),
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                if (snapshot.ready) "PHONE CONTROL" else "NEEDS ATTENTION",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFFB8C6D9),
+            )
+            Text(
+                if (snapshot.ready) "Phone control is ready" else "Phone control is unavailable",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(HomePhoneControlCopy.explanation(snapshot), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFC9D2DF))
+            Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text(action) }
         }
     }
 }
@@ -524,26 +557,22 @@ private fun Settings426ListRow(row: Settings426Row, tile: Color, onClick: () -> 
                 Icon(row.icon, null, Modifier.size(19.dp), tint = matrixAccent())
             }
         }
-        Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(row.title, style = MaterialTheme.typography.titleSmall)
+            row.value?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         row.info?.let { card ->
             Box(
                 Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onInfo(card) }
                     .semantics { contentDescription = "What is ${row.title}?" },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(CycloneIcons.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        row.value?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .65f))
+        Icon(CycloneIcons.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .65f))
     }
 }
 
@@ -576,28 +605,28 @@ private fun Permissions426Card(context: Context) {
     val microphone = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     Settings426Surface {
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            CyclonePermissionRow(Icons.Rounded.Keyboard, "Cyclone Agent Keyboard", "Optional reliable text entry for stubborn fields.", agentKeyboard, if (agentKeyboard) "Manage" else "Enable") {
+            CyclonePermissionRow(CycloneIcons.Keyboard, "Cyclone Agent Keyboard", "Optional reliable text entry for stubborn fields.", agentKeyboard, if (agentKeyboard) "Manage" else "Enable") {
                 open426(context, CyclonePermissionSetup.keyboardSettings())
             }
-            CyclonePermissionRow(Icons.Rounded.Layers, "Display over apps", "Show takeover and task controls above the current app.", overlay, if (overlay) "Manage" else "Allow") {
+            CyclonePermissionRow(CycloneIcons.Layers, "Display over apps", "Show takeover and task controls above the current app.", overlay, if (overlay) "Manage" else "Allow") {
                 open426(context, CyclonePermissionSetup.overlaySettings(context))
             }
-            CyclonePermissionRow(Icons.Rounded.Schedule, "Precise timing", "Optional exact scheduling for strict routine times.", exactTiming, if (exactTiming) "Manage" else "Allow") {
+            CyclonePermissionRow(CycloneIcons.Schedule, "Precise timing", "Optional exact scheduling for strict routine times.", exactTiming, if (exactTiming) "Manage" else "Allow") {
                 open426(context, CyclonePermissionSetup.exactTimingSettings(context))
             }
-            CyclonePermissionRow(Icons.Rounded.CalendarMonth, "Calendar", "Read your events and add the ones you ask for, without opening an app.", calendar && calendarWrite, if (calendar && calendarWrite) "Manage" else "Allow") {
+            CyclonePermissionRow(CycloneIcons.CalendarMonth, "Calendar", "Read your events and add the ones you ask for, without opening an app.", calendar && calendarWrite, if (calendar && calendarWrite) "Manage" else "Allow") {
                 if (!calendar || !calendarWrite) (context as? Activity)?.let { ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 321) }
                 else open426(context, CyclonePermissionSetup.appDetails(context))
             }
-            CyclonePermissionRow(Icons.Rounded.Contacts, "Contacts", "Look up a number or address when a task asks for someone. Cyclone never changes your contacts.", contacts, if (contacts) "Manage" else "Allow") {
+            CyclonePermissionRow(CycloneIcons.Contacts, "Contacts", "Look up a number or address when a task asks for someone. Cyclone never changes your contacts.", contacts, if (contacts) "Manage" else "Allow") {
                 if (!contacts) (context as? Activity)?.let { ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.READ_CONTACTS), 323) }
                 else open426(context, CyclonePermissionSetup.appDetails(context))
             }
-            CyclonePermissionRow(Icons.Rounded.Mic, "Voice requests", "Speak directly into Ask Cyclone.", microphone, if (microphone) "Manage" else "Allow") {
+            CyclonePermissionRow(CycloneIcons.Mic, "Voice requests", "Speak directly into Ask Cyclone.", microphone, if (microphone) "Manage" else "Allow") {
                 if (!microphone) (context as? Activity)?.let { ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.RECORD_AUDIO), 322) }
                 else open426(context, CyclonePermissionSetup.appDetails(context))
             }
-            Settings426InfoRow(Icons.Rounded.ScreenShare, "Screen sharing asks every session", "Android capture consent remains temporary and explicit.")
+            Settings426InfoRow(CycloneIcons.ScreenShare, "Screen sharing asks every session", "Android capture consent remains temporary and explicit.")
         }
     }
 }
@@ -631,7 +660,7 @@ private fun Codes426Card(context: Context) {
                     com.cyclone.mobile.codes.AndroidCodes.setEnabled(context, next)
                 })
             }
-            CyclonePermissionRow(Icons.Rounded.Key, "Read texts", "Needed to read the code. If Android says \"Restricted setting\": App info → ⋮ → Allow restricted settings, then try again.",
+            CyclonePermissionRow(CycloneIcons.Key, "Read texts", "Needed to read the code. If Android says \"Restricted setting\": App info → ⋮ → Allow restricted settings, then try again.",
                 canRead, if (canRead) "Manage" else "Allow") {
                 if (!canRead) (context as? Activity)?.let {
                     ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.READ_SMS, Manifest.permission.READ_PHONE_NUMBERS), 324)
@@ -754,7 +783,7 @@ private fun Connectors426Card(context: Context) {
 private fun Settings426Readiness(title: String, body: String, ready: Boolean) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = ContinuousRoundedRectangle(16.dp),
         color = if (ready) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = if (ready) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
@@ -778,6 +807,17 @@ private fun Settings426InfoRow(icon: ImageVector, title: String, body: String) {
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+private fun V3SettingsSurface(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = ContinuousRoundedRectangle(20.dp),
+        color = Color(0xFF171F2B),
+        contentColor = Color(0xFFEEF3F8),
+        content = content,
+    )
 }
 
 @Composable

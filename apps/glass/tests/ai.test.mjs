@@ -230,7 +230,9 @@ test("Ask AI about a page: send, watch it work, open a mention, apply one propos
     await sleep(2100);
     await flush(12);
     assert.match(panel.element.textContent, /Proposed a Friday section/);
-    assert.match(panel.element.textContent, /▸ 3 steps/);
+    assert.equal(panel.element.querySelector(".ai-steps").textContent, "3 steps");
+    assert.equal(panel.element.querySelector(".ai-steps").getAttribute("aria-expanded"), "false");
+    assert.ok(panel.element.querySelector(".ai-steps svg"));
     assert.match(panel.element.textContent, /This chat \$0\.0031/);
     panel.element.querySelector(".ai-steps").click();
     assert.match(panel.element.textContent, /Read “Weekly plan”/);
@@ -248,7 +250,9 @@ test("Ask AI about a page: send, watch it work, open a mention, apply one propos
     await flush(12);
     assert.deepEqual(calls.at(-1), ["apply"]);
     assert.deepEqual(changed, [PAGE, PAGE], "the open page checks for edits when the turn ends and again when one is applied");
-    assert.match(panel.element.querySelectorAll(".ai-prop")[0].textContent, /✓ Applied/);
+    const applied = panel.element.querySelectorAll(".ai-prop")[0].querySelector(".ai-prop-state");
+    assert.equal(applied.textContent, "Applied");
+    assert.equal(applied.querySelector("svg").getAttribute("aria-hidden"), "true");
     panel.element.querySelectorAll(".ai-prop")[1].querySelector(".btn-ghost").click();
     await flush(12);
     assert.deepEqual(calls.at(-1), ["discard"]);

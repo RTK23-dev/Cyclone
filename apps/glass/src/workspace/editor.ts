@@ -1,3 +1,4 @@
+import { iconSlot, identitySlot, REFERENCE_ICON, type IconName } from "../ui/icons.js";
 /**
  * The page editor (plan 33, C5): Notion-like blocks, written with DOM APIs only.
  *
@@ -11,7 +12,7 @@
 import type { GlassContext } from "../app.js";
 import { looksSecret } from "../services/command.js";
 import {
-  KIND_ICON, KIND_LABEL, SLASH_ITEMS, TEXT_TYPES, convertBlock, deleteRange, filterSlash, insertRef, isRef, listNumber,
+  KIND_LABEL, SLASH_ITEMS, TEXT_TYPES, convertBlock, deleteRange, filterSlash, insertRef, isRef, listNumber,
   markdownShortcut, moveBlock, newId, normalizeSpans, searchDirectory, spanLength, splitSpans, textBefore, textBlock, textLength,
   type Block, type DirectoryEntry, type Ref, type SlashItem, type Span, type TextBlock, type TextType,
 } from "../services/pages.js";
@@ -97,7 +98,7 @@ export function createEditor(ctx: GlassContext, pageId: string, initial: Block[]
     chip.dataset.refLabel = ref.label;
     if (ref.deviceId) chip.dataset.deviceId = ref.deviceId;
     chip.title = `${KIND_LABEL[ref.kind]}: ${ref.label}`;
-    chip.append(el("span", "ws-mention-icon", KIND_ICON[ref.kind]), el("span", "ws-mention-label", ref.label || KIND_LABEL[ref.kind]));
+    chip.append(iconSlot("span", "ws-mention-icon", REFERENCE_ICON[ref.kind]), el("span", "ws-mention-label", ref.label || KIND_LABEL[ref.kind]));
     chip.addEventListener("click", () => ctx.navigate(routeOfRef(ref)));
     return chip;
   }
@@ -271,7 +272,8 @@ export function createEditor(ctx: GlassContext, pageId: string, initial: Block[]
     } else if (block.type === "bullet") content.append(el("span", "ws-bullet", "•"));
     else if (block.type === "number") content.append(el("span", "ws-number", `${listNumber(blocks, index)}.`));
     else if (block.type === "callout") {
-      const icon = el("button", "ws-callout-icon", block.icon ?? "💡");
+      const icon = el("button", "ws-callout-icon");
+      icon.append(identitySlot("span", "", block.icon ?? "💡", "lightbulb"));
       icon.type = "button";
       icon.setAttribute("aria-label", "Change the callout's icon");
       icon.addEventListener("click", () => {
@@ -317,7 +319,7 @@ export function createEditor(ctx: GlassContext, pageId: string, initial: Block[]
     if (block.type === "ref") {
       const cardNode = el("button", `ws-ref-card ws-mention-${block.ref.kind}`);
       cardNode.type = "button";
-      cardNode.append(el("span", "ws-ref-icon", KIND_ICON[block.ref.kind]), el("span", "ws-ref-label", block.ref.label || KIND_LABEL[block.ref.kind]),
+      cardNode.append(iconSlot("span", "ws-ref-icon", REFERENCE_ICON[block.ref.kind]), el("span", "ws-ref-label", block.ref.label || KIND_LABEL[block.ref.kind]),
         el("span", "ws-ref-kind", KIND_LABEL[block.ref.kind]));
       cardNode.addEventListener("click", () => ctx.navigate(routeOfRef(block.ref)));
       content.append(cardNode);
@@ -640,12 +642,12 @@ export function createEditor(ctx: GlassContext, pageId: string, initial: Block[]
     if (!row) return;
     const box = el("div", "ws-popover");
     box.setAttribute("role", "listbox");
-    const option = (label: string, hint: string, icon: string, active: boolean, pick: () => void) => {
+    const option = (label: string, hint: string, name: IconName, active: boolean, pick: () => void) => {
       const b = el("button", `ws-pop-row${active ? " active" : ""}`);
       b.type = "button";
       b.setAttribute("role", "option");
       b.setAttribute("aria-selected", String(active));
-      b.append(el("span", "ws-pop-icon", icon), el("span", "ws-pop-label", label), el("span", "ws-pop-hint", hint));
+      b.append(iconSlot("span", "ws-pop-icon", name), el("span", "ws-pop-label", label), el("span", "ws-pop-hint", hint));
       b.addEventListener("mousedown", (e: MouseEvent) => e.preventDefault());
       b.addEventListener("click", pick);
       return b;
@@ -658,12 +660,12 @@ export function createEditor(ctx: GlassContext, pageId: string, initial: Block[]
           group = item.group;
           box.append(el("div", "ws-pop-group", group === "Live" ? "Live from the Command Center" : group));
         }
-        box.append(option(item.label, item.hint, SLASH_ICON[item.id] ?? "▫️", i === (menu as { active: number }).active, () => choose(i)));
+        box.append(option(item.label, item.hint, SLASH_ICON[item.id] ?? "square", i === (menu as { active: number }).active, () => choose(i)));
       });
       if (!menu.items.length) box.append(el("div", "ws-pop-empty", "No block by that name"));
     } else if (menu.kind === "mention") {
       box.setAttribute("aria-label", "Mention");
-      menu.items.forEach((entry, i) => box.append(option(entry.ref.label, entry.detail ? `${KIND_LABEL[entry.ref.kind]} · ${entry.detail}` : KIND_LABEL[entry.ref.kind], KIND_ICON[entry.ref.kind],
+      menu.items.forEach((entry, i) => box.append(option(entry.ref.label, entry.detail ? `${KIND_LABEL[entry.ref.kind]} · ${entry.detail}` : KIND_LABEL[entry.ref.kind], REFERENCE_ICON[entry.ref.kind],
         i === (menu as { active: number }).active, () => choose(i))));
       if (!menu.items.length) box.append(el("div", "ws-pop-empty", directory.length ? "Nothing by that name" : "Loading…"));
     } else {
@@ -673,7 +675,7 @@ export function createEditor(ctx: GlassContext, pageId: string, initial: Block[]
       if (isText(block)) {
         box.append(el("div", "ws-pop-group", "Turn into"));
         for (const type of TEXT_TYPES) {
-          box.append(option(TYPE_LABEL[type], "", SLASH_ICON[type] ?? "▫️", block.type === type, () => {
+          box.append(option(TYPE_LABEL[type], "", SLASH_ICON[type] ?? "square", block.type === type, () => {
             blocks[index] = convertBlock(blocks[index] as TextBlock, type);
             closeMenu();
             rerender(index, 0);
@@ -682,16 +684,16 @@ export function createEditor(ctx: GlassContext, pageId: string, initial: Block[]
         }
       }
       box.append(el("div", "ws-pop-group", "Block"));
-      box.append(option("Duplicate", "", "⧉", false, () => {
+      box.append(option("Duplicate", "", "copy", false, () => {
         closeMenu();
         const copy = JSON.parse(JSON.stringify(blocks[index])) as Block;
         copy.id = newId("b");
         if (copy.type === "board") copy.items = copy.items.map((it) => ({ ...it, id: newId("i"), taskId: null }));
         insertAt(index + 1, copy, null);
       }));
-      if (index > 0) box.append(option("Move up", "", "↑", false, () => { closeMenu(); blocks = moveBlock(blocks, index, index - 1); renderAll(); changed(); }));
-      if (index < blocks.length - 1) box.append(option("Move down", "", "↓", false, () => { closeMenu(); blocks = moveBlock(blocks, index, index + 1); renderAll(); changed(); }));
-      box.append(option("Delete", "", "🗑️", false, () => { closeMenu(); removeAt(index); }));
+      if (index > 0) box.append(option("Move up", "", "chevronUp", false, () => { closeMenu(); blocks = moveBlock(blocks, index, index - 1); renderAll(); changed(); }));
+      if (index < blocks.length - 1) box.append(option("Move down", "", "chevronDown", false, () => { closeMenu(); blocks = moveBlock(blocks, index, index + 1); renderAll(); changed(); }));
+      box.append(option("Delete", "", "trash", false, () => { closeMenu(); removeAt(index); }));
     }
     row.element.append(box);
     popover = box;
@@ -784,10 +786,6 @@ export function createEditor(ctx: GlassContext, pageId: string, initial: Block[]
   };
 }
 
-const SLASH_ICON: Record<string, string> = {
-  p: "¶", h1: "H1", h2: "H2", h3: "H3", todo: "☑", bullet: "•", number: "1.", quote: "❝", callout: "💡", divider: "—",
-  table: "▤", board: "▦", calendar: "🗓️", "view-tasks": "▶️", "view-tasks-board": "▦", "view-routines": "🔁", "view-approvals": "✋",
-  "view-phones": "📱", "view-results": "✅", "view-pages": "📄", ai: "✨",
-};
+const SLASH_ICON: Record<string, IconName> = {"p": "text", "h1": "heading1", "h2": "heading2", "h3": "heading3", "todo": "squareCheck", "bullet": "list", "number": "numbers", "quote": "quote", "callout": "lightbulb", "divider": "minus", "table": "table", "board": "board", "calendar": "calendar", "view-tasks": "play", "view-tasks-board": "board", "view-routines": "repeat", "view-approvals": "hand", "view-phones": "phone", "view-results": "document", "view-pages": "document", "ai": "chat"};
 
 export { spanLength };

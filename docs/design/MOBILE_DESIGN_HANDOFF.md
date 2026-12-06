@@ -218,6 +218,9 @@ Kyant lens buttons: `CycloneKyantLiquidButton`, `CycloneKyantLiquidIconButton`.
 
 - **Tabs** (`V32Destination`): Home · Profiles · AI · Skills · Brain, in a chrome-glass tab bar with the liquid
   selection lens.
+  R10: normal widths remain equal. Compact labels use a 1 dp inset on each side inside their cell; the existing
+  48 dp target minimum is retained wherever five targets fit. Wider labels borrow space from shorter ones without
+  changing order or type scale. If they still cannot fit, use an ellipsis and retain the full spoken label.
 - **Settings:** the burger at Home's top left (and More on Home's round actions).
 - **Search:** the "Search Cyclone" pill opens one sheet over any page; results grouped by kind.
 - **Ask bar:** pinned above the tab bar on Home.

@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.overlay
 
+import com.cyclone.mobile.ui.CycloneIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -24,10 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -161,7 +158,7 @@ internal fun PlanDiversionBlock(diversion: PlanDiversion, modifier: Modifier = M
             ForkGlyph(draw.value, tint)
             Text(diversion.title, color = tint, fontSize = if (diversion.quiet) 13.5.sp else 14.5.sp,
                 fontWeight = if (diversion.quiet) FontWeight.Medium else FontWeight.SemiBold, maxLines = 1, softWrap = false)
-            if (!diversion.quiet) Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp).rotate(turn), tint = tint.copy(alpha = 0.7f))
+            if (!diversion.quiet) Icon(CycloneIcons.KeyboardArrowDown, null, Modifier.size(18.dp).rotate(turn), tint = tint.copy(alpha = 0.7f))
         }
         // Why, and the plan it left: only after a tap, as one soft panel in the words' column.
         AnimatedVisibility(open && !diversion.quiet, enter = OverlayMotion.unfold(), exit = OverlayMotion.fold()) {
@@ -182,8 +179,8 @@ internal fun PlanDiversionBlock(diversion: PlanDiversion, modifier: Modifier = M
                         modifier = Modifier.semantics(mergeDescendants = true) { if (left) contentDescription = "Let go: ${step.text}" }) {
                         Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
                             when {
-                                step.status == "done" -> Icon(Icons.Rounded.Check, null, Modifier.size(13.dp), tint = GlassDim)
-                                left -> Icon(Icons.Rounded.Close, null, Modifier.size(12.dp), tint = BranchWarm.copy(alpha = 0.75f))
+                                step.status == "done" -> Icon(CycloneIcons.Check, null, Modifier.size(13.dp), tint = GlassDim)
+                                left -> Icon(CycloneIcons.Close, null, Modifier.size(12.dp), tint = BranchWarm.copy(alpha = 0.75f))
                                 else -> Box(Modifier.size(5.dp).clip(CircleShape).background(GlassDim.copy(alpha = 0.7f)))
                             }
                         }
@@ -217,7 +214,7 @@ internal fun PlanDiversionBlock(diversion: PlanDiversion, modifier: Modifier = M
                     Box(Modifier.size(Lane), contentAlignment = Alignment.Center) {
                         when (state) {
                             0 -> Box(Modifier.size(16.dp).clip(CircleShape).background(Color(0xFF15171A)), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Check, null, Modifier.size(12.dp), tint = Branch)
+                                Icon(CycloneIcons.Check, null, Modifier.size(12.dp), tint = Branch)
                             }
                             1 -> Box(Modifier.size(18.dp).clip(CircleShape).background(Color(0xFF15171A)), contentAlignment = Alignment.Center) { GlassSpinner(13) }
                             else -> Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF15171A))

@@ -167,3 +167,57 @@ test("a task can sign in with a vault login of its account, on one chosen phone"
   assert.equal(JSON.stringify(created[0]).includes("password"), false);
   page.destroy();
 });
+
+
+test("Inbox refresh returns focus only to an unchanged exact approval; never answers", async () => {
+  const doc = installMiniDom();
+  const proto = Object.getPrototypeOf(doc.createElement("button"));
+  const originalFocus = proto.focus;
+  proto.focus = function () { doc.activeElement = this; };
+  const second = { ...SEND, id: "apv_duplicate_title", deviceId: "phone-b" };
+  let approvals = [SEND, second];
+  let tick;
+  const gateway = fakeGateway(routes({
+    "GET /v1/cc/approvals": () => ({ approvals }),
+    "GET /v1/cc/approvals/timeouts": () => ({ timeouts: {} }),
+  }));
+  const page = createCommandPage(ctx(gateway.fetch), "approvals", {
+    workspace: true,
+    scheduleRefresh(refresh) { tick = refresh; return () => {}; },
+  });
+  const card = (device) => page.element.querySelectorAll(".cc-approval").find((node) => node.textContent.includes(device));
+  const action = (device) => card(device).querySelectorAll("button").find((node) => node.textContent === "Approve and send");
+  const refresh = async () => { tick(); await flush(); };
+  try {
+    await flush();
+    const old = action("Pixel 8");
+    old.focus();
+    approvals = [second, { ...SEND }];
+    await refresh();
+    assert.notEqual(action("Pixel 8"), old, "the fresh request replaces the old UI");
+    assert.equal(doc.activeElement, action("Pixel 8"), "not the identical label on another phone");
+    assert.notEqual(doc.activeElement, action("Galaxy S24"));
+
+    const changed = { ...SEND, send: { ...SEND.send, text: "Different text, still fictional" } };
+    approvals = [second, changed];
+    await refresh();
+    assert.equal(doc.activeElement, card("Pixel 8").querySelector(".card-title"));
+    assert.notEqual(doc.activeElement, action("Pixel 8"));
+
+    action("Pixel 8").focus();
+    approvals = [second, { ...changed, expiresAt: Date.now() - 10 }];
+    await refresh();
+    assert.equal(doc.activeElement, card("Pixel 8").querySelector(".card-title"));
+
+    action("Pixel 8").focus();
+    approvals = [second];
+    await refresh();
+    assert.equal(doc.activeElement, page.element.querySelector(".page-title"));
+    assert.notEqual(doc.activeElement, action("Galaxy S24"));
+    assert.ok(gateway.calls.every((call) => call.method === "GET"));
+  } finally {
+    page.destroy();
+    if (originalFocus) proto.focus = originalFocus;
+    else delete proto.focus;
+  }
+});

@@ -29,8 +29,13 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
   const titles = el("div", "pt-page-titles");
   const eyebrow = el("div", "pt-eyebrow");
   eyebrow.append(icon("port"), el("span", undefined, "Cyclone Ports"));
-  titles.append(eyebrow, el("h1", "pt-page-title", "Ports"),
-    el("p", "pt-page-lead", "Plug your own tools into Cyclone runs. Each plugin gets only the ports you allow, and it's live only after it passes its checks."));
+  const intro = {
+    plugins: ["Plugins", "See which tools are ready, paused or waiting for you."],
+    map: ["Port map", "Check which tool answers each port and where a dependency needs attention."],
+    activity: ["Port activity", "Review recent plugin messages and their outcomes."],
+    install: ["Install a plugin", "Review the author, requested capabilities, and required access before installing."],
+  } as const;
+  titles.append(eyebrow, el("h1", "pt-page-title", intro[view][0]), el("p", "pt-page-lead", intro[view][1]));
   const add = primary("Add plugin", "plus");
   add.addEventListener("click", () => openAdd());
   header.append(titles, add);
@@ -102,7 +107,9 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
       setChildren(body, welcome(), catalogSection(d), );
       return;
     }
-    setChildren(body, summary(d), attention(d.plugins, d.conflicts), pluginsSection(d.plugins), catalogSection(d), activitySection(d));
+    const totals = el("details", "v4-ports-totals");
+    totals.append(el("summary", "v3-disclosure-label", "Port totals"), summary(d));
+    setChildren(body, attention(d.plugins, d.conflicts), pluginsSection(d.plugins), catalogSection(d), activitySection(d), totals);
   }
 
   // ---------------------------------------------------------------------------------------------- summary
@@ -197,7 +204,7 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
     line.append(statusPill(p), el("span", "pt-card-addr", p.endpoint.replace(/^https?:\/\//, "")));
     who.append(el("span", "pt-card-title", p.title), line);
     top.append(tile(p.name, p.title), who);
-    const about = el("p", "pt-card-about", p.description || " ");
+    const about = p.description ? el("p", "pt-card-about", p.description) : null;
     const chips = el("div", "pt-chips");
     for (const s of p.serves.slice(0, 6)) {
       const chip = el("span", `pt-chip${s.allowed ? "" : " off"}`);
@@ -208,7 +215,7 @@ export function createPortsPage(ctx: GlassContext, view: "plugins" | "map" | "ac
     if (p.serves.length > 6) chips.append(el("span", "pt-chip pt-chip-more", `+${p.serves.length - 6}`));
     const foot = el("div", "pt-card-foot");
     foot.append(el("span", undefined, p.seenAt ? `Seen ${relativeTime(p.seenAt)}` : "Not seen yet"), el("span", undefined, p.version ? `v${p.version}` : ""));
-    card.append(top, about, chips, foot);
+    card.append(top, ...(about ? [about] : []), chips, foot);
     card.addEventListener("click", () => openPlugin(p.name));
     return card;
   }

@@ -11,7 +11,7 @@ import type { GlassPage } from "./pages/page.js";
 import { createAppsPage } from "./pages/appsPage.js";
 import { createPhonePage } from "./pages/phonePage.js";
 import { createRunsPage } from "./pages/runsPage.js";
-import { createRunPage } from "./pages/runPage.js";
+import { createRunWorkbench } from "./pages/runWorkbench.js";
 import { createSettingsPage } from "./pages/settingsPage.js";
 import { createHomePage } from "./pages/homePage.js";
 import { createDevicesPage } from "./pages/devicesPage.js";
@@ -40,6 +40,7 @@ import { createUiActions, screenSummary, type UiActions } from "./manager/uiActi
 import { pagesApi } from "./services/pages.js";
 import { aiApi, suggestions } from "./services/ai.js";
 import { createAiPanel, type AiPanel } from "./workspace/aiPanel.js";
+import { createWorkbench } from "./ui/workbench.js";
 import { createAiSettings } from "./workspace/aiSettings.js";
 import { workspaceBus } from "./workspace/directory.js";
 
@@ -54,6 +55,7 @@ export interface GlassContext {
   /** Last device-list failure, for honest empty states. */
   devicesError: GatewayError | null;
   navigate(route: Route): void;
+  replaceAppsCatalog?(route: Extract<Route, { name: "apps" }>): void;
   selectDevice(id: string): void;
   refreshDevices(): Promise<void>;
   /** Plan 76 run 1b: the live channel. Views subscribe to what they show instead of polling. Absent in tests. */
@@ -67,6 +69,7 @@ export interface GlassAppOptions {
   location: { hash: string };
   storage: Pick<Storage, "getItem" | "setItem"> | null;
   setHash(hash: string): void;
+  replaceHash?(hash: string): void;
   onHashChange(listener: () => void): () => void;
   setInterval(fn: () => void, ms: number): unknown;
   clearInterval(handle: unknown): void;
@@ -95,7 +98,7 @@ const PAGES: Record<Route["name"], PageFactory> = {
       ? createAppKnowledgePage(ctx, route as Extract<Route, { name: "app" }> & { tab: Exclude<AppTab, "map"> })
       : createAppsPage(ctx, route),
   runs: (ctx) => createRunsPage(ctx),
-  run: (ctx, route) => createRunPage(ctx, route as Extract<Route, { name: "run" }>),
+  run: (ctx, route) => createRunWorkbench(ctx, route as Extract<Route, { name: "run" }>),
   phone: (ctx) => createPhonePage(ctx),
   devices: (ctx) => createDevicesPage(ctx),
   knowledge: (ctx) => createKnowledgePage(ctx),
@@ -124,6 +127,16 @@ export class GlassApp {
   private readonly nav = el("nav", "sidebar-nav");
   private readonly footerNav = el("nav", "sidebar-nav sidebar-nav-bottom");
   private readonly picker = el("div", "device-picker");
+  private pickerSignature = "";
+  private readonly compactViewport = globalThis.matchMedia?.("(max-width: 860px)") ?? null;
+  private sidebarVisible = !this.compactViewport?.matches;
+  private readonly workbench = createWorkbench(this.picker, {
+    mode: (mode) => this.goToMode(mode),
+    toggleSidebar: () => this.setSidebarVisible(!this.sidebarVisible),
+    search: () => this.palette?.open(),
+    ask: () => this.toggleAi(),
+  });
+  private readonly utilityNav = el("nav", "sidebar-nav sidebar-nav-utilities");
   /** The top-left switcher: the current face's logo in front, the other one behind it. */
   private readonly brand = el("button", "brand brand-switch");
   private glassSidebar: HTMLElement | null = null;
@@ -136,6 +149,7 @@ export class GlassApp {
   private readonly mac = isMacLike();
   private mode: Mode = "glass";
   private readonly last: Record<Mode, Route> = { glass: { name: "home" }, command: { name: "command", tab: "home" } };
+  private unlistenViewport: (() => void) | null = null;
   private unlistenKeys: (() => void) | null = null;
   private route: Route;
   private page: GlassPage | null = null;
@@ -158,10 +172,14 @@ export class GlassApp {
 
   async start(): Promise<void> {
     this.renderShell();
+    const fitSidebar = (event: MediaQueryListEvent) => this.setSidebarVisible(!event.matches);
+    this.compactViewport?.addEventListener("change", fitSidebar);
+    this.unlistenViewport = () => this.compactViewport?.removeEventListener("change", fitSidebar);
     this.unlistenHash = this.options.onHashChange(() => this.onHashChange());
     // Plan 55 R4: Ctrl on Windows, ⌘ on a Mac, on every page. Ctrl/⌘K opens Cyber's palette; Ctrl/⌘. (or J where
     // the browser allows it) opens or closes Cyber's panel.
     const onKey = (event: KeyboardEvent) => {
+      if (this.welcomeCard) return;
       const shortcut = shortcutOf(event, this.mac);
       if (shortcut === "palette") {
         event.preventDefault();
@@ -182,25 +200,40 @@ export class GlassApp {
     if (!seen) this.showWelcome(true);
   }
 
-  private welcomeCard: HTMLElement | null = null;
+  private welcomeCard: HTMLDialogElement | null = null;
 
-  showWelcome(first: boolean): void {
+  showWelcome(first: boolean, opener?: HTMLButtonElement): void {
     if (this.welcomeCard) return;
     const card = createWelcomeCard(() => {
-      card.remove();
+      if (this.welcomeCard !== card) return;
       this.welcomeCard = null;
+      if (card.open) card.close();
+      card.remove();
+      if (opener) {
+        const available = opener.isConnected && !opener.disabled && opener.getClientRects().length > 0;
+        const returnTarget = available ? opener : this.workbench.toolbar.querySelector<HTMLButtonElement>('[aria-controls="cyclone-navigation"]');
+        returnTarget?.focus?.({ preventScroll: true });
+      }
       if (first) void welcome.markSeen(this.options.client).catch(() => undefined);
     });
     this.welcomeCard = card;
-    this.options.root.append(card);
-    (card.querySelector(".welcome-close") as HTMLElement | null)?.focus?.();
+    // Keep Help modal even if a background route refresh remounts the shell.
+    (globalThis.document.body ?? this.options.root).append(card);
+    if (typeof card.showModal === "function") card.showModal();
+    else card.setAttribute("open", "");
+    card.querySelector<HTMLElement>(".welcome-close")?.focus?.({ preventScroll: true });
   }
 
   stop(): void {
+    const card = this.welcomeCard;
+    this.welcomeCard = null;
+    if (card?.open) card.close();
+    card?.remove();
     if (this.timer !== null) this.options.clearInterval(this.timer);
     this.timer = null;
     this.unlistenHash?.();
     this.unlistenKeys?.();
+    this.unlistenViewport?.();
     this.workspace?.destroy();
     this.workspace = null;
     workspaceBus.handleAskAi(null);
@@ -252,7 +285,8 @@ export class GlassApp {
   }
 
   private routeKey(): string {
-    return `${this.route.name}:${this.route.name === "app" ? `${this.route.placeId}/${this.route.tab}/${this.route.route?.join(",") ?? ""}` : this.route.name === "run" ? this.route.runId : this.route.name === "lab" ? this.route.experimentId ?? "" : this.route.name === "command" ? `${this.route.tab}/${this.route.pageId ?? ""}/${this.route.view ?? ""}` : ""}`;
+    if (this.route.name === "apps") return routeHref(this.route);
+    return `${this.route.name}:${this.route.name === "app" ? `${this.route.placeId}/${this.route.tab}/${this.route.route?.join(",") ?? ""}/${this.route.runId ?? ""}/${this.route.runDeviceId ?? ""}/${this.route.skill ?? ""}` : this.route.name === "run" ? `${this.route.runId}/${this.route.deviceId ?? ""}` : this.route.name === "lab" ? this.route.experimentId ?? "" : this.route.name === "command" ? `${this.route.tab}/${this.route.pageId ?? ""}/${this.route.view ?? ""}` : ""}`;
   }
 
   private deviceSignature(): string {
@@ -273,6 +307,21 @@ export class GlassApp {
       device: this.currentDevice(),
       devicesError: this.devicesError,
       navigate: (route) => this.options.setHash(routeHref(route)),
+      replaceAppsCatalog: (route) => {
+        if (!this.options.replaceHash || this.route.name !== "apps" || parseRoute(this.options.location.hash).name !== "apps") return;
+        const hash = routeHref(route);
+        try {
+          if (hash !== this.options.location.hash) this.options.replaceHash(hash);
+        } catch {
+          // History can be throttled or unavailable; the catalog still filters locally.
+          return;
+        }
+        // Some browsers can ignore a history write. Keep shell state tied to the actual URL.
+        if (this.options.location.hash !== hash) return;
+        this.route = parseRoute(this.options.location.hash);
+        this.pageKey = this.routeKey();
+        this.last.glass = this.route;
+      },
       selectDevice: (id) => this.selectDevice(id),
       refreshDevices: () => this.refreshDevices(),
       live: this.liveChannel(),
@@ -295,12 +344,19 @@ export class GlassApp {
     this.deviceId = id;
     writeStorage(this.options.storage, DEVICE_STORAGE_KEY, id);
     this.renderPicker();
-    this.renderPage(true);
+    // Devices owns the pairing receipt and local disclosures; a selection only changes its context.
+    if (this.route.name === "devices" && this.page?.update) this.page.update(this.context());
+    else this.renderPage(true);
   }
 
   private onHashChange(): void {
     this.route = parseRoute(this.options.location.hash);
+    const changed = this.routeKey() !== this.pageKey;
+    const closeSidebar = this.compactViewport?.matches && this.sidebarVisible;
+    if (closeSidebar) this.setSidebarVisible(false);
     this.renderPage(false);
+    if (changed) globalThis.window?.scrollTo?.(0, 0);
+    if (closeSidebar) this.main.focus?.({ preventScroll: true });
   }
 
   /** The switcher shows the face you are on in front. Pressing it goes to the other face, where you left it. */
@@ -325,8 +381,17 @@ export class GlassApp {
   }
 
   private switchMode(): void {
-    const target = this.mode === "command" ? this.last.glass : this.last.command;
-    this.options.setHash(routeHref(target));
+    this.goToMode(this.mode === "command" ? "glass" : "command");
+  }
+
+  private goToMode(mode: Mode): void {
+    if (mode !== this.mode) this.options.setHash(routeHref(this.last[mode]));
+  }
+
+  private setSidebarVisible(visible: boolean): void {
+    this.sidebarVisible = visible;
+    this.options.root.classList.toggle("workbench-sidebar-hidden", !visible);
+    this.workbench.setSidebarVisible(visible);
   }
 
   private socketFactory() {
@@ -342,8 +407,10 @@ export class GlassApp {
       view: () => screenSummary(this.main),
       onListening: (on) => this.dock?.setListening(on),
       onChange: () => void this.dock?.refresh(),
+      onOpenChange: (open, wasFocused) => this.workbench.setAskOpen(open, wasFocused),
       panelKey: shortcutLabel("panel", this.mac),
     });
+    this.aiPanel.element.id = "cyclone-cyber-panel";
     if (!this.aiPanel.element.parentNode) this.options.root.append(this.aiPanel.element);
     return this.aiPanel;
   }
@@ -439,6 +506,8 @@ export class GlassApp {
   private applyMode(): void {
     const mode = modeOf(this.route);
     this.last[mode] = this.route;
+    this.options.root.dataset.workbenchRoute = this.route.name;
+    this.workbench.setRoute(this.route, mode);
     if (mode === this.mode && (mode === "glass" ? this.glassSidebar?.parentNode : this.workspace)) {
       this.workspace?.setRoute(this.route);
       return;
@@ -455,12 +524,14 @@ export class GlassApp {
       this.glassSidebar?.insertBefore(this.brand, this.glassSidebar.firstChild ?? null);
       sidebar = this.glassSidebar!;
     }
-    this.options.root.className = `glass-app mode-${mode}`;
+    sidebar.id = "cyclone-navigation";
+    this.options.root.className = `glass-app workbench-app mode-${mode}`;
+    this.setSidebarVisible(this.sidebarVisible);
     if (this.aiPanel?.isOpen()) this.options.root.classList.add("ai-docked");
     // Cyber's dock sits at the foot of whichever sidebar is showing.
     if (this.dock) sidebar.append(this.dock.element);
     const panel = this.aiPanel ? [this.aiPanel.element] : [];
-    setChildren(this.options.root, sidebar, this.main, ...panel, ...(this.palette ? [this.palette.element] : []), ...(this.welcomeCard ? [this.welcomeCard] : []));
+    setChildren(this.options.root, this.workbench.toolbar, sidebar, this.main, ...panel, ...(this.palette ? [this.palette.element] : []));
   }
 
   private renderShell(): void {
@@ -470,7 +541,16 @@ export class GlassApp {
     this.mode = modeOf(this.route) === "glass" ? "command" : "glass"; // forces the first applyMode to draw
     const brand = this.brand;
 
-    for (const item of NAV) this.nav.append(this.navItem(item.section, item.label, item.icon, item.route));
+    this.main.tabIndex = -1;
+    this.nav.setAttribute("aria-label", "Monitor");
+    this.utilityNav.setAttribute("aria-label", "Library and tools");
+    this.footerNav.setAttribute("aria-label", "Preferences and connections");
+    const monitor = ["home", "devices", "phone", "runs"];
+    for (const section of [...monitor, "apps", "knowledge", "lab", "market"]) {
+      const item = NAV.find((entry) => entry.section === section)!;
+      const group = monitor.includes(section) ? this.nav : this.utilityNav;
+      group.append(this.navItem(item.section, item.label, item.icon, item.route));
+    }
     this.footerNav.append(
       this.navItem("remote", "Remote MCP", "send", { name: "remote" }),
       this.navItem("attach", "ChatGPT Attach", "chat", { name: "attach" }),
@@ -479,11 +559,13 @@ export class GlassApp {
     const help = el("button", "nav-item nav-help");
     help.type = "button";
     help.append(icon("help"), el("span", "nav-label", "Start and stop"));
-    help.addEventListener("click", () => this.showWelcome(false));
+    help.addEventListener("click", () => this.showWelcome(false, help));
     this.footerNav.append(help);
 
-    const note = el("p", "sidebar-note", "Cyclone thinks on the phone. Glass shows what it knows and did.");
-    sidebar.append(brand, this.picker, this.nav, el("div", "sidebar-spacer"), this.footerNav, note);
+    sidebar.append(brand,
+      el("p", "workbench-nav-heading", "Monitor"), this.nav,
+      el("p", "workbench-nav-heading", "Library and tools"), this.utilityNav,
+      el("div", "sidebar-spacer"), el("p", "workbench-nav-heading", "Preferences"), this.footerNav);
     this.createCyber();
     this.renderPicker();
     this.applyMode();
@@ -498,7 +580,11 @@ export class GlassApp {
   }
 
   private renderPicker(): void {
-    const label = el("label", "picker-label", "Phone");
+    const signature = JSON.stringify([this.deviceId, Boolean(this.devicesError), this.devices.map((d) => [d.id, d.name, deviceReadiness(d)])]);
+    if (signature === this.pickerSignature) return;
+    this.pickerSignature = signature;
+    const label = el("span", "picker-label", "Phone");
+    label.setAttribute("aria-hidden", "true");
     if (!this.devices.length) {
       const empty = el("div", "picker-empty", this.devicesError ? "Gateway unreachable" : "No phone connected");
       setChildren(this.picker, label, empty);
@@ -515,10 +601,12 @@ export class GlassApp {
     select.addEventListener("change", () => this.selectDevice(select.value));
     const device = this.currentDevice();
     const status = el("div", "picker-status");
+    status.setAttribute("role", "status");
     if (device) {
       const readiness = deviceReadiness(device);
       status.append(el("span", `status-dot ${readiness.ready ? "dot-ok" : "dot-warn"}`));
-      status.append(el("span", undefined, readiness.ready ? `Cyclone ${device.mobileVersion}` : shortReason(readiness.reason)));
+      status.setAttribute("aria-label", readiness.ready ? "Phone connected" : shortReason(readiness.reason));
+      status.append(el("span", undefined, readiness.ready ? "Connected" : shortReason(readiness.reason)));
     }
     setChildren(this.picker, label, select, status);
   }
@@ -532,7 +620,7 @@ export class GlassApp {
     this.page = PAGES[this.route.name](this.context(), this.route);
     setChildren(this.main, this.page.element);
     const section = sectionOf(this.route);
-    for (const item of [...this.nav.children, ...this.footerNav.children] as HTMLElement[]) {
+    for (const item of [...this.nav.children, ...this.utilityNav.children, ...this.footerNav.children] as HTMLElement[]) {
       item.classList.toggle("active", item.dataset.section === section);
       if (item.dataset.section === section) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");

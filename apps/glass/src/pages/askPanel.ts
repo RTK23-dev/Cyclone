@@ -2,6 +2,7 @@
  * Ask from Glass: the developer types the sentence, the phone's own engine runs it (`ask.start`), and Glass mirrors
  * the phone's presentation snapshot (`ask.status`). Glass never plans, rewrites or retries the goal.
  */
+import { composerGlyphLabel, createGlassComposer } from "../ui/glassComposer.js";
 import type { AskStatusView, AtlasClient, OneMindView } from "../services/atlasClient.js";
 import { ASK_MAX_GOAL } from "../services/atlasClient.js";
 import { el, link, setChildren } from "../ui/dom.js";
@@ -12,11 +13,8 @@ export interface AskPanelDeps {
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
   intervalMs?: number;
-  /** The newest run on the phone that started at or after `since` (ms); lets a finished Ask link to its inspector. */
-  latestRun?: (since: number) => Promise<string | null>;
   /** Recent distinct sentences, newest first; clicking one fills the box (it never sends by itself). */
   recentGoals?: () => Promise<string[]>;
-  now?: () => number;
 }
 
 export interface AskPanel {
@@ -48,7 +46,7 @@ const STATE_CHIP: Record<AskStatusView["state"], [string, Tone]> = {
   "action-needed": ["Needs you", "warning"],
   "needs-secret": ["Waiting for a password on the phone", "warning"],
   done: ["Done", "success"],
-  failed: ["Stopped", "danger"],
+  failed: ["Failed", "danger"],
 };
 
 export function askErrorCopy(code: string, message: string): string {
@@ -73,74 +71,60 @@ export function createAskPanel(deps: AskPanelDeps): AskPanel {
   const intervalMs = deps.intervalMs ?? 1_500;
 
   const element = el("section", "card ask-panel");
-  element.append(el("h2", "card-title", "Ask Cyclone"));
-  element.append(el("p", "muted", "The phone runs your sentence exactly as typed. Glass only shows what happens."));
+  const heading = el("h2", "card-title", "Ask Cyclone");
+  element.append(heading);
   const form = el("form", "ask-form");
   const input = el("textarea", "ask-input");
-  input.placeholder = "open Gmail, check my current logged in email, then find the DM of Louella on Facebook";
+  input.placeholder = "What should the phone do?";
   input.setAttribute("aria-label", "Goal for Cyclone");
   input.maxLength = ASK_MAX_GOAL;
-  input.rows = 3;
+  input.rows = 1;
   const send = actionButton("Send to phone", { icon: "send", variant: "primary" });
   send.type = "submit";
+  composerGlyphLabel(send, "Send to phone", "send");
+  const compose = createGlassComposer(input, send, "Recent requests");
   const note = el("p", "ask-note");
   note.setAttribute("role", "status");
-  form.append(input, send, note);
+  form.append(compose.element, note);
   const recent = el("div", "ask-recent");
+  const recentTitle = el("p", "cyclone-compose-heading", "Recent requests");
+  const nothing = el("p", "cyclone-compose-copy", "No recent requests. Type a request in the bar to get started.");
+  compose.setTools(recentTitle, nothing, recent);
   const hud = el("div", "ask-hud");
-  element.append(form, recent, hud);
+  const statusContent = el("div", "ask-status-content");
+  statusContent.style.display = "contents";
+  const runLink = link("Browse runs on this phone", "#/runs", "ask-runs-link");
+  element.append(form, hud);
   void deps.recentGoals?.()
     .then((goals) => {
       if (destroyed || !goals.length) return;
+      nothing.hidden = true;
       const chips = goals.slice(0, 5).map((goal) => {
         const button = el("button", "ask-recent-goal", goal.length > 60 ? `${goal.slice(0, 57)}…` : goal);
         button.type = "button";
         button.title = goal;
         button.addEventListener("click", () => {
           input.value = goal;
+          compose.setOpen(false);
           input.focus?.();
         });
         return button;
       });
-      setChildren(recent, el("span", "muted", "Recent:"), ...chips);
+      nothing.hidden = true;
+      setChildren(recent, ...chips);
     })
     .catch(() => undefined);
 
   let timer: unknown = null;
   let destroyed = false;
   let busy = false;
-  let askedAt: number | null = null;
-  let runLink: { askedAt: number; runId: string } | null = null;
-  let looking = false;
-  const now = deps.now ?? Date.now;
-
-  /** Once per Ask: find its run so the link opens the inspector, not the whole list. */
-  const findRun = (): void => {
-    const since = askedAt;
-    if (since === null || !deps.latestRun || runLink?.askedAt === since || looking) return;
-    looking = true;
-    void deps.latestRun(since - 5_000).finally(() => {
-      looking = false;
-    }).then((runId) => {
-      if (destroyed || !runId || askedAt !== since) return;
-      runLink = { askedAt: since, runId };
-      const terminal = TERMINAL.has((hud.dataset.state ?? "idle") as AskStatusView["state"]);
-      const current = hud.querySelector(".ask-runs-link") as HTMLAnchorElement | null;
-      const text = terminal ? "Open this run" : "Watch it step by step";
-      if (current) {
-        current.textContent = text;
-        current.href = `#/runs/${encodeURIComponent(runId)}`;
-      } else if (hud.children.length) {
-        hud.append(link(text, `#/runs/${encodeURIComponent(runId)}`, "ask-runs-link"));
-      }
-    }).catch(() => undefined);
-  };
-
   const renderStatus = (status: AskStatusView): void => {
     if (status.state === "idle") {
       setChildren(hud);
+      delete hud.dataset.state;
       return;
     }
+    if (statusContent.parentNode !== hud) hud.append(statusContent, runLink);
     const [label, tone] = STATE_CHIP[status.state];
     const head = el("div", "ask-hud-head");
     head.append(el("span", "ask-hud-title", status.title || "Cyclone task"), chip(label, tone));
@@ -150,21 +134,15 @@ export function createAskPanel(deps: AskPanelDeps): AskPanel {
       steps.append(step);
     }
     setChildren(
-      hud,
+      statusContent,
       head,
       status.app ? el("p", "muted", status.app) : null,
       status.milestones.length ? steps : null,
       status.supportingCopy ? el("p", "ask-copy", status.supportingCopy) : null,
       status.onemind ? oneMindLine(status.onemind) : null,
       status.outcomeCopy ? el("p", "ask-outcome", status.outcomeCopy) : null,
-      runLink && runLink.askedAt === askedAt
-        ? link(TERMINAL.has(status.state) ? "Open this run" : "Watch it step by step", `#/runs/${encodeURIComponent(runLink.runId)}`, "ask-runs-link")
-        : TERMINAL.has(status.state)
-          ? link("See every step in Runs", "#/runs", "ask-runs-link")
-          : null,
     );
     hud.dataset.state = status.state;
-    findRun();
   };
 
   const schedule = (): void => {
@@ -189,12 +167,12 @@ export function createAskPanel(deps: AskPanelDeps): AskPanel {
     const goal = input.value.trim();
     if (!goal || busy) return;
     busy = true;
+    compose.setOpen(false);
     send.disabled = true;
     note.textContent = "";
     void deps.phone
       .askStart(goal)
       .then(() => {
-        askedAt = now();
         input.value = "";
         if (timer !== null) clearTimer(timer);
         return poll();
