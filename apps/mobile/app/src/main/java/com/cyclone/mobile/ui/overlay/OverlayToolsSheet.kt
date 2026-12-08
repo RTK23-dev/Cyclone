@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.cyclone.mobile.ui.v32.CycloneModelIntelligencePanel
+import com.cyclone.mobile.ui.overlay.glass.GlassPalette
 import com.cyclone.mobile.ui.overlay.glass.TiltGlassTheme
 import com.cyclone.mobile.ui.overlay.glass.tiltGlass
 import kotlin.math.roundToInt
@@ -95,14 +96,11 @@ internal class OverlayToolsSheetActions(
     val onCamera: () -> Unit,
     val onPhotos: () -> Unit,
     val onFiles: () -> Unit,
-    val onShareScreen: () -> Unit,
-    val onCrossAppShare: () -> Unit,
 )
 
 @Composable
 internal fun OverlayToolsSheet(
     page: ComposerAccessory,
-    sharingActive: Boolean,
     aiSettings: OverlayAiSettings,
     onAiSettingsChanged: (OverlayAiSettings) -> Unit,
     actions: OverlayToolsSheetActions,
@@ -111,6 +109,7 @@ internal fun OverlayToolsSheet(
     closeRequests: Int,
     onClosed: () -> Unit,
 ) {
+    val palette = GlassPalette.ASK_COBALT
     val scope = rememberCoroutineScope()
     // Offset from the open position, in px. Starts off-screen and springs up once measured.
     val offset = remember { Animatable(Float.MAX_VALUE) }
@@ -155,7 +154,7 @@ internal fun OverlayToolsSheet(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color(0xFF01080A).copy(alpha = scrimAlpha))
+                .background(palette.body.third.copy(alpha = scrimAlpha))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -192,14 +191,14 @@ internal fun OverlayToolsSheet(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .tiltGlass(OverlayStackGeometry.CARD_RADIUS_DP.dp)
+                    .tiltGlass(OverlayStackGeometry.CARD_RADIUS_DP.dp, dots = !OverlayLite.active, palette = palette)
                     .clip(RoundedCornerShape(OverlayStackGeometry.CARD_RADIUS_DP.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) { /* Taps inside the sheet never fall through to the scrim. */ },
             ) {
-                TiltGlassTheme {
+                TiltGlassTheme(palette = palette) {
                     Column(
                         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -214,13 +213,13 @@ internal fun OverlayToolsSheet(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(Modifier.size(width = 32.dp, height = 3.dp).background(GlassMuted.copy(alpha = 0.38f), CircleShape))
+                            Box(Modifier.size(width = 32.dp, height = 3.dp).background(palette.sheen.copy(alpha = 0.38f), CircleShape))
                         }
                         Box(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(top = 2.dp)
-                                .background(Color(0x4D04181D), RoundedCornerShape(22.dp))
+                                .background(palette.body.third.copy(alpha = .35f), RoundedCornerShape(22.dp))
                                 .padding(12.dp),
                         ) {
                             AnimatedContent(
@@ -235,12 +234,9 @@ internal fun OverlayToolsSheet(
                                         }
                                     }
                                     else -> OverlayAppleToolsContent(
-                                        sharingActive = sharingActive,
                                         onCamera = actions.onCamera,
                                         onPhotos = actions.onPhotos,
                                         onFiles = actions.onFiles,
-                                        onShareScreen = actions.onShareScreen,
-                                        onCrossAppShare = actions.onCrossAppShare,
                                         onModelAndIntelligence = { OverlayToolsSheetState.show(ComposerAccessory.MODEL) },
                                     )
                                 }

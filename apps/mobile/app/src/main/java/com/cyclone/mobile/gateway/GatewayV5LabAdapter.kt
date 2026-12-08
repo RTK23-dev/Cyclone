@@ -70,11 +70,19 @@ internal object GatewayV5LabAdapter {
         if (SecretShape.INLINE.containsMatchIn(goal)) throw invalid("Do not put secrets in a goal; Cyclone will ask on the phone.")
         val runId = (args.opt("runId") as? String).orEmpty()
         if (!MissionLab.RUN_ID.matches(runId)) throw invalid("runId must be 6..80 letters, digits, dash or underscore.")
-        val variant = MindLabVariant.parse(args.optJSONObject("variant")).getOrElse { throw invalid(it.message ?: "variant is malformed.") }
+        val rawVariant = args.optJSONObject("variant")
+        val variant = MindLabVariant.parse(rawVariant).getOrElse { throw invalid(it.message ?: "variant is malformed.") }
+        val hasArchitecture = rawVariant?.has("architecture") == true || rawVariant?.has("mode") == true || variant.fixtureOnly
+        if (hasArchitecture && (rawVariant?.has("architecture") != true || rawVariant.has("mode") != true || !variant.fixtureOnly))
+            throw invalid("Architecture runs require explicit mode, architecture and fixtureOnly.")
+
         if (!overlayReady()) throw GatewayProtocolException("OVERLAY_UNAVAILABLE", "Turn on Cyclone's accessibility service on the phone.")
         if (humanHasControl()) throw GatewayProtocolException("HUMAN_HAS_CONTROL", "You have control of the phone. Give it back to Cyclone first.")
         if (busy()) throw GatewayProtocolException("ASK_BUSY", "The phone is already running a task.")
-        val id = start(goal, runId, variant) ?: throw GatewayProtocolException("ASK_BUSY", "The phone is already running a mission.")
+        val permitted = if (hasArchitecture) com.cyclone.mobile.mind.lab.PhysicalFixtureLab.accept(app(), runId, variant)
+            ?: throw GatewayProtocolException("CAPABILITY_UNAVAILABLE", "Open the verified Bench fixture and enable test runs on the phone first.")
+            else variant
+        val id = start(goal, runId, permitted) ?: throw GatewayProtocolException("ASK_BUSY", "The phone is already running a mission.")
         return JSONObject().put("accepted", true).put("missionId", id).put("taskId", "mission-$id")
     }
 
@@ -100,7 +108,9 @@ internal object GatewayV5LabAdapter {
         val id = missionId(args, null)
         val action = (args.opt("action") as? String).orEmpty()
         if (action !in ANSWERS) throw invalid("action must be one of ${ANSWERS.joinToString()}.")
-        live()?.takeIf { it.id == id } ?: throw GatewayProtocolException("RUN_NOT_FOUND", "That mission is not running.")
+        val mission = live()?.takeIf { it.id == id } ?: throw GatewayProtocolException("RUN_NOT_FOUND", "That mission is not running.")
+        if (mission.lab?.variant?.fixtureOnly == true && action !in setOf("decline", "stop"))
+            throw GatewayProtocolException("ANSWER_ON_PHONE", "The fixture benchmark only accepts Stop or Decline from the gateway.")
         val command = when (action) {
             "reply" -> (args.opt("text") as? String)?.trim()?.takeIf { it.isNotEmpty() && it.length <= 500 }
                 ?.also { if (SecretShape.INLINE.containsMatchIn(it)) throw invalid("Do not put secrets in a lab answer.") }

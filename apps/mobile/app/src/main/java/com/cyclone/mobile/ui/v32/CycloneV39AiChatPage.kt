@@ -22,7 +22,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -69,11 +68,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -102,10 +98,13 @@ import com.cyclone.mobile.ui.v32.ask.AskBackground
 import com.cyclone.mobile.ui.v32.ask.AskCopy
 import com.cyclone.mobile.ui.v32.ask.AskDim
 import com.cyclone.mobile.ui.v32.ask.AskGlass
+import com.cyclone.mobile.ui.v32.ask.askGlass
+import com.cyclone.mobile.ui.v32.ask.GlassTier
 import com.cyclone.mobile.ui.v32.ask.AskHeader
 import com.cyclone.mobile.ui.v32.ask.AskHome
 import com.cyclone.mobile.ui.v32.ask.AskLogoPanel
 import com.cyclone.mobile.ui.v32.ask.AskMenuDrawer
+import com.cyclone.mobile.ui.v32.ask.AskRoundChip
 import com.cyclone.mobile.ui.v32.ask.AskModelSheet
 import com.cyclone.mobile.ui.v32.ask.AskRainField
 import com.cyclone.mobile.ui.v32.ask.AskStageShade
@@ -187,8 +186,6 @@ internal fun V39AiChatPage(
     context: Context,
     refreshTick: Int,
     onSettingsSection: (String) -> Unit = {},
-    onRoutines: () -> Unit = {},
-    onBrain: () -> Unit = {},
     onSettings: () -> Unit,
 ) {
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -383,11 +380,6 @@ internal fun V39AiChatPage(
             Intent(context, com.cyclone.mobile.ui.overlay.OverlayAttachmentActivity::class.java)
                 .putExtra("photos", true),
         )
-    }
-
-    fun shareScreen() {
-        toolsOpen = false
-        com.cyclone.mobile.capture.LiveScreenShare.start(context)
     }
 
     LaunchedEffect(keyboardOpen, toolsOpen, modelMenuOpen) {
@@ -723,7 +715,6 @@ internal fun V39AiChatPage(
                             onCamera = { openCamera() },
                             onPhotos = { openPhotos() },
                             onFiles = { openFiles() },
-                            onShareScreen = { shareScreen() },
                             filesLabel = "Files",
                             extras = listOf(
                                 CycloneIcons.Bolt to "Create a routine",
@@ -753,7 +744,7 @@ internal fun V39AiChatPage(
                         top = 66.dp,
                     ),
                     onChanged = ::persistAiControls,
-                    onDismiss = { modelMenuOpen = false },
+                    onManage = { modelMenuOpen = false; onSettingsSection("Model & API") },
                 )
             }
         }
@@ -777,14 +768,6 @@ internal fun V39AiChatPage(
                         composer = ""
                         message = ""
                         menuOpen = false
-                    },
-                    onRoutines = {
-                        menuOpen = false
-                        onRoutines()
-                    },
-                    onBrain = {
-                        menuOpen = false
-                        onBrain()
                     },
                     onSettings = {
                         menuOpen = false
@@ -818,70 +801,32 @@ internal fun V39AiChatPage(
 
 @Composable
 private fun AskCycloneVoiceMode(onClose: () -> Unit) {
-    val pulse = rememberInfiniteTransition(label = "voice")
-    val scales = listOf(0.35f, 0.62f, 1f, 0.62f, 0.35f)
+    val palette = GlassPalette.ASK_COBALT
+    androidx.activity.compose.BackHandler(onBack = onClose)
     Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF07101F), Color(0xFF123D72), Color(0xFF07101F)),
-                ),
-            )
-            .semantics { contentDescription = "Listening…" },
+        Modifier.fillMaxSize().background(AskGlass.PaintedChrome.copy(alpha = .62f)),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                scales.forEachIndexed { index, base ->
-                    val amount by pulse.animateFloat(
-                        initialValue = base * 0.45f,
-                        targetValue = base,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(700 + index * 90, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse,
-                        ),
-                        label = "bar$index",
-                    )
-                    Canvas(Modifier.size(width = 6.dp, height = 56.dp)) {
-                        val half = size.height / 2f * amount
-                        drawLine(
-                            color = Color(0xFF9EC5FF),
-                            start = Offset(size.width / 2f, size.height / 2f - half),
-                            end = Offset(size.width / 2f, size.height / 2f + half),
-                            strokeWidth = size.width,
-                            cap = StrokeCap.Round,
-                        )
-                    }
-                }
-            }
-            Text("Listening…", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-            Text("Speak naturally", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .72f))
-            Spacer(Modifier.height(24.dp))
-            Surface(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clickable(role = Role.Button, onClick = onClose),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shadowElevation = 0.dp,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(CycloneIcons.Stop, "Stop listening", Modifier.size(28.dp))
-                }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                .askGlass(32.dp, GlassTier.CHROME, smoke = AskGlass.SHEET_SMOKE)
+                .clip(com.kyant.capsule.ContinuousRoundedRectangle(32.dp))
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            com.cyclone.mobile.ui.overlay.DriveOrb(
+                com.cyclone.mobile.voice.OrbMotion.LISTEN, 0f, false, Modifier.size(132.dp), palette = palette,
+            )
+            Text("Listening…", style = MaterialTheme.typography.headlineSmall, color = AskGlass.Ink)
+            Text("Speak naturally", style = MaterialTheme.typography.bodyMedium, color = AskGlass.Muted)
+            AskRoundChip("Stop listening", onClose, modifier = Modifier.padding(top = 8.dp), size = 56.dp) {
+                Icon(CycloneIcons.Stop, null, Modifier.size(25.dp), tint = palette.sheen)
             }
         }
-        Icon(
-            CycloneIcons.Close,
-            "Close voice",
-            Modifier
-                .align(Alignment.TopStart)
-                .padding(18.dp)
-                .size(28.dp)
-                .clickable(onClick = onClose),
-            tint = Color.White,
-        )
+        AskRoundChip("Close voice", onClose, modifier = Modifier.align(Alignment.TopStart).padding(18.dp)) {
+            Icon(CycloneIcons.Close, null, Modifier.size(22.dp), tint = AskGlass.Ink)
+        }
     }
 }
 

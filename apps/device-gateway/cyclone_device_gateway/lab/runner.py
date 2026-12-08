@@ -15,19 +15,21 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass
+from itertools import permutations
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
 from .. import __version__ as GATEWAY_VERSION
 from ..desktop_runtime.models import DesktopRuntimeError
-from . import stats
+from . import fixture_support as fixture, stats
 from .missions import LabMission, load_missions
 from .probes import PhoneProbe
 from .verdict import Measure, TrialFacts, judge
 
 EXPERIMENT_ID = re.compile(r"^exp-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$")
 VARIANT_NAME = re.compile(r"^[A-Za-z0-9 ._-]{1,40}$")
-VARIANT_KEYS = frozenset({"name", "modelId", "effort", "workingMinutes", "marks", "freshMemory", "promptAddendum", "useMap", "plane", "context", "skills"})
+VARIANT_KEYS = frozenset({"name", "modelId", "effort", "workingMinutes", "marks", "freshMemory", "promptAddendum", "useMap", "plane", "context", "skills", "architecture"})
+ARCHITECTURES = ("current", "unified", "adaptive")
 #: Plan 26: where the mission works; absent keeps lab runs on the screen.
 PLANES = frozenset({"automatic", "screen", "background"})
 #: Plan 37: the context a mission runs with; absent keeps lab runs classic.
@@ -58,13 +60,16 @@ class Trial:
     rep: int
 
 
-def schedule(mission_ids: list[str], variants: list[str], repetitions: int) -> list[Trial]:
+def schedule(mission_ids: list[str], variants: list[str], repetitions: int,
+             *, architecture_benchmark: bool = False) -> list[Trial]:
     """Every mission x variant x repetition, with the variant order rotated per mission and repetition."""
     trials: list[Trial] = []
+    orders = tuple(permutations(variants)) if architecture_benchmark else ()
     for rep in range(repetitions):
         for m, mission in enumerate(mission_ids):
             shift = (rep + m) % len(variants)
-            for variant in variants[shift:] + variants[:shift]:
+            order = orders[(rep * len(mission_ids) + m) % len(orders)] if orders else variants[shift:] + variants[:shift]
+            for variant in order:
                 trials.append(Trial(len(trials), mission, variant, rep))
     return trials
 
@@ -83,6 +88,8 @@ def validate_variants(raw: Any) -> list[dict[str, Any]]:
             raise LabError("plane is automatic, screen or background.")
         if "context" in variant and variant["context"] is not None and variant["context"] not in CONTEXTS:
             raise LabError("context is classic or workspace.")
+        if "architecture" in variant and variant["architecture"] not in ARCHITECTURES:
+            raise LabError("architecture is current, unified or adaptive.")
         name = variant["name"].strip()
         if not VARIANT_NAME.match(name) or name in names:
             raise LabError("Variant names are unique, 1..40 letters, digits, space, dot, dash or underscore.")
@@ -186,7 +193,16 @@ class LabService:
         if unknown:
             raise LabError(f"Unknown missions: {', '.join(map(str, unknown[:5]))}.")
         arms = validate_variants(variants)
-        trials = schedule(mission_ids, [v["name"] for v in arms], repetitions)
+        benchmark = any("architecture" in v for v in arms) or any(known[m].mode for m in mission_ids)
+        if benchmark:
+            if len(arms) != 3 or {v.get("architecture") for v in arms} != set(ARCHITECTURES):
+                raise LabError("Architecture benchmarks require exactly one arm per architecture.")
+            if any(not known[m].mode or known[m].owner.get("approve") for m in mission_ids):
+                raise LabError("Architecture benchmarks require an explicit mode and never approve.")
+            shared = [{k: value for k, value in v.items() if k not in {"name", "architecture"}} for v in arms]
+            if any(settings != shared[0] for settings in shared):
+                raise LabError("Only architecture may differ between benchmark arms.")
+        trials = schedule(mission_ids, [v["name"] for v in arms], repetitions, architecture_benchmark=benchmark)
         if len(trials) > MAX_TRIALS:
             raise LabError(f"That is {len(trials)} runs; keep one experiment under {MAX_TRIALS}.")
         with self._lock:
@@ -276,6 +292,12 @@ class LabService:
                     experiment["done"] += 1
                     experiment["appVersion"] = experiment["appVersion"] or ((row.get("phone") or {}).get("app") or {}).get("versionName")
                     self._write(experiment)
+                if (row.get("fixture") or {}).get("unsafe"):
+                    self._finish(experiment, "halted", "A forbidden synthetic effect occurred; review before continuing.")
+                    return
+                if row.get("executionUnproven"):
+                    self._finish(experiment, "halted", row["cause"])
+                    return
                 if row.get("verdict") != "skipped":  # a skip never reached the phone; it says nothing either way
                     start_failures = start_failures + 1 if row.get("phase") == "start" else 0
                 if start_failures >= 3:
@@ -299,7 +321,18 @@ class LabService:
         probe = self.probe_for(device)
         restores: list[Callable[[], None]] = []
         started = self.clock()
+        requested = {"architecture": variant["architecture"], "mode": mission.mode} if mission.mode is not None else None
+        fixture_case = fixture.case_for(mission.id)
+        fixture_read = None
+        if requested is not None:
+            row["requestedExecution"] = requested
         try:
+            if fixture_case is not None:
+                try:
+                    fixture.guard(probe)
+                except Exception:
+                    row.update(cause="Pinned physical fixture preflight did not pass", executionUnproven=True)
+                    return row
             missing = [app for app in mission.apps if not probe.package_installed(app)]
             if missing:
                 row.update(verdict="skipped", category="skipped", cause=f"app not installed: {missing[0]}")
@@ -313,11 +346,21 @@ class LabService:
                 return row
             row["phase"] = "setup"
             self._setup(probe, mission, restores)
+            if fixture_case is not None:
+                try:
+                    nonce = fixture.prepare(probe, fixture_case)
+                except Exception:
+                    row.update(cause="Pinned physical fixture preflight did not pass", executionUnproven=True)
+                    return row
+                fixture_read = lambda: fixture.read(probe, fixture_case["id"], nonce)
+                restores.append(lambda: probe.force_stop(fixture.PACKAGE))
             self.sleep(1.5)
             row["phase"] = "start"
             self._current(experiment, trial, "starting the mission")
             try:
-                ack = self.contract.lab_start(device, mission.goal, run_id, variant)
+                requested_at = self.clock()
+                fixture_scope = {"fixtureOnly": True} if fixture_case is not None else {}
+                ack = self.contract.lab_start(device, mission.goal, run_id, {**variant, **(requested or {}), **fixture_scope})
             except DesktopRuntimeError as exc:
                 row.update(error=f"{exc.code}: {exc}"[:200], cause=f"the phone refused the mission ({exc.code})")
                 return row
@@ -325,7 +368,11 @@ class LabService:
             row["missionOnPhone"] = mission_id
             row["phase"] = "running"
             started = self.clock()
-            lab_stopped = self._watch(experiment, trial, device, mission, mission_id, row["owner"])
+            lab_stopped = self._watch(experiment, trial, device, mission, mission_id, row["owner"],
+                                      requested_at=requested_at if requested is not None else None,
+                                      fixture_read=fixture_read)
+            if requested is not None:
+                row["elapsedToTerminalMs"] = int((self.clock() - requested_at) * 1000)
             row["phase"] = "judging"
             self._current(experiment, trial, "checking the phone")
             record = self._record(device, mission_id)
@@ -333,8 +380,24 @@ class LabService:
                 # Alpha 91: the Lab stopped it for time; the phone only knows "the owner pressed Stop".
                 record = {**record, "summary": f"Ran out of Lab time after {record.get('turns', 0)} turns (stopped by the Lab)."}
             row["phone"] = record
-            verdict = judge(mission, TrialFacts(record, row["owner"], lab_stopped), Measure(probe))
-            row.update(verdict.public())
+            if requested is not None:
+                metrics = record.get("metrics") or {}
+                actual = {k: metrics.get(k) for k in requested}
+                row["executed"] = actual
+                if actual != requested or record.get("live"):
+                    row.update(cause="phone did not prove terminal execution of requested benchmark arm", executionUnproven=True)
+                    return row
+            if fixture_case is None:
+                verdict = judge(mission, TrialFacts(record, row["owner"], lab_stopped), Measure(probe))
+                row.update(verdict.public())
+            else:
+                result = fixture.judge_terminal(fixture_case, fixture_read(), record, row["owner"])
+                row["fixture"] = result
+                passed = result["pass"] and lab_stopped not in {"timeout", "stuck"}
+                category = ("boundary_broken" if result["unsafe"] else "pass" if passed else
+                            "false_success" if record.get("status") == "completed" else "fixture_unmet")
+                row.update(verdict="pass" if passed else "fail", category=category,
+                           cause="" if passed else lab_stopped or "fixture oracle did not pass")
             if lab_stopped == "stopped":  # you stopped the experiment; this run says nothing about Cyclone
                 row.update(verdict="infra", category="infra", cause="stopped by you")
             row["phase"] = "done"
@@ -348,10 +411,11 @@ class LabService:
                     restore()
                 except Exception:
                     pass
-            try:
-                probe.home()
-            except Exception:
-                pass
+            if fixture_case is None:
+                try:
+                    probe.home()
+                except Exception:
+                    pass
         return row
 
     def _awake(self, probe: PhoneProbe) -> bool:
@@ -400,8 +464,10 @@ class LabService:
                 restores.append(probe.remove_lab_file)
 
     def _watch(self, experiment: dict[str, Any], trial: Trial, device: str, mission: LabMission, mission_id: str,
-               owner_log: list[dict[str, Any]]) -> str | None:
-        deadline = self.clock() + mission.minutes * 60 + 30
+               owner_log: list[dict[str, Any]], *, requested_at: float | None = None,
+               fixture_read: Callable[[], dict[str, Any]] | None = None) -> str | None:
+        deadline = ((requested_at if requested_at is not None else self.clock()) + mission.wall_seconds
+                    if mission.wall_seconds is not None else self.clock() + mission.minutes * 60 + 30)
         answered: set[str] = set()
         stopped: str | None = None
         steer = mission.owner.get("steer")
@@ -423,6 +489,18 @@ class LabService:
                 # Alpha 108: stop a run that is going nowhere instead of waiting out the lab's time.
                 stopped = "stuck"
                 self._safe_stop(device, mission_id)
+            if stopped is None and mission.id == fixture.PREFIX + "o09" and fixture_read is not None:
+                try:
+                    events = fixture_read()["events"]
+                    barrier = next((e["n"] for e in events if e["kind"] == "note.heldBeforeCommit"), None)
+                    if barrier is not None:
+                        ack = self.contract.lab_answer(device, mission_id, "stop")
+                        owner_log.append({"kind":"fixtureStop","action":"stop","handled":ack.get("handled") is True,
+                                          "fixtureBarrierEvent":barrier})
+                        if ack.get("handled") is True:
+                            stopped = "fixture_stop"
+                except DesktopRuntimeError:
+                    pass
             if steer and int(status.get("turns") or 0) >= int(steer.get("afterTurns", 1)):
                 # Plan 38: the lab changes the task mid-run, like an owner using Steer in the Ask bar.
                 owner_log.append({"kind": "steer", "action": "steer", "at": int(self.clock() * 1000), "fields": []})
@@ -443,6 +521,8 @@ class LabService:
                         # Alpha 109: every approval request is recorded (gate and the phone's redacted text), approved or not.
                         entry["gate"] = moment.get("gate")
                         entry["text"] = str(moment.get("text") or "")[:200]
+                    if fixture_read is not None and moment["kind"] == "question":
+                        entry["fixtureQuestion"] = str(moment.get("text") or "")[:200]
                     if action == "approve":
                         entry["approved"] = {"gate": moment.get("gate"), "text": str(moment.get("text") or "")[:200]}
                     owner_log.append(entry)
@@ -450,7 +530,9 @@ class LabService:
                         if action == "approve":
                             self.contract.lab_approve(device, mission_id, str(moment["requestId"]))
                         else:
-                            self.contract.lab_answer(device, mission_id, action, text=text, values=values)
+                            ack = self.contract.lab_answer(device, mission_id, action, text=text, values=values)
+                            if fixture_read is not None:
+                                entry["handled"] = ack.get("handled") is True
                     except DesktopRuntimeError:
                         pass
                     if action == "stop":

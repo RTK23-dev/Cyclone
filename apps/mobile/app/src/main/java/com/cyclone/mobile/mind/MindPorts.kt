@@ -57,6 +57,8 @@ interface MindOwnerPort {
     fun ask(question: String, choices: List<String>, timeoutMs: Long): MindOwnerReply
     /** Cyclone has already put the exact action on the approval card; wait for the owner's decision. */
     fun awaitApproval(action: String, timeoutMs: Long): MindApprovalReply
+    /** Shows a test approval card; never grants an action or sends anything. */
+    fun awaitFixtureApproval(timeoutMs: Long): MindApprovalReply = MindApprovalReply(MindApproval.DECLINED)
     /** The same for a message Cyclone will send exactly as [send] says (Drive can read it back and take a spoken yes). */
     fun awaitApproval(action: String, timeoutMs: Long, send: MindSend): MindApprovalReply = awaitApproval(action, timeoutMs)
     /** Opens the Secrets Card for this field. The value goes from the owner or the Vault straight into the field. */

@@ -89,7 +89,7 @@ internal fun AskDim(onDismiss: () -> Unit) {
 internal fun AskModelSheet(
     modifier: Modifier = Modifier,
     onChanged: (modelId: String, effort: String) -> Unit,
-    onDismiss: () -> Unit,
+    onManage: () -> Unit,
 ) {
     val context = LocalContext.current
     val revision by OpenRouterCatalogStore.revision.collectAsState()
@@ -105,7 +105,6 @@ internal fun AskModelSheet(
         activeId = OpenRouterCatalogStore.activeId(context)
         onChanged(com.cyclone.mobile.ui.v32.V39AiChatContract.storageId(option),
             OpenRouterCatalogStore.reasoningSelection(context, option.id).orEmpty())
-        onDismiss()
     }
 
     Column(
@@ -121,7 +120,7 @@ internal fun AskModelSheet(
             Text("Add models in Settings › Model & API.", Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 color = AskGlass.Muted, fontSize = 14.sp)
         }
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp)) {
             items(models, key = { it.id }) { model ->
                 val selected = OpenRouterCatalogStore.canonicalId(model.id) == canonical
                 Row(
@@ -143,7 +142,7 @@ internal fun AskModelSheet(
                 }
             }
         }
-        AskSheetLabel("Thinking", Modifier.padding(top = 8.dp))
+        AskSheetLabel("Intelligence", Modifier.padding(top = 8.dp))
         if (options.isEmpty()) {
             Text("Set by the model", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = AskGlass.Muted, fontSize = 14.sp)
         } else {
@@ -153,6 +152,11 @@ internal fun AskModelSheet(
                 effort = option
                 onChanged(activeId, option)
             }
+        }
+        if (models.isEmpty()) {
+            Text("Open Model & API", Modifier.padding(horizontal = 8.dp)
+                .clickable(role = Role.Button, onClick = onManage).padding(horizontal = 12.dp, vertical = 14.dp),
+                color = AskGlass.Ink, fontSize = 14.sp)
         }
     }
 }
@@ -202,8 +206,6 @@ internal fun AskMenuDrawer(
     openRun: String?,
     newChatEnabled: Boolean,
     onNewChat: () -> Unit,
-    onRoutines: () -> Unit,
-    onBrain: () -> Unit,
     onSettings: () -> Unit,
     onDismiss: () -> Unit,
     openedFromRecent: Boolean = false,
@@ -250,10 +252,14 @@ internal fun AskMenuDrawer(
             .semantics { contentDescription = "Menu" }
             .padding(top = 14.dp, bottom = 10.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CycloneOrbitMark(Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("Cyclone", Modifier.weight(1f), color = AskGlass.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f)) {
+                AskMenuLink(CycloneIcons.Settings, "Settings", onSettings)
+            }
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = if (newChatEnabled) 0.14f else 0.06f))
                     .clickable(enabled = newChatEnabled, role = Role.Button, onClick = onNewChat)
@@ -283,6 +289,9 @@ internal fun AskMenuDrawer(
                 },
             )
         }
+        AskDivider(Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+        Text("Recent runs", Modifier.padding(start = 20.dp, top = 6.dp, bottom = 4.dp).semantics { heading() },
+            color = AskGlass.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             selectedResult?.let { mission ->
                 item(key = "selected-result-${mission.id}") {
@@ -339,10 +348,6 @@ internal fun AskMenuDrawer(
                 }
             }
         }
-        AskDivider(Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
-        AskMenuLink(CycloneIcons.Bolt, "Skills", onRoutines)
-        AskMenuLink(CycloneIcons.Psychology, "Brain", onBrain)
-        AskMenuLink(CycloneIcons.Settings, "Settings", onSettings)
     }
 }
 
@@ -426,7 +431,8 @@ private fun AskPillButton(label: String, enabled: Boolean = true, primary: Boole
 @Composable
 private fun AskMenuLink(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 22.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(ContinuousCapsule)
+            .background(AskGlass.Veil).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

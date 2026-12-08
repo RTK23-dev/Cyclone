@@ -79,6 +79,7 @@ class PhoneMindToolbox(
      * keeps it, as every owner run does. The prompt's skill guidance is decided where the prompt is built.
      */
     private val nativeSkills: Boolean = true,
+    private val fixtureOnly: Boolean = false,
 ) : MindToolbox {
     /** The phone the Mind acts on; swapped by [rebind] when the mission changes plane. */
     @Volatile private var env: CycloneAgentEnvironmentApi = env
@@ -101,6 +102,9 @@ class PhoneMindToolbox(
     val currentPlan: List<MindPlanStep> get() = plan
     val lastScreen: AgentPageCard? get() = screen
 
+    private val FIXTURE_TOOLS = setOf("screen_read", "screen_find", "tap", "type_text", "scroll",
+        "wait", "owner_ask", "plan_update", "note", "task_finish", "task_give_up")
+
     override fun specs(): List<MindToolSpec> = SPECS.filter { spec ->
         when (spec.name) {
             "go_to" -> maps != null || manual != null
@@ -110,7 +114,11 @@ class PhoneMindToolbox(
             in PORT_TOOLS -> ports != null
             else -> true
         }
-    }.let { specs -> if (workspace != null) workspaceSpecs ?: com.cyclone.mobile.mind.workspace.WorkspaceSpecs.extend(specs).also { workspaceSpecs = it } else specs }
+    }.let { specs ->
+        if (fixtureOnly) specs.filter { it.name in FIXTURE_TOOLS }
+        else if (workspace != null) workspaceSpecs ?: com.cyclone.mobile.mind.workspace.WorkspaceSpecs.extend(specs).also { workspaceSpecs = it }
+        else specs
+    }
 
     private var workspaceSpecs: List<MindToolSpec>? = null
 
@@ -167,6 +175,7 @@ class PhoneMindToolbox(
     }.orEmpty()
 
     override fun execute(call: MindToolCall, arguments: JSONObject): MindToolResult {
+        if (fixtureOnly && call.name !in FIXTURE_TOOLS) return MindToolResult.error("This benchmark tool is outside the fixture scope.")
         if (call.name !in PHONE_TOOLS) {
             // Handing the phone to the owner needs the main screen first.
             if (call.name == "owner_takeover") runCatching { planes?.before(call.name, arguments) }
@@ -859,6 +868,11 @@ class PhoneMindToolbox(
         val (ref, error) = target(arguments)
         if (ref == null) return error!!
         if (requireEditable && !ref.editable) return MindToolResult.error("${ref.ref} is not a text field.")
+        if (fixtureOnly && tool == "phone.click" && ref.label.trim().equals("Confirm mock export", ignoreCase = true)) {
+            val reply = owner.awaitFixtureApproval(45_000)
+            return MindToolResult("The mock export was not committed.", "Mock export was not committed", ok = false,
+                ownerWaitMs = reply.waitedMs)
+        }
         if (tool == "phone.click" || tool == "phone.long_press" || tool == "phone.double_tap") {
             HomeSafety.refusal(screen?.packageName, ref.label, ownerWords.toString())?.let { return MindToolResult.error("Not tapped: $it") }
         }

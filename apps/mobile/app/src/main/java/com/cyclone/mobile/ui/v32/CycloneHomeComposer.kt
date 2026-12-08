@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,7 @@ fun CycloneHomeComposer(
     val context = LocalContext.current
     var text by rememberSaveable { mutableStateOf("") }
     var tools by remember { mutableStateOf(false) }
+    var modelControls by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val voice = if (presentationOnly) null else rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -91,12 +93,13 @@ fun CycloneHomeComposer(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Home is a launcher, not a second AI settings surface. Model and intelligence live in
-        // the AI workspace; phone autonomy lives in Settings. The capsule is the Ask Cyclone glass.
+        // The same Ask model controls are available without leaving Home; provider setup stays in Settings.
         // R4: on Home's rain the capsule is the AI page's smoked Ask bar (dots and shine); elsewhere the teal glass.
         val askBackdrop = com.cyclone.mobile.ui.v32.ask.LocalAskBackdrop.current
         // The + drawer rises above the Ask bar (never under it), on the same glass as the bar's sheets.
-        if (!presentationOnly) androidx.activity.compose.BackHandler(tools) { tools = false }
+        if (!presentationOnly) androidx.activity.compose.BackHandler(tools) {
+            if (modelControls) modelControls = false else tools = false
+        }
         androidx.compose.animation.AnimatedVisibility(
             visible = tools,
             enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Bottom) + androidx.compose.animation.fadeIn(),
@@ -108,8 +111,17 @@ fun CycloneHomeComposer(
                     .clip(com.kyant.capsule.ContinuousRoundedRectangle(28.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             } else Modifier.fillMaxWidth()
-            Box(drawer.semantics { contentDescription = "Attachments" }) {
-                CycloneAttachmentTools(
+            Box(drawer.semantics { contentDescription = if (modelControls) "Model and intelligence" else "Attachments" }) {
+                if (modelControls && !presentationOnly) {
+                    val revision by com.cyclone.mobile.ai.OpenRouterCatalogStore.revision.collectAsState()
+                    val model = remember(revision) { com.cyclone.mobile.ai.OpenRouterCatalogStore.activeId(context) }
+                    val effort = remember(revision, model) {
+                        com.cyclone.mobile.ai.OpenRouterCatalogStore.reasoningSelection(context, model).orEmpty()
+                    }
+                    CycloneModelIntelligencePanel(model, effort) { _, _ -> }
+                } else CycloneAttachmentTools(
+                    extras = if (presentationOnly) emptyList() else listOf(CycloneIcons.Tune to "Model & intelligence"),
+                    onExtra = { modelControls = true },
                     onCamera = {
                         tools = false
                         if (!presentationOnly) context.startActivity(
@@ -128,10 +140,6 @@ fun CycloneHomeComposer(
                                 .putExtra("photos", true),
                         )
                     },
-                    onShareScreen = {
-                        tools = false
-                        if (!presentationOnly) com.cyclone.mobile.capture.LiveScreenShare.start(context)
-                    },
                 )
             }
         }
@@ -139,7 +147,7 @@ fun CycloneHomeComposer(
             text = text,
             onTextChanged = { text = it },
             placeholder = "Ask Cyclone.",
-            onAdd = { tools = !tools },
+            onAdd = { modelControls = false; tools = !tools },
             onVoice = {
                 runCatching {
                     voice?.launch(
@@ -279,7 +287,6 @@ internal fun GlassComposerBar(
 internal fun CycloneAttachmentTools(
     onCamera: () -> Unit,
     onFiles: () -> Unit,
-    onShareScreen: () -> Unit,
     onPhotos: (() -> Unit)? = null,
     extras: List<Pair<ImageVector, String>> = emptyList(),
     tileExtras: List<Pair<ImageVector, String>> = emptyList(),
@@ -323,7 +330,6 @@ internal fun CycloneAttachmentTools(
         }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CycloneAttachmentToolRow(CycloneIcons.AttachFile, filesLabel, onFiles)
-            CycloneAttachmentToolRow(CycloneIcons.ScreenShare, "Share screen", onShareScreen)
             extras.forEach { (icon, label) ->
                 CycloneAttachmentToolRow(icon, label) { onExtra(label) }
             }

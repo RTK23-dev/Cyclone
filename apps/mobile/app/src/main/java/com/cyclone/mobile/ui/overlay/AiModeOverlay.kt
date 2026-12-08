@@ -578,26 +578,27 @@ object DriverOverlay {
 @Composable
 internal fun AiModePanel(face: VoiceFace, level: Float, onOrb: () -> Unit, onStop: () -> Unit, onNotNow: () -> Unit) {
     val radius = OverlayStackGeometry.CARD_RADIUS_DP.dp
+    val palette = com.cyclone.mobile.ui.overlay.glass.GlassPalette.ASK_COBALT
     Column(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
-            .tiltGlass(radius, palette = com.cyclone.mobile.ui.overlay.glass.LocalGlassPalette.current)
+            .tiltGlass(radius, dots = !OverlayLite.active, palette = palette)
             .then(if (OverlayLite.active) Modifier else Modifier.animateContentSize(OverlayMotion.size))
             .padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.padding(bottom = 14.dp).size(32.dp, 3.dp).background(GlassMuted.copy(alpha = 0.38f), androidx.compose.foundation.shape.CircleShape))
+        Box(Modifier.padding(bottom = 14.dp).size(32.dp, 3.dp).background(palette.sheen.copy(alpha = 0.38f), androidx.compose.foundation.shape.CircleShape))
         // The small status word shows only when no caption already says it (never "LISTENING" over "Listening…").
         if (face.showStatus) {
-            Text(face.status.uppercase(), color = if (face.warm) GlassWarm else GlassMuted, fontSize = 12.sp, letterSpacing = 1.6.sp,
+            Text(face.status.uppercase(), color = if (face.warm) GlassWarm else palette.sheen, fontSize = 12.sp, letterSpacing = 1.6.sp,
                 fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
         }
         // The owner's words in the Ask field's type; Cyclone's line in the overlay's question type, a step larger.
         if (face.you.isNotBlank()) {
-            Caption(face.you, GlassMuted, 17, FontWeight.Medium)
+            Caption(face.you, palette.sheen, 17, FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
         }
-        if (face.cyclone.isNotBlank()) Caption(face.cyclone, GlassInk, 21, FontWeight.Medium)
+        if (face.cyclone.isNotBlank()) Caption(face.cyclone, palette.rim, 21, FontWeight.Medium)
         Spacer(Modifier.height(10.dp))
         val interaction = remember { MutableInteractionSource() }
         Box(
@@ -611,12 +612,13 @@ internal fun AiModePanel(face: VoiceFace, level: Float, onOrb: () -> Unit, onSto
                 },
             contentAlignment = Alignment.Center,
         ) {
-            DriveOrb(face.motion, level, face.warm, Modifier.size(128.dp))
+            DriveOrb(face.motion, level, face.warm, Modifier.size(128.dp), palette = palette)
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-            if (face.notNow) GlassCapsuleButton("Not now", primary = false, onClick = onNotNow, modifier = Modifier.weight(1f).height(52.dp))
-            GlassCapsuleButton("Stop", primary = true, onClick = onStop, modifier = Modifier.weight(1f).height(52.dp))
+            if (face.notNow) GlassCapsuleButton("Not now", primary = false, onClick = onNotNow, modifier = Modifier.weight(1f).height(52.dp), secondaryInk = palette.rim)
+            GlassCapsuleButton("Stop", primary = true, onClick = onStop, modifier = Modifier.weight(1f).height(52.dp),
+                primaryTint = palette.glow, primaryInk = palette.body.third)
         }
     }
 }

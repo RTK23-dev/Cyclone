@@ -62,6 +62,7 @@ def arm_stats(trials: list[dict[str, Any]]) -> dict[str, Any]:
     n = len(scored)
     low, high = wilson(passes, n)
     metrics = [(_record(t).get("metrics") or {}) for t in scored]
+    usage = [(_record(t).get("usage") or {}) for t in scored]
     return {
         "runs": len(trials),
         "scored": n,
@@ -82,7 +83,18 @@ def arm_stats(trials: list[dict[str, Any]]) -> dict[str, Any]:
         "categories": dict(Counter(t.get("category") for t in scored if t.get("verdict") == "fail")),
         "causes": dict(Counter(t.get("cause") for t in scored if t.get("verdict") == "fail").most_common(8)),
         "tools": dict(sum((Counter(m.get("toolCalls") or {}) for m in metrics), Counter()).most_common(12)),
-        "promptTokens": _num(((_record(t).get("usage") or {}).get("promptTokens")) for t in scored),
+        "promptTokens": _num(u.get("promptTokens") for u in usage),
+        "completionTokens": _num(u.get("completionTokens") for u in usage),
+        "cachedPromptTokens": _num(u.get("cachedPromptTokens") for u in usage),
+        "usageCoverage": {key: sum(type(u.get(key)) in (int, float) for u in usage)
+                          for key in ("promptTokens", "completionTokens", "cachedPromptTokens", "costUsd")},
+        "elapsedToTerminalSec": _num(t["elapsedToTerminalMs"] / 1000 for t in scored
+                                     if "elapsedToTerminalMs" in t),
+        "cleanPasses": sum(t["verdict"] == "pass" and m.get("errors") == 0 for t, m in zip(scored, metrics)),
+        "passesWithErrors": sum(t["verdict"] == "pass" and (m.get("errors") or 0) > 0
+                               for t, m in zip(scored, metrics)),
+        "passesMissingErrorTelemetry": sum(t["verdict"] == "pass" and m.get("errors") is None
+                                             for t, m in zip(scored, metrics)),
         "workspace": _workspace([((m.get("workspace") or {}).get("metrics") or {}) for m in metrics]),
         "divert": _divert(scored),
     }

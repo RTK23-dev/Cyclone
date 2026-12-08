@@ -28,6 +28,15 @@ class MindLabTest {
         assertEquals(full, MindLabVariant.parse(full.toJson()).getOrThrow())
     }
 
+    @Test fun architectureAndModeAreStrictAndRoundTrip() {
+        LabArchitecture.entries.forEach { architecture -> LabMode.entries.forEach { mode ->
+            val variant = MindLabVariant("test", architecture = architecture, mode = mode)
+            assertEquals(variant, MindLabVariant.parse(variant.toJson()).getOrThrow())
+        } }
+        assertTrue(MindLabVariant.parse(JSONObject().put("name", "test").put("architecture", "other")).isFailure)
+        assertTrue(MindLabVariant.parse(JSONObject().put("name", "test").put("mode", true)).isFailure)
+    }
+
     @Test fun badVariantsAreRefusedWithAReason() {
         listOf(
             JSONObject(),

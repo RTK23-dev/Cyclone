@@ -71,14 +71,16 @@ class CycloneAgentEnvironment internal constructor(
     private val projectionMode: ObservationProjectionMode = ObservationProjectionMode.AUTHORITATIVE,
     /** A Cyclone Mind mission: the owner's own request may type into ordinary fields ([OwnerMissionTyping]). */
     private val ownerMission: Boolean = false,
+    private val fixturePackage: String? = null,
 ) : CycloneAgentEnvironmentApi {
     constructor(
         context: Context,
         execution: com.cyclone.mobile.runtime.session.ExecutionContext = com.cyclone.mobile.runtime.session.ExecutionContext.DEFAULT,
         userTaskGoal: String? = null,
         ownerMission: Boolean = false,
+        fixturePackage: String? = null,
     ) : this(AndroidCycloneAgentRuntimePort(context.applicationContext, execution), userTaskGoal, revalidateTargets = true,
-        ownerMission = ownerMission)
+        ownerMission = ownerMission, fixturePackage = fixturePackage)
 
     private val scope = AgentObservationScope()
     private val actionHistory = ArrayDeque<AgentActionEnvelope>()
@@ -88,9 +90,25 @@ class CycloneAgentEnvironment internal constructor(
         return photoLedger.state
     }
 
+    private fun fixtureAllowed(packageName: String?): Boolean = fixturePackage == null ||
+        (packageName == fixturePackage && com.cyclone.mobile.mind.lab.PhysicalFixtureLab.currentWindow())
+
+    private fun captureScoped(): GatewayObservation {
+        if (fixturePackage != null && !fixtureAllowed(DeviceState.currentPackage)) {
+            scope.expire()
+            throw IllegalStateException("FOREGROUND_REQUIRED")
+        }
+        val value = runtime.capture()
+        if (!fixtureAllowed(value.page.packageName)) {
+            scope.expire()
+            throw IllegalStateException("FOREGROUND_REQUIRED")
+        }
+        return value
+    }
+
     override fun observe(goal: String): AgentObservationResult = synchronized(this) {
         runCatching {
-            val observation = runtime.capture()
+            val observation = captureScoped()
             val generation = scope.publish(observation.id, observation.generation.takeIf { it > 0 })
             AgentObservationResult(page = pageCard(observation, goal, generation, actionable = true))
         }.getOrElse { AgentObservationResult(failure = failureFromThrowable(it, AgentFailureLayer.OBSERVATION)) }
@@ -98,7 +116,7 @@ class CycloneAgentEnvironment internal constructor(
 
     override fun observeWithImage(goal: String): AgentObservationResult = synchronized(this) {
         runCatching {
-            val observation = runtime.captureWithImage()
+            val observation = if (fixturePackage == null) runtime.captureWithImage() else captureScoped()
             val generation = scope.publish(observation.id, observation.generation.takeIf { it > 0 })
             AgentObservationResult(page = pageCard(observation, goal, generation, actionable = true),
                 image = observation.payload.optJSONObject("screenshot")?.let { JSONObject(it.toString()) })
@@ -110,7 +128,7 @@ class CycloneAgentEnvironment internal constructor(
 
     override fun locate(goal: String): AgentSearchResult = synchronized(this) {
         runCatching {
-            val observation = runtime.capture()
+            val observation = captureScoped()
             val generation = scope.publish(observation.id, observation.generation.takeIf { it > 0 })
             AgentSearchResult(
                 page = pageCard(observation, goal, generation, actionable = true),
@@ -139,7 +157,7 @@ class CycloneAgentEnvironment internal constructor(
             )
         }
         runCatching {
-            val observation = currentVisibleObservation() ?: runtime.capture().also { scope.publish(it.id, it.generation.takeIf { it > 0 }) }
+            val observation = currentVisibleObservation() ?: captureScoped().also { scope.publish(it.id, it.generation.takeIf { it > 0 }) }
             val generation = scope.generation
             AgentSearchResult(
                 page = pageCard(observation, goal, generation, actionable = true),
@@ -184,7 +202,10 @@ class CycloneAgentEnvironment internal constructor(
 
     override fun screenshot(goal: String): AgentScreenshotResult = synchronized(this) {
         val visibleId = currentVisibleObservation()?.id
-        runCatching { runtime.screenshot(goal) }.fold(
+        runCatching {
+            check(fixturePackage == null) { "FOREGROUND_REQUIRED" }
+            runtime.screenshot(goal)
+        }.fold(
             onSuccess = { frame ->
                 AgentScreenshotResult(
                     goal = goal,
@@ -207,7 +228,8 @@ class CycloneAgentEnvironment internal constructor(
 
     override fun act(tool: String, params: JSONObject, goal: String): AgentActionEnvelope = synchronized(this) {
         val effectiveGoal = goal.ifBlank { tool.removePrefix("phone.").replace('_', ' ') }
-        if (tool !in LOCAL_MUTATING_TOOLS) {
+        if (tool !in LOCAL_MUTATING_TOOLS || (fixturePackage != null &&
+                tool !in setOf("phone.click", "phone.type", "phone.scroll"))) {
             return@synchronized failureEnvelope(
                 tool,
                 effectiveGoal,
@@ -229,7 +251,7 @@ class CycloneAgentEnvironment internal constructor(
         var visibleGeneration = scope.generation
         var rawElementId = elementId(params, before)
         // Plan 21 (Hands): a Mind mission may type into the text box that has focus, without a ref.
-        val focusedType = ownerMission && tool == "phone.type" && rawElementId == null && params.optBoolean("focused")
+        val focusedType = fixturePackage == null && ownerMission && tool == "phone.type" && rawElementId == null && params.optBoolean("focused")
         if (tool in ELEMENT_ID_REQUIRED_TOOLS && rawElementId == null && !focusedType) {
             return@synchronized failureEnvelope(
                 tool,
@@ -289,7 +311,7 @@ class CycloneAgentEnvironment internal constructor(
 
         // Re-observe once at the execution boundary, then bind a new ID. Never repair coordinates.
         if (revalidateTargets && rawElementId != null) {
-            val fresh = runCatching { runtime.capture() }.getOrElse {
+            val fresh = runCatching { captureScoped() }.getOrElse {
                 scope.expire()
                 return@synchronized failureEnvelope(tool, effectiveGoal,
                     failureFromThrowable(it, AgentFailureLayer.OBSERVATION), before, visibleGeneration)
@@ -307,6 +329,7 @@ class CycloneAgentEnvironment internal constructor(
         }
         val normalizedParams = JSONObject(params.toString())
             .put("fastPath", true)
+        fixturePackage?.let { normalizedParams.put("fixturePackage", it) }
         dropSelector?.let { normalizedParams.remove("toElementId"); normalizedParams.put("toSelector", it) }
         if (com.cyclone.mobile.fastpath.MutationGrounding.requiredFor(tool)) {
             normalizedParams.put("observationId", before.id)
@@ -401,6 +424,7 @@ class CycloneAgentEnvironment internal constructor(
         val androidExecutionOk = result.ok || executorAssertionFailed
         val after = if (ActionOutcomePolicy.shouldCaptureAfter(result.error?.code)) {
             runCatching { runtime.captureAfter(tool, normalizedParams, before) }.getOrNull()
+                ?.takeIf { fixtureAllowed(it.page.packageName) }
         } else {
             null
         }
@@ -439,7 +463,7 @@ class CycloneAgentEnvironment internal constructor(
         }
         val failure = executionFailure ?: verificationFailure
 
-        val learning = if (verification.passed && before.page.pageKey != after?.page?.pageKey) {
+        val learning = if (fixturePackage == null && verification.passed && before.page.pageKey != after?.page?.pageKey) {
             runCatching {
                 runtime.recordLearning(
                     effectiveGoal,
@@ -543,7 +567,8 @@ class CycloneAgentEnvironment internal constructor(
     private fun currentVisibleObservation(): GatewayObservation? {
         val visibleId = scope.observationId ?: return null
         val current = runtime.current() ?: return null
-        return current.takeIf { it.id == visibleId }
+        return current.takeIf { it.id == visibleId && fixtureAllowed(it.page.packageName) &&
+            (fixturePackage == null || fixtureAllowed(DeviceState.currentPackage)) }
     }
 
     private fun candidates(

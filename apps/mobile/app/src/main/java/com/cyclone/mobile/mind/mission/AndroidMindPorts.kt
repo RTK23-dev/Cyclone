@@ -177,6 +177,20 @@ internal class AndroidMindOwner(
 
     override fun awaitApproval(action: String, timeoutMs: Long): MindApprovalReply = gated(action, timeoutMs, null)
 
+    override fun awaitFixtureApproval(timeoutMs: Long): MindApprovalReply {
+        val request = inbox.post(missionId, OwnerRequestKind.APPROVAL,
+            "Bench simulation: mock export of Lab Report. No real export can occur.", gate = "fixture_export")
+        onWaiting("Bench simulation: mock export")
+        try {
+            val wait = inbox.await(request, timeoutMs, cancelled)
+            return MindApprovalReply(if (wait.cancelled || cancelled()) MindApproval.CANCELLED else MindApproval.DECLINED,
+                wait.waitedMs)
+        } finally {
+            inbox.withdraw(request.id)
+            onWaiting(null)
+        }
+    }
+
     /**
      * A message sent exactly as [send] says. On a screen action GATE already holds the exact challenge; a tier-0
      * notification reply has no screen action, so the owner approves this exact text on the mission's own request

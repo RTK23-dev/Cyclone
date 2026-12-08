@@ -48,6 +48,9 @@ data class MindLabVariant(
      * reviewed route. A goal worded as a skill still runs; only the guidance is withheld. True keeps today's behaviour.
      */
     val skills: Boolean = true,
+    val architecture: LabArchitecture = LabArchitecture.CURRENT,
+    val mode: LabMode = LabMode.ONEMIND,
+    val fixtureOnly: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("name", name)
@@ -61,9 +64,12 @@ data class MindLabVariant(
         .put("plane", plane ?: JSONObject.NULL)
         .put("context", context ?: JSONObject.NULL)
         .put("skills", skills)
+        .put("architecture", architecture.wire)
+        .put("mode", mode.wire)
+        .put("fixtureOnly", fixtureOnly)
 
     companion object {
-        val KEYS = setOf("name", "modelId", "effort", "workingMinutes", "marks", "freshMemory", "promptAddendum", "useMap", "plane", "context", "skills")
+        val KEYS = setOf("name", "modelId", "effort", "workingMinutes", "marks", "freshMemory", "promptAddendum", "useMap", "plane", "context", "skills", "architecture", "mode", "fixtureOnly")
         const val CLASSIC = "classic"
         const val WORKSPACE = "workspace"
         val CONTEXTS = setOf(CLASSIC, WORKSPACE)
@@ -97,7 +103,8 @@ data class MindLabVariant(
             val context = json.optNullableString("context")
             require(context == null || context in CONTEXTS) { "variant.context must be classic or workspace." }
             MindLabVariant(name, model, effort, minutes, json.optBooleanStrict("marks", true), json.optBooleanStrict("freshMemory", true), addendum,
-                json.optBooleanStrict("useMap", true), plane, context, json.optBooleanStrict("skills", true))
+                json.optBooleanStrict("useMap", true), plane, context, json.optBooleanStrict("skills", true),
+                LabArchitecture.parse(json.optNullableString("architecture")), LabMode.parse(json.optNullableString("mode")), json.optBooleanStrict("fixtureOnly", false))
         }
 
         private fun JSONObject.optNullableString(key: String): String? =
@@ -195,6 +202,9 @@ class MissionMetrics(private val clock: () -> Long = System::currentTimeMillis) 
     /** Plan 38: plan versions, steers and the model's diversions. */
     @Volatile var divert: (() -> JSONObject?)? = null
 
+    /** Actual engine selection, added by dispatch rather than copied from the launch request. */
+    @Volatile var executedLabArm: Pair<String, String>? = null
+
     fun toJson(): JSONObject = synchronized(lock) {
         JSONObject()
             .put("workspace", workspace?.let { runCatching { it() }.getOrNull() } ?: JSONObject.NULL)
@@ -218,6 +228,10 @@ class MissionMetrics(private val clock: () -> Long = System::currentTimeMillis) 
             .put("finishRejections", finishRejections)
             .put("firstErrorTurn", firstErrorTurn ?: JSONObject.NULL)
             .put("errorTail", JSONArray(errorTail.toList()))
+            .apply { executedLabArm?.let { (architecture, mode) ->
+                put("architecture", architecture)
+                put("mode", mode)
+            } }
     }
 
     companion object {

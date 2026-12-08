@@ -64,34 +64,75 @@ import com.kyant.capsule.ContinuousCapsule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * R6 Home header (docs/design/redesign/rounds/R6-calm.md): Settings on the left, the search pill in the middle, the
- * Cyclone mark on the right (Ask Cyclone), like a banking app's top row.
- */
+/** Shared, pinned header for the four non-chat destinations. The profile button opens Settings. */
 @Composable
-internal fun HomeTopBar(onSettings: () -> Unit, onSearch: () -> Unit, onAi: () -> Unit) {
+internal fun CycloneMainTopBar(
+    onSettings: () -> Unit,
+    onSearch: () -> Unit,
+    onAi: () -> Unit,
+    modifier: Modifier = Modifier,
+    refreshTick: Int = 0,
+    presentationOnly: Boolean = false,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var profile by remember { mutableStateOf<com.cyclone.mobile.runtime.workspaces.CycloneProfileRecord?>(null) }
+    LaunchedEffect(context, refreshTick, presentationOnly) {
+        if (!presentationOnly) profile = withContext(Dispatchers.IO) {
+            val userId = ProfileSetupRuntime.currentUserId()
+            runCatching { ProfileRegistryStore.records(context).firstOrNull { it.androidUserId == userId } }
+                .getOrNull()
+        }
+    }
+
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        modifier.fillMaxWidth().heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AskRoundChip("Settings", onSettings, shineOffset = 0.1f) {
-            Icon(CycloneIcons.Menu, null, Modifier.size(22.dp), tint = AskGlass.Ink)
+        AskRoundChip("Settings", onSettings, size = 48.dp, shineOffset = 0.1f) {
+            Box(contentAlignment = Alignment.Center) {
+                val look = profile
+                ProfileAvatar(
+                    label = look?.label ?: "Settings",
+                    emoji = look?.emoji,
+                    color = look?.color ?: 0xFF335583,
+                    size = 40.dp,
+                    icon = CycloneIcons.Person.takeIf { look?.emoji.isNullOrBlank() },
+                )
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape)
+                        .background(AskGlass.PaintedChrome).border(.6.dp, AskGlass.Hairline, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(CycloneIcons.Settings, null, Modifier.size(10.dp), tint = AskGlass.Ink)
+                }
+            }
         }
         Row(
             Modifier.weight(1f).heightIn(min = 46.dp)
+                .askGlass(23.dp, GlassTier.CHROME, 0.23f, ContinuousCapsule)
+                .clip(ContinuousCapsule)
+                .clickable(role = Role.Button, onClickLabel = "Open search", onClick = onSearch)
+                .semantics { contentDescription = "Search Cyclone" }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(CycloneIcons.Search, null, Modifier.size(19.dp), tint = AskGlass.Ink)
+            Text("Search", color = AskGlass.Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(
+            Modifier.heightIn(min = 46.dp).widthIn(max = 166.dp)
                 .askGlass(23.dp, GlassTier.CHROME, 0.15f, ContinuousCapsule)
                 .clip(ContinuousCapsule)
-                .clickable(role = Role.Button, onClickLabel = "Search", onClick = onSearch)
-                .semantics { contentDescription = "Search Cyclone" }
-                .padding(horizontal = 14.dp),
+                .clickable(role = Role.Button, onClickLabel = "Open Cyclone Chat", onClick = onAi)
+                .padding(start = 11.dp, end = 13.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(CycloneIcons.Search, null, Modifier.size(21.dp), tint = AskGlass.Ink)
-            Text("Search", color = AskGlass.Muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            CycloneOrbitMark(Modifier.size(18.dp))
+            Text("Cyclone Chat", color = AskGlass.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
         }
-        AskRoundChip("Open Ask Cyclone", onAi, shineOffset = 0.15f) { CycloneOrbitMark(Modifier.size(22.dp)) }
     }
 }
 

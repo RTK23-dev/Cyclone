@@ -115,6 +115,14 @@ fun CycloneMobileV32App() {
                                 onBack = { backFromSettings() },
                                 onSearch = { searchOpen = true },
                             )
+                        } else if (!marketOpen && destination != V32Destination.AI) {
+                            CycloneMainTopBar(
+                                onSettings = { settingsSection = ""; settingsOpen = true },
+                                onSearch = { searchOpen = true },
+                                onAi = { destination = V32Destination.AI },
+                                modifier = Modifier.padding(horizontal = CycloneSpacing.Page, vertical = 10.dp),
+                                refreshTick = refreshTick,
+                            )
                         }
                     },
                     bottomBar = {
@@ -148,7 +156,6 @@ fun CycloneMobileV32App() {
                                             onAi = { destination = V32Destination.AI },
                                             onRoutines = { destination = V32Destination.ROUTINES },
                                             onSettings = { settingsOpen = true },
-                                            onSearch = { searchOpen = true },
                                             onProfiles = { destination = V32Destination.PROFILES },
                                             onBrain = { destination = V32Destination.BRAIN },
                                             onOpenRecent = {
@@ -172,9 +179,7 @@ fun CycloneMobileV32App() {
                                                 settingsSection = section
                                                 settingsOpen = true
                                             },
-                                            onRoutines = { destination = V32Destination.ROUTINES },
-                                            onBrain = { destination = V32Destination.BRAIN },
-                                        ) { settingsOpen = true }
+                                        ) { settingsSection = ""; settingsOpen = true }
                                         V32Destination.ROUTINES -> CycloneRoutinesPage(
                                             context,
                                             refreshTick,
@@ -228,7 +233,6 @@ private fun V32HomePage(
     onAi: () -> Unit,
     onRoutines: () -> Unit,
     onSettings: () -> Unit,
-    onSearch: () -> Unit,
     onProfiles: () -> Unit,
     onBrain: () -> Unit,
     onOpenRecent: (RecentActivityItem) -> Unit,
@@ -249,7 +253,7 @@ private fun V32HomePage(
         profiles = profiles,
         readinessLabel = readinessLabel,
         live = live, history = history, routines = routines,
-        onAi = onAi, onRoutines = onRoutines, onSettings = onSettings, onSearch = onSearch, onBrain = onBrain,
+        onAi = onAi, onRoutines = onRoutines, onSettings = onSettings, onBrain = onBrain,
         onOpenRecent = onOpenRecent, onOpenRoutine = onOpenRoutine, onReadiness = onReadiness,
         onProfile = { p ->
             val entry = p.connector
@@ -274,7 +278,6 @@ internal fun V32HomeContent(
     onAi: () -> Unit,
     onRoutines: () -> Unit,
     onSettings: () -> Unit,
-    onSearch: () -> Unit,
     onBrain: () -> Unit,
     onProfile: (HomeProfile) -> Unit,
     onSubmit: (String) -> Unit,
@@ -284,7 +287,7 @@ internal fun V32HomeContent(
     onReadiness: () -> Unit = {},
 ) {
     // R6 (docs/design/redesign/rounds/R6-calm.md): Home on the calm blue, like a banking app's home. The header with the
-    // search pill, the profile slider, four round actions, then the live task, recent activity and routines.
+    // shared scaffold header sits above the profile slider, quick actions and activity.
     com.cyclone.mobile.ui.v32.ask.AskGlassPage(withScene = false, greetingShade = false) {
         Column(Modifier.fillMaxSize()) {
             LazyColumn(
@@ -292,7 +295,10 @@ internal fun V32HomeContent(
                 contentPadding = cyclonePageInsets(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item { HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi) }
+                // The debug preview does not have the root scaffold; show the same header in its sample.
+                if (presentationOnly) item {
+                    CycloneMainTopBar(onSettings, {}, onAi, presentationOnly = true)
+                }
 
                 item { ProfileSlider(profiles, onProfile) }
 

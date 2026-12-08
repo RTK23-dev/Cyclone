@@ -86,6 +86,9 @@ class MindLoop(
     private val goalMet: () -> String? = { null },
     /** Plan 69 §5.5: as OneMind's wheel, true once the mind wrote a new plan (plan_write); the loop ends after that turn. */
     private val handBack: () -> Boolean = { false },
+    private val plansEnabled: Boolean = true,
+    private val adaptiveEvidence: AdaptiveEvidence? = null,
+    private val recoveryModel: MindModel? = null,
 ) {
     private var goalNoted = false
     private var model: MindModel = primary
@@ -137,7 +140,8 @@ class MindLoop(
             }
             ownerSteers().filter(String::isNotBlank).forEach { text ->
                 val version = runCatching { toolbox.onSteer(text) }.getOrDefault(0)
-                conversation.add(MindMessage.User(MindPrompt.steered(text, version.coerceAtLeast(2))))
+                conversation.add(MindMessage.User(if (plansEnabled) MindPrompt.steered(text, version.coerceAtLeast(2))
+                    else "The owner changed the goal. Follow the newest goal, not the previous one: " + text))
                 listener.onNotice(turn, "Owner changed the task: ${text.take(160)}")
                 silentTurns = 0
             }
@@ -163,7 +167,14 @@ class MindLoop(
                 conversation.add(MindMessage.User(MindPrompt.COMPACTED, origin = MindMessage.User.Origin.HARNESS))
             }
             workspace?.let { ws -> guarded { ws.beginTurn(turn, conversation.size(), working(), budget.workingMs) } }
-            val reply = when (val attempt = ask(conversation, remaining)) {
+            val recover = recoveryModel != null && adaptiveEvidence?.recover() == true
+            if (recover) {
+                listener.onNotice(turn, "Adaptive recovery: re-evaluating the current evidence.")
+                conversation.add(MindMessage.User("The last route stalled or completion was refused. Inspect current evidence; " +
+                    "choose another available action, or pause if there is no verified safe route. Do not retry a refused approval.",
+                    origin = MindMessage.User.Origin.HARNESS))
+            }
+            val reply = when (val attempt = ask(conversation, remaining, recoveryModel.takeIf { recover })) {
                 is Attempt.Reply -> attempt.reply
                 is Attempt.Stop -> return end(attempt.status, attempt.summary, null, conversation)
             }
@@ -220,6 +231,8 @@ class MindLoop(
                 screens += if (model.vision) MindMessage.User("Screenshot after ${call.name}:", image, MindMessage.User.Origin.SCREEN)
                 else MindMessage.User("A screenshot was taken, but the current model cannot see images; rely on the text description.", origin = MindMessage.User.Origin.HARNESS)
             }
+            adaptiveEvidence?.receipt(call.name, result.ok, result.text.startsWith("NOT RUN"),
+                result.screenProof != null || result.ending != null)
             trackFailure(call, result, conversation)
             if (result.ending != null && ending == null) ending = result
             if (result.changedScreen && stoppedBy == null) stoppedBy = call.name
@@ -247,7 +260,9 @@ class MindLoop(
         val count = (failures[key] ?: 0) + 1
         failures[key] = count
         if (count == REPEATED_FAILURE_NOTE_AT) {
-            conversation.add(MindMessage.User(MindPrompt.repeatedFailure(call.name, count), origin = MindMessage.User.Origin.HARNESS))
+            conversation.add(MindMessage.User(if (plansEnabled) MindPrompt.repeatedFailure(call.name, count)
+                else "The action failed repeatedly. Re-observe the current state and choose a different safe action.",
+                origin = MindMessage.User.Origin.HARNESS))
         }
     }
 
@@ -257,7 +272,7 @@ class MindLoop(
     }
 
     /** One model decision, with recovery: wait out rate limits, retry transient trouble, switch to the backup model. */
-    private fun ask(conversation: MindConversation, remainingMs: Long): Attempt {
+    private fun ask(conversation: MindConversation, remainingMs: Long, overrideModel: MindModel? = null): Attempt {
         var transient = 0
         var rateLimited = 0
         var deadlines = 0
@@ -266,12 +281,13 @@ class MindLoop(
             if (cancelled()) return Attempt.Stop(MindStatus.CANCELLED, "Stopped by the owner.")
             val left = budget.workingMs - working()
             if (left <= 0) return Attempt.Stop(MindStatus.OUT_OF_BUDGET, outOfBudget("working time used up", conversation))
-            listener.onModelStart(turn, model)
+            val attemptModel = overrideModel ?: model
+            listener.onModelStart(turn, attemptModel)
             val tail = workspace?.let { ws -> guarded { ws.liveState() } }
             val request = MindModelRequest(conversation.toWire(native, tail), toolbox.specs(), native,
                 budget.perCallMs.coerceAtMost(left.coerceAtLeast(MIN_CALL_MS)))
             try {
-                return Attempt.Reply(model.complete(request))
+                return Attempt.Reply(attemptModel.complete(request))
             } catch (error: MindModelError.Cancelled) {
                 return Attempt.Stop(MindStatus.CANCELLED, "Stopped by the owner.")
             } catch (error: MindModelError.ToolsUnsupported) {

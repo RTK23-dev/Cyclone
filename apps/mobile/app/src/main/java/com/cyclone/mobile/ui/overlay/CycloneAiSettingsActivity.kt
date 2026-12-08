@@ -12,6 +12,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,10 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,9 +49,13 @@ import com.cyclone.mobile.ai.OpenRouterCatalogStore
 import com.cyclone.mobile.ai.OpenRouterSecretStore
 import com.cyclone.mobile.ai.model.ModelQualificationOutcome
 import com.cyclone.mobile.ai.model.ModelQualificationRunner
-import com.cyclone.mobile.ui.v32.CycloneOpenRouterCatalog
 import com.cyclone.mobile.ui.v32.CycloneReasoningSelector
 import com.cyclone.mobile.ui.v32.CycloneV32Theme
+import com.cyclone.mobile.ui.v32.CycloneV32TopBar
+import com.cyclone.mobile.ui.v32.CycloneSignatureSystemBars
+import com.cyclone.mobile.ui.v32.CycloneSettingsPage426
+import com.cyclone.mobile.ui.v32.Settings426Surface
+import com.cyclone.mobile.ui.v32.ask.AskGlassWorld
 import com.cyclone.mobile.ui.overlay.tracefield.TraceFieldMode
 import com.cyclone.mobile.ui.overlay.tracefield.TraceFieldPrefs
 import com.cyclone.mobile.ui.overlay.tracefield.TraceFieldRuntime
@@ -66,15 +71,65 @@ class CycloneAiSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            CycloneV32Theme {
-                AiSettingsContent(context = this, onBack = { finish() })
+            CycloneV32Theme(glass = true) {
+                val context = this
+                var advanced by rememberSaveable { mutableStateOf(false) }
+                var section by rememberSaveable { mutableStateOf("Model & API") }
+                var revision by remember { mutableStateOf(0) }
+                fun back() {
+                    if (advanced) {
+                        advanced = false
+                        revision++
+                    } else finish()
+                }
+                androidx.activity.compose.BackHandler(onBack = ::back)
+                CycloneSignatureSystemBars(glass = true)
+                AskGlassWorld(aiStage = false) {
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                        containerColor = Color(0xF2111720),
+                        topBar = {
+                            CycloneV32TopBar("Settings", settingsOpen = true, ready = true, onSettings = {}, onBack = ::back)
+                        },
+                    ) { insets ->
+                        Column(Modifier.fillMaxSize().padding(insets)) {
+                            if (advanced) {
+                                AiSettingsContent(context = context)
+                            } else {
+                                Column(Modifier.weight(1f)) {
+                                    CycloneSettingsPage426(context, revision, { revision++ }, section, onSection = {
+                                        if (it.isBlank()) finish() else section = it
+                                    })
+                                }
+                                TextButton(onClick = { advanced = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                    Text("Advanced AI controls")
+                                }
+                                if (section == "Model & API") {
+                                    var labMessage by remember { mutableStateOf("") }
+                                    TextButton(onClick = {
+                                        labMessage = if (com.cyclone.mobile.mind.lab.PhysicalFixtureLab.begin(context))
+                                            "Bench fixture test window enabled." else
+                                            "Install the reviewed offline Bench fixture and choose your test model first."
+                                    }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Enable fixture tests") }
+                                    if (com.cyclone.mobile.mind.lab.PhysicalFixtureLab.active()) {
+                                        TextButton(onClick = {
+                                            com.cyclone.mobile.mind.lab.PhysicalFixtureLab.revoke()
+                                            labMessage = "Fixture testing disabled."
+                                        }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Disable fixture tests") }
+                                    }
+                                    if (labMessage.isNotBlank()) Text(labMessage, modifier = Modifier.padding(horizontal = 12.dp))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AiSettingsContent(context: Context, onBack: () -> Unit) {
+private fun AiSettingsContent(context: Context) {
     val scope = rememberCoroutineScope()
     val catalogRevision by OpenRouterCatalogStore.revision.collectAsState()
     val pickerModels = remember(catalogRevision) { OpenRouterCatalogStore.picker(context) }
@@ -97,35 +152,9 @@ private fun AiSettingsContent(context: Context, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onBack) {
-                    Icon(CycloneIcons.ArrowLeftRTL, null)
-                    Spacer(Modifier.size(6.dp))
-                    Text("Back")
-                }
-                Spacer(Modifier.weight(1f))
-                Text("AI settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            }
+            Text("Advanced AI controls", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
 
-        item {
-            SettingsCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(CycloneIcons.SmartToy, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.size(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Model", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Model choice and compatibility checks live here so the floating bar stays only about asking.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        item { SettingsCard { CycloneOpenRouterCatalog(context) } }
         item { Text("Choose model", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         items(pickerModels, key = { it.id }) { model ->
             FilterChip(
@@ -903,12 +932,9 @@ private fun ColumnScope.BackgroundCheckSection(onDone: () -> Unit) {
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
+    Settings426Surface {
         Column(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

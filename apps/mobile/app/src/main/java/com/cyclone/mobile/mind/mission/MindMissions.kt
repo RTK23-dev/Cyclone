@@ -1,5 +1,10 @@
 package com.cyclone.mobile.mind.mission
 
+import com.cyclone.mobile.mind.AdaptiveEvidence
+import com.cyclone.mobile.mind.MindToolbox
+import com.cyclone.mobile.mind.lab.LabArchitecture
+import com.cyclone.mobile.mind.lab.LabMode
+
 import android.content.Context
 import com.cyclone.mobile.DeviceState
 import com.cyclone.mobile.agent.tools.CycloneAgentEnvironment
@@ -368,6 +373,7 @@ object MindMissions {
         val app = context.applicationContext
         val missions = store(app)
         val mission = missions.load(id)?.takeIf { it.status.resumable } ?: return false
+        if (mission.lab?.variant?.fixtureOnly == true) return false
         val journal = missions.loadJournal(id) ?: return false
         val reason = when (mission.status) {
             MissionStatus.PAUSED -> "its working time ran out and the owner gave it more"
@@ -551,7 +557,7 @@ object MindMissions {
             if (initial.id in runs) return false
             val run = Run(initial, front)
             run.handover = handover?.trim()?.take(1_500)?.takeIf { it.isNotBlank() }
-            run.flash = flash
+            run.flash = initial.lab?.variant?.mode?.let { it == LabMode.FLASH } ?: flash
             run.signup = signup
             run.setup = setup
             com.cyclone.mobile.policy.PublishGate.running = { id -> find(id) != null }
@@ -652,20 +658,22 @@ object MindMissions {
             // A lab variant changes only what it names, for this mission only. Lab runs never fall back to a backup
             // model, so a result always belongs to the model the variant asked for.
             val variant = run.mission.lab?.variant
+            val architecture = variant?.architecture ?: LabArchitecture.CURRENT
+            val noPlan = architecture != LabArchitecture.CURRENT
             val primaryId = variant?.modelId?.let(OpenRouterCatalogStore::canonicalId) ?: OpenRouterCatalogStore.activeId(context)
             require(primaryId.isNotBlank()) { "Choose a verified model in Cyclone's AI settings first." }
             val backupId = if (variant != null) null else OpenRouterCatalogStore.backupId(context).takeIf { it.isNotBlank() }
             val effort = variant?.effort ?: context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("openrouter_reasoning_effort", "medium")
             traceId = run.mission.traceId?.takeIf { resume != null } ?: AgentTraceRuntime.start(context, run.mission.goal, primaryId)
             val trace = traceId
-            fun model(id: String): MindModel {
+            fun model(id: String, reasoningEffort: String? = effort): MindModel {
                 val preset = OpenRouterCatalogStore.preset(context, id)
-                return OpenRouterMindModel(key, id, preset.label, preset.vision, effort, trace, run.cancellation, { run.stopRequested }) { phase, _ ->
+                return OpenRouterMindModel(key, id, preset.label, preset.vision && variant?.fixtureOnly != true, reasoningEffort, trace, run.cancellation, { run.stopRequested }) { phase, _ ->
                     if (phase.isNotBlank() && run.front) OverlayChromeRuntime.missionStatus("Thinking")
                 }
             }
             val primary = model(primaryId)
-            val backup = backupId?.let(::model)
+            val backup = backupId?.let { model(it) }
             save { it.copy(modelId = primaryId, modelLabel = primary.label, traceId = trace) }
             card(context, run) { it.copy(traceSessionId = trace) }
             AgentTraceRuntime.event(context, trace, if (resume == null) "MISSION_START" else "MISSION_RESUME",
@@ -690,8 +698,8 @@ object MindMissions {
                 })
             // Plan 37: a Lab arm chooses its context; the owner's missions follow the setting. Lab runs without the
             // knob stay classic, so older experiments measure the same thing.
-            val workspace = if (variant?.context == com.cyclone.mobile.mind.lab.MindLabVariant.WORKSPACE ||
-                variant == null && workspaceEnabled(context)) {
+            val workspace = if (!noPlan && (variant?.context == com.cyclone.mobile.mind.lab.MindLabVariant.WORKSPACE ||
+                variant == null && workspaceEnabled(context))) {
                 com.cyclone.mobile.mind.workspace.MissionWorkspace.fromJson(resume?.workspace) ?: com.cyclone.mobile.mind.workspace.MissionWorkspace()
             } else null
             // Planes (plan 25): the owner's missions may move between the main screen and a background screen. Lab
@@ -707,7 +715,9 @@ object MindMissions {
                 else -> null
             }
             run.planes = planes
-            val environment = planes?.initialEnvironment() ?: CycloneAgentEnvironment(context, userTaskGoal = run.mission.goal, ownerMission = true)
+            val fixturePackage = com.cyclone.mobile.mind.lab.PhysicalFixtureLab.PACKAGE.takeIf { variant?.fixtureOnly == true }
+            val environment = planes?.initialEnvironment() ?: CycloneAgentEnvironment(context, userTaskGoal = run.mission.goal, ownerMission = true,
+                fixturePackage = fixturePackage)
             // Fresh lab runs neither read nor write the owner's memory: each run starts from the same place.
             val fresh = variant?.freshMemory == true
             val labMemoryFile = if (fresh) File(context.cacheDir, "lab-memory-${run.id}.json").also { it.delete() } else null
@@ -720,6 +730,7 @@ object MindMissions {
             // Plan 59: an Account Setup run keeps its password (memory only) for the moment the account is created.
             if (run.setup != null) com.cyclone.mobile.secrets.SealedDelivery.keepPasswordFor(run.id)
             val toolbox = PhoneMindToolbox(environment, owner, device, run.mission.goal, { run.stopRequested }, memory = memory, missionId = run.id,
+                fixtureOnly = fixturePackage != null,
                 marker = if (variant?.marks == false) null else AndroidMindImageMarker, trail = trail,
                 learned = if (useMap) learnedHints(context) else null,
                 maps = if (useMap) missionMaps(context) else null,
@@ -739,7 +750,7 @@ object MindMissions {
                 codes = if (run.mission.lab == null) com.cyclone.mobile.codes.AndroidMindCodes(context) else null,
                 nativeSkills = skillsOn)
             // Lab missions keep a local copy of the screens the crew saw, for replay on a computer. Owner missions get none.
-            if (run.mission.lab != null) toolbox.traceSink = com.cyclone.mobile.mind.one.LabTrace.sinkFor(context, run.id)
+            if (run.mission.lab != null && fixturePackage == null) toolbox.traceSink = com.cyclone.mobile.mind.one.LabTrace.sinkFor(context, run.id)
             // Plan 26: the start question ("you are using WhatsApp: when you're done / now / take it") is the mission's
             // own owner question, answered on the same card as any other.
             planes?.attach(toolbox) { question, choices -> owner.ask(question, choices, 10 * 60_000L).takeIf { it.answered }?.text }
@@ -747,7 +758,15 @@ object MindMissions {
             // Plan 69 checkpoint 3: OneMind is the engine behind every Flash and Mind request. Account setup and sign-up
             // mapping keep their own Mind runs, and so does a run resumed from a journal written before OneMind.
             val savedScore = if (resume != null) runCatching { missions.loadScore(run.id) }.getOrNull() else null
-            val oneMind = run.setup == null && run.signup == null && (resume == null || savedScore != null)
+            val oneMind = !noPlan && run.setup == null && run.signup == null && (resume == null || savedScore != null)
+            if (variant != null) {
+                val executed = when {
+                    oneMind -> LabArchitecture.CURRENT.wire
+                    noPlan -> architecture.wire
+                    else -> "legacy-direct"
+                }
+                metrics.executedLabArm = executed to (if (run.flash) LabMode.FLASH.wire else LabMode.ONEMIND.wire)
+            }
             var oneMindRecord: org.json.JSONObject? = null
             if (oneMind) {
                 val situation = if (run.front) toolbox.situation() else Crew.BEHIND_SITUATION.format(device.now())
@@ -770,7 +789,10 @@ object MindMissions {
                 oneMindRecord = record
             } else {
             val native = resume?.nativeTools ?: (OpenRouterCatalogStore.lookup(primaryId)?.nativeTools != false)
-            val system = MindPrompt.system(null, native, toolbox.specs(), device.now(), device.device()) +
+            val directTools = if (noPlan) object : MindToolbox by toolbox {
+                override fun specs() = toolbox.specs().filterNot { it.name == "plan_update" }
+            } else toolbox
+            val system = MindPrompt.system(null, native, directTools.specs(), device.now(), device.device(), noPlan = noPlan) +
                 (if (workspace != null) "\n\n" + MindPrompt.workspaceRules() else "") +
                 (if (toolbox.specs().any { it.name == "port_wait" }) "\n\n" + MindPrompt.PORTS_RULES else "") +
                 (run.signup?.let { "\n\n" + MindPrompt.signupRules(appLabel(context, it)) }.orEmpty()) +
@@ -802,12 +824,16 @@ object MindMissions {
                 front = { run.front },
                 updateCard = { change -> card(context, run, change) },
                 onTurn = { turn -> save { it.copy(turns = turn) } }) { event -> save { it.withEvent(event) } }))
-            val loop = MindLoop(primary, backup, toolbox, budget, listener, cancelled = { run.stopRequested },
+            val adaptive = if (architecture == LabArchitecture.ADAPTIVE) AdaptiveEvidence() else null
+            val loop = MindLoop(primary, backup, directTools, budget, listener, cancelled = { run.stopRequested },
                 ownerMessages = { drainOwnerMessages(run) }, nativeTools = native, workspace = workspace,
                 ownerSteers = { buildList { while (true) add(run.steers.poll() ?: break) } }, paused = { run.paused },
-                goalMet = PhoneSettingReader.checkFor(context, run.mission.goal))
+                goalMet = if (fixturePackage != null) ({ null }) else PhoneSettingReader.checkFor(context, run.mission.goal),
+                plansEnabled = !noPlan, adaptiveEvidence = adaptive,
+                recoveryModel = adaptive?.let { model(primaryId, "high") })
             outcome = loop.run(conversation, resume?.checkpoint())
-            oneMindRecord = runCatching { recorder.toJson() }.getOrNull()
+            oneMindRecord = runCatching { recorder.toJson()
+                .put("adaptiveRecoveries", adaptive?.recoveries ?: 0) }.getOrNull()
             }
             val result = outcome!!
             save {
@@ -860,7 +886,8 @@ object MindMissions {
         com.cyclone.mobile.mind.modes.CycloneModes.registerHomes(context)
         // Plan 72: what each app taught the crew, on by default, kept on this phone (structure only).
         val memory = com.cyclone.mobile.mind.one.FileMoveMemory(java.io.File(context.applicationContext.filesDir, "Cyclone Brain/Moves"))
-        val crew = com.cyclone.mobile.mind.one.AndroidMinds.crew(toolbox, key, ledger, zdr, breaker, memory)
+        val crew = com.cyclone.mobile.mind.one.AndroidMinds.crew(toolbox, key, ledger, zdr, breaker,
+            if (run.mission.lab?.variant?.freshMemory == true && run.mission.lab?.variant?.useMap == false) null else memory)
         val compactAt = com.cyclone.mobile.mind.one.OneMindStore.compactAt(context)
         val compactor = com.cyclone.mobile.mind.one.Compactor(compactAt,
             com.cyclone.mobile.mind.one.AndroidMinds.luna(key, trace, run.cancellation, { run.stopRequested }, ledger))

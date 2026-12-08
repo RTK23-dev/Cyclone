@@ -70,6 +70,17 @@ object PhoneToolExecutor {
         if (management || request.tool in mutatingTools) return synchronized(mutationLock) {
             try {
                 val plane = SessionContract.classify(request.params)
+                if (request.params.has("fixturePackage")) {
+                    val scopePackage = com.cyclone.mobile.mind.lab.PhysicalFixtureLab.PACKAGE
+                    check(request.params.optString("fixturePackage") == scopePackage &&
+                        plane.kind == SessionPlaneKind.FOREGROUND &&
+                        com.cyclone.mobile.mind.lab.PhysicalFixtureLab.currentWindow() &&
+                        DeviceState.currentPackage == scopePackage &&
+                        request.tool in setOf("phone.click", "phone.type", "phone.scroll") &&
+                        CycloneAccessibilityService.instance?.observe(markFresh = false)?.packageName == scopePackage) {
+                        "FOREGROUND_REQUIRED: the benchmark fixture is not foreground"
+                    }
+                }
                 if (management) {
                     check(plane.kind == SessionPlaneKind.FOREGROUND || plane.kind == SessionPlaneKind.LAYER2_WORKSPACE) {
                         "Layer 2 requires default-foreground / display 0"

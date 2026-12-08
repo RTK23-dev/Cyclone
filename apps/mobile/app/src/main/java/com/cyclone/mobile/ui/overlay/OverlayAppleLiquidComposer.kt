@@ -157,7 +157,7 @@ internal fun OverlayAppleComposerBar(
             VoiceOrbButton(
                 listening = voiceListening, enabled = !working,
                 description = if (voiceListening) "Listening. Tap to stop" else "Dictate request. Tap, or hold while you speak",
-                onStart = onDictate, onStop = onStopDictation,
+                onStart = onDictate, onStop = onStopDictation, palette = GlassPalette.ASK_COBALT,
             ) { tint -> SignatureIcon(SignatureGlyph.MIC, color = tint) }
             OverlayRequestAction(working, paused, taskKey, text.isNotBlank(), onPrimary, onPause, onStop, onSendWhileWorking,
                 onLive = onLive?.takeIf { !voiceListening })
@@ -165,36 +165,12 @@ internal fun OverlayAppleComposerBar(
     }
 }
 
-@Composable
-internal fun OverlayAppleToolsMenu(
-    sharingActive: Boolean,
-    onCamera: () -> Unit,
-    onPhotos: () -> Unit,
-    onFiles: () -> Unit,
-    onShareScreen: () -> Unit,
-    onCrossAppShare: () -> Unit,
-    onModelAndIntelligence: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    OverlayAppleGlass(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 30.dp,
-    ) {
-        OverlayAppleToolsContent(
-            sharingActive, onCamera, onPhotos, onFiles, onShareScreen, onCrossAppShare, onModelAndIntelligence,
-        )
-    }
-}
-
-/** Tools list shared by the glass menu and the bottom tools drawer. */
+/** Attachments and model controls for the Ask Cyclone tools drawer. */
 @Composable
 internal fun OverlayAppleToolsContent(
-    sharingActive: Boolean,
     onCamera: () -> Unit,
     onPhotos: () -> Unit,
     onFiles: () -> Unit,
-    onShareScreen: () -> Unit,
-    onCrossAppShare: () -> Unit,
     onModelAndIntelligence: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -215,8 +191,6 @@ internal fun OverlayAppleToolsContent(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 OverlayAppleMenuRow(CycloneIcons.AttachFile, "Files", onFiles)
-                OverlayAppleMenuRow(CycloneIcons.ScreenShare, "Share screen", onShareScreen, enabled = !sharingActive)
-                OverlayAppleMenuRow(CycloneIcons.Apps, "Cross-app share", onCrossAppShare, enabled = !sharingActive)
                 OverlayAppleMenuRow(CycloneIcons.Tune, "Model & intelligence", onModelAndIntelligence)
             }
         }

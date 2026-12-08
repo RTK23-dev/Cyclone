@@ -56,7 +56,7 @@ class CycloneTealMatrixTest {
         val home = source("CycloneV32App.kt")
         // R6: Home on the calm blue with smoked glass; the header with search, the profile slider and round actions.
         assertTrue(home.contains("com.cyclone.mobile.ui.v32.ask.AskGlassPage(withScene = false, greetingShade = false)"))
-        assertTrue(home.contains("HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi)"))
+        assertTrue(home.contains("CycloneMainTopBar("))
         assertTrue(home.contains("HomeActions(onAi = onAi, onRoutines = onRoutines, onBrain = onBrain, onMore = onSettings)"))
         assertTrue(home.contains("\"Research a topic\""))
         assertTrue(home.contains("\"Create a routine\""))

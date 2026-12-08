@@ -59,8 +59,6 @@ internal fun cycloneShortModelLabel(label: String): String {
     return core.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).joinToString(" ").ifBlank { "Cyclone" }
 }
 
-private enum class OverlaySettingsStep { MODEL, INTELLIGENCE }
-
 @Composable
 fun CycloneModelIntelligencePanel(
     modelId: String,
@@ -69,7 +67,7 @@ fun CycloneModelIntelligencePanel(
     readableSettingsNames: Boolean = false,
     onChange: (String, String) -> Unit,
 ) {
-    if (showModelSelector) OverlaySettingsWizard(modelId, effort, onChange, readableSettingsNames)
+    if (showModelSelector) InlineModelIntelligence(modelId, onChange, readableSettingsNames)
     else StandardIntelligencePanel(modelId, effort, onChange)
 }
 
@@ -101,13 +99,14 @@ private fun ModelPickerRows(
     models: List<OpenRouterModelPreset>,
     currentModel: OpenRouterModelPreset,
     labelLines: Int = 1,
+    maxHeight: androidx.compose.ui.unit.Dp = 320.dp,
     onSelect: (OpenRouterModelPreset) -> Unit,
 ) {
     val context = LocalContext.current
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 320.dp)
+            .heightIn(max = maxHeight)
             .verticalScroll(rememberScrollState()),
     ) {
         if (models.isEmpty()) {
@@ -157,9 +156,8 @@ private fun ModelPickerRows(
 }
 
 @Composable
-private fun OverlaySettingsWizard(
+private fun InlineModelIntelligence(
     modelId: String,
-    effort: String,
     onChange: (String, String) -> Unit,
     readableSettingsNames: Boolean,
 ) {
@@ -167,80 +165,52 @@ private fun OverlaySettingsWizard(
     val pickerLabelLines = v4SettingsPickerLabelLines(
         readableSettingsNames, LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale,
     )
-    var step by remember { mutableStateOf(OverlaySettingsStep.MODEL) }
     var modelListOpen by remember { mutableStateOf(false) }
     val catalogRevision by OpenRouterCatalogStore.revision.collectAsState()
-    val pickerModels = remember(catalogRevision) { OpenRouterCatalogStore.picker(context) }
+    val pickerModels = remember(context, catalogRevision) { OpenRouterCatalogStore.picker(context) }
     val currentModel = V39AiChatContract.modelForStored(modelId).let { model ->
         model.takeIf { candidate -> pickerModels.any { it.id == candidate.id } }
             ?: OpenRouterCatalogStore.preset(context, OpenRouterCatalogStore.activeId(context))
-    }
-    val reasoningOptions = remember(catalogRevision, currentModel.id) {
-        OpenRouterCatalogStore.reasoningOptions(context, currentModel.id)
     }
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            OverlaySettingsStep.entries.forEach { item ->
-                val active = item == step
-                Text(
-                    when (item) {
-                        OverlaySettingsStep.MODEL -> "Model"
-                        OverlaySettingsStep.INTELLIGENCE -> "Intelligence"
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        .clickable(role = Role.Tab) { step = item }.padding(vertical = 14.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        when (step) {
-            OverlaySettingsStep.MODEL -> {
-                CycloneLiquidMenuTrigger(
-                    title = "Model",
-                    value = currentModel.label,
-                    onClick = { modelListOpen = !modelListOpen },
-                    modifier = Modifier.fillMaxWidth(),
-                    compact = true,
-                )
-                if (modelListOpen) {
-                    ModelPickerRows(pickerModels, currentModel, labelLines = pickerLabelLines) { option ->
-                        OpenRouterCatalogStore.setActive(context, option.id)
-                        val exact = OpenRouterCatalogStore.reasoningSelection(context, option.id).orEmpty()
-                        onChange(V39AiChatContract.storageId(option), exact)
-                        modelListOpen = false
-                        step = OverlaySettingsStep.INTELLIGENCE
-                    }
+        if (pickerModels.isNotEmpty()) {
+            CycloneLiquidMenuTrigger(
+                title = "Model",
+                value = currentModel.label,
+                onClick = { modelListOpen = !modelListOpen },
+                modifier = Modifier.fillMaxWidth(),
+                compact = true,
+            )
+            if (modelListOpen) {
+                ModelPickerRows(pickerModels, currentModel, labelLines = pickerLabelLines, maxHeight = 160.dp) { option ->
+                    OpenRouterCatalogStore.setActive(context, option.id)
+                    onChange(
+                        V39AiChatContract.storageId(option),
+                        OpenRouterCatalogStore.reasoningSelection(context, option.id).orEmpty(),
+                    )
+                    // Keep the sheet open and reveal the new model's intelligence options below.
+                    modelListOpen = false
                 }
             }
-
-            OverlaySettingsStep.INTELLIGENCE -> {
-                if (currentModel.id.isBlank()) {
-                    Text("Choose an available model first.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    CycloneReasoningSelector(currentModel.id, compact = true) { selected ->
-                        onChange(V39AiChatContract.storageId(currentModel), selected)
-                    }
-                    if (reasoningOptions.isEmpty()) {
-                        Text(
-                            "This model manages its own intelligence level.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+            Text("Intelligence", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (currentModel.id.isNotBlank()) {
+                CycloneReasoningSelector(currentModel.id, compact = true) { selected ->
+                    onChange(V39AiChatContract.storageId(currentModel), selected)
                 }
             }
+        } else {
+            Text("No enabled models are available yet.", style = MaterialTheme.typography.bodySmall)
         }
-        TextButton(onClick = { openCycloneModelSettings(context) }) {
-            Text("Manage models in Settings")
+        if (!readableSettingsNames) {
+            // Provider credentials and the catalog are optional, not part of changing intelligence.
+            CycloneLiquidTextAction(
+                label = if (pickerModels.isEmpty()) "Set up models" else "Manage models",
+                onClick = { openCycloneModelSettings(context) },
+            )
         }
     }
 }

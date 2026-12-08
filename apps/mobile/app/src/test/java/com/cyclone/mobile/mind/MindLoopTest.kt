@@ -63,6 +63,28 @@ class MindLoopTest {
         assertEquals("c0_tap", wire.getJSONObject(3).getString("tool_call_id"))
     }
 
+    @Test fun adaptiveUsesSameModelRecoveryThenReturnsToNormalActing() {
+        val primary = ScriptedModel("same-model", script = mutableListOf(
+            reply("tap" to "{}"), reply("tap" to "{}"), reply("task_finish" to "{}"),
+        ))
+        val recovery = ScriptedModel("same-model", script = mutableListOf(reply("screen_look" to "{}")))
+        val evidence = AdaptiveEvidence()
+        val tools = FakeToolbox { call, _ -> when (call.name) {
+            "tap" -> MindToolResult.error("No verified screen change.")
+            "task_finish" -> MindToolResult("Verified", ending = MindEnding.COMPLETED)
+            else -> MindToolResult("Current evidence.")
+        } }
+        val outcome = MindLoop(primary, null, tools, plansEnabled = false,
+            adaptiveEvidence = evidence, recoveryModel = recovery).run(fresh())
+        assertEquals(MindStatus.COMPLETED, outcome.status)
+        assertEquals(listOf("tap", "tap", "screen_look", "task_finish"), tools.calls)
+        assertEquals(1, recovery.requests.size)
+        assertEquals(3, primary.requests.size)
+        assertEquals(1, evidence.recoveries)
+        assertTrue(recovery.requests.single().messages.toString().contains("Do not retry a refused approval."))
+        assertEquals(40, outcome.usage.promptTokens)
+    }
+
     @Test fun onlyOneScreenChangePerTurnButEveryCallGetsAResult() {
         val tools = FakeToolbox { call, _ -> if (call.name == "tap") MindToolResult("Tapped", changedScreen = true) else MindToolResult("typed") }
         val model = ScriptedModel("a", script = mutableListOf(

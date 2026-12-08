@@ -745,11 +745,9 @@ class OverlayChromeController(
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 val current by com.cyclone.mobile.ui.overlay.OverlayToolsSheetState.page.collectAsState()
-                val sharing by LiveCaptureSessionManager.state.collectAsState()
                 com.cyclone.mobile.ui.v32.CycloneV32Theme(drawBackground = false) {
                     com.cyclone.mobile.ui.overlay.OverlayToolsSheet(
                         page = if (current == com.cyclone.mobile.ui.overlay.ComposerAccessory.NONE) sheetLastPage else current,
-                        sharingActive = sharing.active,
                         aiSettings = aiSettings,
                         onAiSettingsChanged = { next ->
                             aiSettings = next
@@ -759,8 +757,6 @@ class OverlayChromeController(
                             onCamera = { launchFromSheet(Intent(service, com.cyclone.mobile.ui.overlay.OverlayAttachmentActivity::class.java).putExtra("camera", true)) },
                             onPhotos = { launchFromSheet(Intent(service, com.cyclone.mobile.ui.overlay.OverlayAttachmentActivity::class.java).putExtra("photos", true)) },
                             onFiles = { launchFromSheet(Intent(service, com.cyclone.mobile.ui.overlay.OverlayAttachmentActivity::class.java)) },
-                            onShareScreen = { launchFromSheet(Intent(service, com.cyclone.mobile.capture.LiveCaptureConsentActivity::class.java).putExtra("wholeDisplay", true)) },
-                            onCrossAppShare = { launchFromSheet(Intent(service, com.cyclone.mobile.capture.LiveCaptureConsentActivity::class.java).putExtra("wholeDisplay", true)) },
                         ),
                         blurAvailable = blurAvailable,
                         onBlurFraction = { fraction -> setSheetBlur((fraction * maxBlurPx).toInt(), blurAvailable) },

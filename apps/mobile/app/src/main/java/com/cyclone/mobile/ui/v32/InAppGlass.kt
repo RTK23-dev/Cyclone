@@ -1,5 +1,9 @@
 package com.cyclone.mobile.ui.v32
 
+import com.cyclone.mobile.ui.v32.ask.AskGlass
+import com.cyclone.mobile.ui.v32.ask.askGlass
+import com.cyclone.mobile.ui.v32.ask.GlassTier
+
 import com.cyclone.mobile.ui.CycloneIcons
 import com.kyant.capsule.ContinuousRoundedRectangle
 import androidx.compose.animation.AnimatedContent
@@ -117,7 +121,7 @@ internal fun HomeCurrentTaskCard(task: WorkspaceTaskUi) {
 }
 
 /** The grabber colour of a glass sheet: the working card's grabber. */
-internal val GlassMutedHandle = Color(0xFFA6CCCA).copy(alpha = 0.38f)
+internal val GlassMutedHandle = com.cyclone.mobile.ui.v32.ask.AskGlass.Hairline
 
 /**
  * A bottom sheet on the working card's glass (the in-app + drawer and its model page): the card's glass and radius,
@@ -131,11 +135,13 @@ internal fun InAppGlassSheet(
 ) {
     val radius = OverlayStackGeometry.CARD_RADIUS_DP.dp
     val inset = 14.dp
-    Box(modifier.fillMaxWidth().tiltGlass(radius, palette = LocalGlassPalette.current).clip(ContinuousRoundedRectangle(radius))) {
-        TiltGlassTheme {
+    val palette = com.cyclone.mobile.ui.overlay.glass.GlassPalette.ASK_COBALT
+    Box(modifier.fillMaxWidth().askGlass(radius, GlassTier.CHROME, smoke = AskGlass.SHEET_SMOKE)
+        .clip(ContinuousRoundedRectangle(radius))) {
+        TiltGlassTheme(palette = palette) {
             Column(Modifier.fillMaxWidth().padding(start = inset, end = inset, bottom = inset)) {
                 handle()
-                Box(Modifier.fillMaxWidth().background(Color(0x4D04181D), ContinuousRoundedRectangle(cycloneInsetRadius(radius, inset))).padding(12.dp)) {
+                Box(Modifier.fillMaxWidth().background(AskGlass.Veil, ContinuousRoundedRectangle(cycloneInsetRadius(radius, inset))).padding(12.dp)) {
                     content()
                 }
             }

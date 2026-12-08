@@ -80,17 +80,23 @@ val LocalTiltGlass = compositionLocalOf { false }
 
 /** The glass palette for Material text and icons inside a tilt-glass surface, plus [LocalTiltGlass]. */
 @Composable
-fun TiltGlassTheme(content: @Composable () -> Unit) {
+fun TiltGlassTheme(palette: GlassPalette = GlassPalette.TEAL, content: @Composable () -> Unit) {
+    val cobalt = palette == GlassPalette.ASK_COBALT
     val colors = MaterialTheme.colorScheme.copy(
-        primary = Teal,
-        onPrimary = Color(0xFF052528),
-        onSurface = Ink,
-        onSurfaceVariant = Muted,
-        outline = Dim,
-        outlineVariant = Dim,
+        primary = if (cobalt) palette.glow else Teal,
+        onPrimary = if (cobalt) palette.body.third else Color(0xFF052528),
+        onSurface = if (cobalt) palette.rim else Ink,
+        onSurfaceVariant = if (cobalt) palette.sheen else Muted,
+        outline = if (cobalt) palette.hairline.copy(alpha = .50f) else Dim,
+        outlineVariant = if (cobalt) palette.hairline.copy(alpha = .32f) else Dim,
     )
     MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        CompositionLocalProvider(LocalTiltGlass provides true, LocalContentColor provides Ink, content = content)
+        CompositionLocalProvider(
+            LocalTiltGlass provides true,
+            LocalGlassPalette provides (if (cobalt) palette else LocalGlassPalette.current),
+            LocalContentColor provides colors.onSurface,
+            content = content,
+        )
     }
 }
 
@@ -226,6 +232,7 @@ fun VoiceOrbButton(
     onStart: () -> Unit,
     onStop: () -> Unit,
     pushToTalk: Boolean = true,
+    palette: GlassPalette = GlassPalette.TEAL,
     content: @Composable BoxScope.(tint: Color) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -248,7 +255,7 @@ fun VoiceOrbButton(
     Box(
         Modifier.size(46.dp)
             .pressGlow(interaction)
-            .drawBehind { if (listening) drawVoiceOrb(swirl?.value ?: 0f, breath?.value ?: 0f) }
+            .drawBehind { if (listening) drawVoiceOrb(swirl?.value ?: 0f, breath?.value ?: 0f, palette) }
             .clip(CircleShape)
             .then(
                 if (listening) Modifier
@@ -282,7 +289,10 @@ fun VoiceOrbButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        content(if (listening) Color(0xFF052528) else Ink.copy(alpha = if (enabled) 1f else 0.45f))
+        val cobalt = palette == GlassPalette.ASK_COBALT
+        val ink = if (cobalt) palette.rim else Ink
+        content(if (listening) { if (cobalt) palette.body.third else Color(0xFF052528) }
+            else ink.copy(alpha = if (enabled) 1f else 0.45f))
     }
 }
 
@@ -290,7 +300,10 @@ fun VoiceOrbButton(
  * The listening orb, drawn behind the button (not clipped by it, so the breath can rise into the bar). Every glow is a
  * radial gradient that reaches zero inside what is drawn, so nothing has an edge.
  */
-private fun DrawScope.drawVoiceOrb(swirl: Float, breath: Float) {
+private fun DrawScope.drawVoiceOrb(swirl: Float, breath: Float, palette: GlassPalette) {
+    val cobalt = palette == GlassPalette.ASK_COBALT
+    val tint = if (cobalt) palette.glow else Teal
+    val body = if (cobalt) AskVoiceOrbColors else TealVoiceOrbColors
     val c = center
     val r = size.minDimension / 2f
     // The breath: an upright soft ellipse above the orb, tight below it.
@@ -299,9 +312,9 @@ private fun DrawScope.drawVoiceOrb(swirl: Float, breath: Float) {
         val glow = r * (1.22f + 0.06f * breath)
         drawCircle(
             Brush.radialGradient(
-                0f to Teal.copy(alpha = 0.48f + 0.12f * breath),
-                0.5f to Teal.copy(alpha = 0.20f + 0.06f * breath),
-                1f to Teal.copy(alpha = 0f),
+                0f to tint.copy(alpha = 0.48f + 0.12f * breath),
+                0.5f to tint.copy(alpha = 0.20f + 0.06f * breath),
+                1f to tint.copy(alpha = 0f),
                 center = pivot, radius = glow,
             ),
             radius = glow, center = pivot,
@@ -317,7 +330,7 @@ private fun DrawScope.drawVoiceOrb(swirl: Float, breath: Float) {
     clipPath(orb) {
         drawCircle(
             Brush.radialGradient(
-                0f to Color(0xFF8FF3E8), 0.45f to Color(0xFF3CC4B8), 0.85f to Color(0xFF1B8C84), 1f to Color(0xFF116560),
+                0f to body[0], 0.45f to body[1], 0.85f to body[2], 1f to body[3],
                 center = Offset(c.x + hx * r * 0.35f, c.y + hy * r * 0.35f), radius = r * 1.35f,
             ),
             radius = r, center = c,
@@ -333,6 +346,9 @@ private fun DrawScope.drawVoiceOrb(swirl: Float, breath: Float) {
             center = Offset(c.x + hx * r * 0.45f, c.y + hy * r * 0.45f), radius = r * 0.42f), radius = r, center = c)
     }
 }
+
+internal val AskVoiceOrbColors = listOf(Color(0xFFDCE8FF), Color(0xFF87AEF1), Color(0xFF446BAD), Color(0xFF203D77))
+private val TealVoiceOrbColors = listOf(Color(0xFF8FF3E8), Color(0xFF3CC4B8), Color(0xFF1B8C84), Color(0xFF116560))
 
 private val iconCache = LruCache<String, ImageBitmap>(24)
 

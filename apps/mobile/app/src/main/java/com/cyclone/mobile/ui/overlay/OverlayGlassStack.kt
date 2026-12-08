@@ -289,19 +289,20 @@ private fun OverlayQuestion(moment: OwnerMoment) {
 internal fun GlassCapsuleButton(
     label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, wrapLabel: Boolean = false,
+    primaryTint: Color = GlassTeal, primaryInk: Color = Color(0xFF052528), secondaryInk: Color = GlassInk,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier.heightIn(min = 44.dp)
             .pressGlow(interaction, 22.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(if (primary) GlassTeal.copy(alpha = if (enabled) 1f else 0.45f) else Color.White.copy(alpha = 0.08f))
+            .background(if (primary) primaryTint.copy(alpha = if (enabled) 1f else 0.45f) else Color.White.copy(alpha = 0.08f))
             .litRim(cornerRadius = 22.dp)
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = if (wrapLabel) 6.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (primary) Color(0xFF052528) else GlassInk, fontSize = 15.sp,
+        Text(label, color = if (primary) primaryInk else secondaryInk, fontSize = 15.sp,
             fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold,
             textAlign = TextAlign.Center, maxLines = if (wrapLabel) Int.MAX_VALUE else 1)
     }

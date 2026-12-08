@@ -39,6 +39,7 @@ private val DiscFill = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.07
  */
 @Composable
 fun GlassToolTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, minHeight: Dp = 76.dp) {
+    val ink = if (LocalGlassPalette.current == GlassPalette.ASK_COBALT) GlassPalette.ASK_COBALT.rim else Ink
     Column(
         modifier.heightIn(min = minHeight)
             .glassCapsule(22.dp, onClick)
@@ -46,9 +47,9 @@ fun GlassToolTile(icon: ImageVector, label: String, onClick: () -> Unit, modifie
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(DiscFill), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(21.dp), tint = Ink)
+            Icon(icon, null, Modifier.size(21.dp), tint = ink)
         }
-        Text(label, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -59,6 +60,7 @@ fun GlassToolTile(icon: ImageVector, label: String, onClick: () -> Unit, modifie
 @Composable
 fun GlassToolRow(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
+    val ink = if (LocalGlassPalette.current == GlassPalette.ASK_COBALT) GlassPalette.ASK_COBALT.rim else Ink
     val alpha = if (enabled) 1f else 0.42f
     Row(
         modifier.fillMaxWidth().heightIn(min = 52.dp)
@@ -75,9 +77,9 @@ fun GlassToolRow(icon: ImageVector, label: String, onClick: () -> Unit, modifier
                 .litRim(),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, Modifier.size(21.dp), tint = Ink)
+            Icon(icon, null, Modifier.size(21.dp), tint = ink)
         }
-        Text(label, color = Ink.copy(alpha = alpha), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+        Text(label, color = ink.copy(alpha = alpha), fontSize = 15.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

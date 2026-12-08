@@ -48,15 +48,15 @@ class CycloneAppleUiContractTest {
         assertTrue(home.contains("\"Photos\""))
         assertTrue(home.contains("filesLabel: String = \"Files\""))
         assertFalse(home.contains("\"Files & photos\""))
-        assertTrue(home.contains("\"Share screen\""))
+        assertFalse(home.contains("\"Share screen\""))
         assertTrue(ask.contains("CycloneAttachmentTools("))
         assertFalse(ask.contains("Text(\"File\")"))
         assertFalse(ask.contains("Text(\"Photo\")"))
     }
 
     @Test fun pagesDoNotDoublePadTheTabBar() {
-        // Home keeps its product header; tab destinations start with their working content.
-        assertTrue(source("CycloneV32App.kt").contains("HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi)"))
+        // The scaffold owns a shared header; individual destinations begin with their working content.
+        assertTrue(source("CycloneV32App.kt").contains("CycloneMainTopBar("))
         assertFalse(source("CycloneV32App.kt").contains("‹"))
         listOf(
             "CycloneProfilesPage.kt",
@@ -90,8 +90,8 @@ class CycloneAppleUiContractTest {
         assertFalse(design.contains("shadowElevation"))
         assertFalse(design.contains("eyebrow.uppercase()"))
 
-        // Home keeps its product header; tab destinations start with their working content.
-        assertTrue(source("CycloneV32App.kt").contains("HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi)"))
+        // The scaffold owns a shared header; individual destinations begin with their working content.
+        assertTrue(source("CycloneV32App.kt").contains("CycloneMainTopBar("))
         assertFalse(source("CycloneV32App.kt").contains("‹"))
         listOf(
             "CycloneProfilesPage.kt",

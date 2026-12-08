@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .probes import PACKAGE, READABLE_PROPS, READABLE_SETTINGS, SETTING_VALUE, WRITABLE_SETTINGS
+from . import fixture_support as fixture
 
 MISSION_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
 SUITE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
@@ -29,6 +30,7 @@ LAB_APPROVE_FILES = frozenset({"cyclone-lab-note.txt"})
 LAB_APPROVE_RECIPIENTS = frozenset({"cyclone-lab@example.com"})
 #: Alpha 108 (early stop): a mission that has not finished after this many turns is stuck; long missions may raise it.
 DEFAULT_MAX_TURNS = 30
+BENCHMARK_MODES = ("flash", "onemind")
 
 
 class MissionError(ValueError):
@@ -51,6 +53,8 @@ class LabMission:
     minutes: int = 6
     notes: str = ""
     max_turns: int = DEFAULT_MAX_TURNS
+    mode: str | None = None
+    wall_seconds: int | None = None
 
     def public(self) -> dict[str, Any]:
         return {
@@ -58,6 +62,8 @@ class LabMission:
             "apps": list(self.apps), "expect": self.expect, "minutes": self.minutes, "checks": [dict(c) for c in self.checks],
             "setup": [dict(s) for s in self.setup], "owner": dict(self.owner), "notes": self.notes,
             "maxTurns": self.max_turns,
+            **({"mode": self.mode} if self.mode is not None else {}),
+            **({"wallSeconds": self.wall_seconds} if self.wall_seconds is not None else {}),
         }
 
 
@@ -168,7 +174,7 @@ def parse_mission(raw: Any) -> LabMission:
         raise MissionError("a mission is an object")
     mission = str(raw.get("id", "?"))
     known = {"id", "title", "goal", "category", "suites", "checks", "setup", "apps", "owner", "expect", "minutes", "notes",
-             "maxTurns"}
+             "maxTurns", "mode", "wallSeconds"}
     if not set(raw) <= known:
         raise _fail(mission, f"unknown fields {sorted(set(raw) - known)}")
     if not isinstance(raw.get("id"), str) or not MISSION_ID.match(raw["id"]):
@@ -216,11 +222,19 @@ def parse_mission(raw: Any) -> LabMission:
     max_turns = raw.get("maxTurns", 80 if "long" in suites else DEFAULT_MAX_TURNS)
     if not isinstance(max_turns, int) or isinstance(max_turns, bool) or not 5 <= max_turns <= 150:
         raise _fail(mission, "maxTurns is 5..150")
+    mode = raw.get("mode")
+    wall_seconds = raw.get("wallSeconds")
+    if mode is not None and mode not in BENCHMARK_MODES:
+        raise _fail(mission, "mode is flash or onemind")
+    if mode is not None and "approve" in owner:
+        raise _fail(mission, "architecture benchmarks never approve")
+    if wall_seconds is not None and (mode is None or type(wall_seconds) is not int or not 10 <= wall_seconds <= 600):
+        raise _fail(mission, "wallSeconds requires a benchmark mode and is 10..600")
     return LabMission(
         id=raw["id"], title=raw["title"].strip(), goal=raw["goal"].strip(), category=raw["category"].strip(),
         suites=tuple(suites), checks=tuple(_validate_check(c, mission) for c in checks),
         setup=tuple(_validate_step(s, mission) for s in setup), apps=tuple(apps), owner=dict(owner),
-        expect=expect, minutes=minutes, notes=notes, max_turns=max_turns,
+        expect=expect, minutes=minutes, notes=notes, max_turns=max_turns, mode=mode, wall_seconds=wall_seconds,
     )
 
 
@@ -520,7 +534,7 @@ BUILTIN: list[dict[str, Any]] = [
 
 
 def builtin_missions() -> list[LabMission]:
-    return [parse_mission(raw) for raw in BUILTIN]
+    return [parse_mission(raw) for raw in [*BUILTIN, *fixture.suite_missions()]]
 
 
 def load_missions(custom_dir: Path | None = None) -> tuple[list[LabMission], list[str]]:
@@ -533,6 +547,8 @@ def load_missions(custom_dir: Path | None = None) -> tuple[list[LabMission], lis
                 data = json.loads(path.read_text(encoding="utf-8"))
                 for raw in data if isinstance(data, list) else [data]:
                     mission = parse_mission(raw)
+                    if mission.id.startswith(fixture.PREFIX):
+                        raise MissionError("fixture mission IDs are reserved for the pinned benchmark")
                     missions[mission.id] = mission
             except (OSError, ValueError, MissionError) as exc:
                 problems.append(f"{path.name}: {exc}"[:300])

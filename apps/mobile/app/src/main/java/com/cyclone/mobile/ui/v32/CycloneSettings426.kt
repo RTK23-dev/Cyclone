@@ -828,7 +828,7 @@ private fun V3SettingsSurface(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Settings426Surface(content: @Composable () -> Unit) {
+internal fun Settings426Surface(content: @Composable () -> Unit) {
     CycloneSurface(Modifier.fillMaxWidth()) {
         Box(Modifier.padding(16.dp)) { content() }
     }

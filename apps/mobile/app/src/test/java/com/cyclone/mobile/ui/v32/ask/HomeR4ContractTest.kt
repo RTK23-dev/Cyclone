@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** R4 → R6 (docs/design/redesign/rounds/R6-calm.md): Home on the calm blue with smoked glass, the search and the profile slider. */
+/** R4 → R6 (docs/design/redesign/rounds/R6-calm.md): Home on the calm blue with smoked glass, the shared header and the profile slider. */
 class HomeR4ContractTest {
     private fun source(relative: String): String = listOf(
         File("src/main/java/$relative"), File("app/src/main/java/$relative"), File("apps/mobile/app/src/main/java/$relative"),
@@ -31,7 +31,7 @@ class HomeR4ContractTest {
     @Test fun homeKeepsItsContentOnTheNewComponents() {
         val home = home.substringAfter("internal fun V32HomeContent(").substringBefore("private fun openSearchResult(")
         val order = listOf(
-            "HomeTopBar(onSettings = onSettings, onSearch = onSearch, onAi = onAi)",
+            "CycloneMainTopBar(onSettings, {}, onAi, presentationOnly = true)",
             "ProfileSlider(profiles, onProfile)",
             "HomeActions(onAi = onAi, onRoutines = onRoutines, onBrain = onBrain, onMore = onSettings)",
             "HomeCurrentTaskCard(current)",
@@ -57,7 +57,7 @@ class HomeR4ContractTest {
         // Owner's report (alpha.73): the + panel opened under the bar and pushed it up. It is a drawer above it now.
         assertTrue(composer.indexOf("CycloneAttachmentTools(") in 0 until composer.indexOf("        GlassComposerBar("))
         assertTrue(composer.contains("expandVertically(expandFrom = Alignment.Bottom)"))
-        assertTrue(composer.contains("BackHandler(tools) { tools = false }"))
+        assertTrue(composer.contains("BackHandler(tools)"))
         // Owner's report: "Routines" was cut off by the capsule clip around the round action and its label.
         val r6 = source("com/cyclone/mobile/ui/v32/HomeR6.kt")
         val action = r6.substringAfter("private fun HomeAction(")
