@@ -34,6 +34,27 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Stage checksum-pinned portable NSIS on the disposable runner
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'Preview tooling is hosted-Windows only.' }
+          if (-not (Test-Path -LiteralPath $env:RUNNER_TEMP -PathType Container)) { throw 'Hosted runner scratch directory is unavailable.' }
+          $toolRoot = Join-Path $env:RUNNER_TEMP ('cyclone-preview-nsis-' + [Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $toolRoot | Out-Null
+          $archive = Join-Path $toolRoot 'nsis-3.11.zip'
+          # Portable compiler package from the official NSIS SourceForge release; do not invoke its installer.
+          curl.exe --fail --location --silent --show-error --proto '=https' --proto-redir '=https' --retry 2 --max-time 90 --output $archive 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the pinned NSIS archive.' }
+          $expected = 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1'
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Pinned NSIS archive checksum mismatch.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $toolRoot
+          $compilerHome = Join-Path $toolRoot 'nsis-3.11'
+          $compiler = Join-Path $compilerHome 'makensis.exe'
+          if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) { throw 'Portable compiler missing from the verified archive.' }
+          $compilerVersion = (& $compiler /VERSION | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $compilerVersion -cne 'v3.11') { throw "Unexpected portable NSIS version: $compilerVersion" }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $compilerHome
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "CYCLONE_PREVIEW_NSIS=$compiler"
       - name: Build and verify inert, review-only Windows artifact bytes
         shell: pwsh
         run: |
@@ -44,6 +65,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Inconsistent preview metadata.' }
           python scripts/ci/verify_v5_release.py --prepare-pc-version $version --commit $head --review-preview
           if ($LASTEXITCODE -ne 0) { throw 'Preview workspace failed inert and source checks.' }
+          $compiler = Get-Command makensis.exe -CommandType Application -ErrorAction Stop
+          if ($compiler.Source -ine $env:CYCLONE_PREVIEW_NSIS) { throw 'Expected the checksum-pinned portable compiler on path.' }
           $out = 'dist/pc-review-preview'
           ./scripts/pc/build-pc-package.ps1 -Version $version -StableCandidateCommit $head -ReviewPreview -OutDir $out
           $receipt = Get-Content -Raw (Join-Path $out "Cyclone-PC-${version}-review-only-review.json") | ConvertFrom-Json
