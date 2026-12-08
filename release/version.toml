@@ -1,7 +1,7 @@
-# Local Cyclone V5 Alpha 1 metadata rehearsal only. No package is approved or publishable.
+# Cyclone V5 Alpha 1 public developer release; physical acceptance pending.
 schema = 1
 product_version = "5.0.0-alpha.1"
-channel = "preview"
+channel = "development"
 android_version_code = 500
 python_version = "5.0.0-alpha.1"
 
@@ -16,10 +16,10 @@ mcp = "5.0.0-alpha.1"
 
 [release]
 previous_mobile_version = "5.0.0-alpha.158.dev1"
-publication_authorized = false
+publication_authorized = true
 physical_pixel8 = "UNVERIFIED"
 physical_pixel8_ui_acceptance = "UNVERIFIED"
 android_signing = "ROTATED_UPDATE_COMPATIBLE_KEY_REQUIRED"
 windows_signing = "CI_UNSIGNED"
 windows_installer = "CI_UNSIGNED"
-candidate_generation = "cyclone-v5-alpha1-local-metadata-rehearsal"
+candidate_generation = "cyclone-v5-alpha1-public-developer-release"
