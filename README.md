@@ -1,76 +1,64 @@
-# Cyclone
+# Cyclone V5
 
-**Cyclone is an Android agent that can observe a phone, decide what to do, act through constrained native tools, verify the result, recover from failures and learn reusable app knowledge.**
+**V4 was the sketch. V5 is the beast.**
 
-This repository is intentionally kept as a current-product launchpad. Historical sprint plans, old control planes, one-off release workflows and retired version folders belong in Git history and GitHub Releases—not in the active tree.
+![Cyclone V4 versus V5 horse meme](docs/design/v5-launch/horse.jpg)
 
-## Current baseline — Cyclone 4.0.0 (V4 Session OS) + Cyclone One 1.1.0 (this branch)
+Cyclone brings Android automation, connected phone fleets and your AI agents into one workspace. Ask on your phone, follow work in Glass, and step in when Cyclone needs you.
 
-Mobile identity on the published V4 cut is `4.0.0` / versionCode `71` on the published **3.9.12** Background Intelligence foundation plus Stage 1 Fast Path, Stage 2 Session Kernel, Stage 3 Skill Compiler and Stage 4 Cyclone One glass (one Shizuku workspace, Take control / Continue, GATE confirm; a11y-first Page Cards, 300ms settle + fingerprint ladder; display-scoped `sessionId` + `displayId`; learn→compile→replay; JPEG-first live view, human/AI handoff, session tiles bound to `session_id`, MCP observe/act require `session_id`). Phone remains the mutation engine. Cyclone One **1.0.0** remains the last published glass/MCP companion. This branch is the One **1.1.0** PC sprint on mobile **4.0.4** / versionCode **75** with gateway/MCP **4.1.0**. Tag `one-1.1.0` is operator-after-CI and is not claimed. Physical Pixel 8 remains **UNVERIFIED**. See [One 1.1 Stage 5 release lane](docs/archive/ONE_1.1_STAGE5_RELEASE.md), [One 1.1.0 product notes](docs/releases/RELEASE_ONE_1.1.md), [V4 Stage 5 release lane](docs/archive/V4_STAGE5_RELEASE.md), [V4 4.0.0 release notes](docs/releases/RELEASE_V4.md), [V4 Stage 4 One glass](docs/archive/V4_STAGE4_ONE_GLASS.md), [V4 Stage 3 Skill Compiler](docs/archive/V4_STAGE3_SKILL_COMPILER.md), [V4 Stage 2 Session Kernel](docs/archive/V4_STAGE2_SESSION_KERNEL.md) and [V4 Stage 1 Fast Path](docs/archive/V4_STAGE1_FASTPATH.md).
+[**Download Cyclone V5**](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.1) · [Release notes](docs/releases/RELEASE_5.0.0-alpha.1.md) · [Architecture](docs/ARCHITECTURE.md)
 
-Cyclone 3.9.12 connected Ask Cyclone to isolated background app workspaces, with a compact running card, live View Progress, exact-task Take Control / Continue, local confirmation cards and preserved completed pages. Background work requires Android 15+, Shizuku and a compatible app; the PC companion remains optional. See [the 3.9.12 release notes](docs/releases/RELEASE_3.9.12.md) for that behavior and device-testing limits.
+Current release: **V5 Alpha 1** (`5.0.0-alpha.1`, Android version code 500), an official developer prerelease. Android is signed. Stable certification is separate.
 
-## Existing reliability foundation
+## Fleet Command
 
-Cyclone 3.9.9 focuses on trustworthy standalone execution, cancellation safety, completion grounding and developer-grade failure evidence:
+![Glass Devices showing 50 simulated phone screens](docs/design/v5-launch/fleet.jpg)
 
-- **Ask Cyclone** — compact floating composer with attachments/settings on the left, microphone/send on the right, and a sheet that follows downward dragging.
-- **Model compatibility** — shared portable requests, live endpoint capability filtering and an account-specific model access check. Reasoning uses provider defaults; Contributor identity and account privacy settings are preserved.
-- **Goal Contracts** — common goals compile into independently verifiable semantic effects, so model confidence alone cannot mark a task complete.
-- **Bounded completion recovery** — rejected `DONE` claims trigger stronger local verification/escalation instead of an expensive repeated-DONE spiral.
-- **Structured + Free Mode agent** — Cyclone starts with reliable semantic/learned routes, then changes strategy when verified progress stalls; GATE and policy boundaries remain mandatory.
-- **Authoritative target perception** — active execution minimizes Cyclone's own overlay and keeps target-app state separate from Cyclone chrome so the model does not plan against its own UI.
-- **Standalone provider execution** — internal API models run directly from the Android app; PC pairing is optional and provider/auth/network failures terminate with clear user-facing reasons instead of malformed-plan loops.
-- **Cancellation and deadline boundaries** — Stop and task timeout are rechecked after blocking observation/provider calls and before mutations, so late model plans cannot act after cancellation.
-- **Grounded website completion** — simple verified host navigation can finish locally without another provider turn, while intent dispatch or Cyclone's own echoed goal text never counts as proof that a website loaded.
-- **Richer model context** — compact scene, route, semantic-control, action-history and runtime-recovery evidence gives capable models a clearer picture of what Android actually shows.
-- **Progress-bounded recovery** — changing Android fingerprints do not count as task progress, repeated failures are bounded, and only verified semantic progress resets no-progress budgets.
-- **Strict phone-tool contracts** — app launches require resolvable packages and browser navigation can use the allowlisted Android HTTPS intent path as a deterministic route.
-- **Brain → Recent runs** — durable run history with sanitized `.txt` diagnostics, split tool/verification failure metrics, completion/recovery telemetry and up to 1 MiB of useful trace evidence.
-- **Privacy-first interruption handling** — cookie/consent surfaces are treated semantically without persisting raw secret input, screenshot pixels/Base64 or full accessibility trees in diagnostics.
-- **Aurora** — unobtrusive bottom-center persistent activation overlay with a small touch target.
-- **Teach + Routines** — reusable app knowledge and repeatable phone workflows.
-- **PC integration** — optional Device Gateway, Windows Companion and constrained MCP adapters without creating a second phone-control engine.
+*Actual Glass Devices UI rendered with 50 simulated devices; compact capture layout, not a validated physical fleet capacity claim.*
 
-Android package: `com.cyclone.mobile`  
-Minimum Android: 13 (API 33); isolated background displays require Android 15+
-Current mobile identity: `4.0.4` / versionCode `75` on this tree (V4 Session OS remains `4.0.0` / 71 + One 1.0.0 pairing; this branch is the One 1.1 PC sprint)
+See phone screens and health together, focus on a device, review runs, and follow tasks and approvals in a unified workspace. Connected AI agents use scoped gateway/MCP tools; the operator remains in control. The desktop experience is **browser-based Glass**, served by the optional PC gateway and CLI. The retired native Cyclone One desktop window is not part of V5.
 
-The product has two deliverables: the Android APK and the optional Windows PC companion.
-Internal API models run from the phone with internet access and an API key; PC pairing is not
-required. Core/Hermes and the separate Teamwork Sniper app are retired integrations.
+## What changed since V4
 
-Cyclone 3.9.9 is promoted only from the exact Mobile CI artifact after unit tests, lint, repository
-and security guards pass. Physical Pixel 8 acceptance remains a separate evidence gate and must not
-be inferred from a green CI build. See the [3.9.9 release audit](docs/releases/RELEASE_3.9.9.md) and the
-[broader reliability acceptance plan](docs/archive/DUO_RELIABILITY_REVIEW.md).
+- **Ask Cyclone:** Instant for quick actions, Flash for multi-step requests, OneMind for deeper work, with voice and an updated blue composer.
+- **Fleet-first Glass:** Cobalt Glass World, device focus, separate cloud phones and a calmer workspace.
+- **Workspace:** Unified tasks and approvals, live screen previews where authorized, and per-service account views.
+- **Learning:** App maps, skills, routines and run history to help Cyclone reuse verified knowledge.
+- **Reliability:** Outcome verification, bounded recovery and task ownership; the phone remains the canonical mutation engine.
+- **Control:** Required confirmations and human handoffs remain in place.
 
-## Repository
+## The Improvement Lab
+
+![Cyclone Improvement Lab research, build, run and verify loop](docs/design/v5-launch/lab.jpg)
+
+**We work on Cyclone every day. We ship changes when they earn their place.**
+
+The Lab is designed to research failures, build candidates, run matched experiments and verify outcomes independently. Reliability comes first, then quality, speed and measured cost. Experiments run beside the app; the released baseline does not absorb every experiment automatically. Native paired benchmarks and continuous-operation validation are still in progress.
+
+## Install
+
+- **Android:** [Signed APK and checksum](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.1). Android 13+; isolated background displays require Android 15+.
+- **PC gateway and Glass:** the optional Windows installer bundles the gateway, CLI and browser dashboard, not a new native Windows app. It is currently unsigned. The standalone Glass ZIP is also available on the release page.
+
+The Android agent runs independently of the companion. Consequential actions require their applicable approvals.
+
+## Verification
+
+The [official release pipeline](https://github.com/premiumcentraal-boop/Cyclone/actions/runs/48140782678) passed Android testing, packaging/signing verification, Windows gateway package smoke checks and Glass build. Earlier disposable upgrade/restore rehearsals passed on Android and Windows. Physical-device acceptance, Windows code signing and the experimental Lab challenger remain separate.
+
+## Development
 
 ```text
-apps/
-  mobile/              Android product
-  device-gateway/      PC ↔ phone gateway (also Cyclone for Windows' runtime)
-  glass/               Cyclone Glass, the browser dashboard
-
-tools/
-  codex-phone-mcp/     constrained PC agent tools
-  cyclone-agent-mcp/   generic Cyclone MCP adapter
-
-scripts/
-  ci/                  product/version guards
-  phone-gateway/       gateway setup and acceptance helpers
-  pc/                  Cyclone for Windows package build
-
-packaging/pc/         Cyclone for Windows specs, locks, installer and bundled resources
-docs/                  current architecture/development/release docs
-release/version.toml    product/component version source (this branch: One/gateway/MCP 1.1.0 / 4.1.0; mobile stays 4.0.4)
-.github/workflows/      current CI and candidate verification
+apps/mobile/          Android product and execution engine
+apps/device-gateway/  PC gateway and Glass hosting
+apps/glass/           Browser dashboard
+tools/                Constrained MCP adapters, connector SDK and testbench
+scripts/ci/            Product and version guards
+packaging/pc/          Optional web-only companion packaging
+release/version.toml   Authoritative product identity
 ```
 
-## Build the Android app
-
-Requirements: JDK 17 and Android SDK 35.
+Android build requirements: JDK 17 and Android SDK 35.
 
 ```bash
 cd apps/mobile
@@ -78,26 +66,8 @@ cd apps/mobile
 ./gradlew :app:assembleDebug
 ```
 
-Use GitHub Actions for release candidates so APK provenance, checksum and source SHA stay connected.
-
-## Development rules
-
-Read [`AGENTS.md`](AGENTS.md) before substantial work and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before changing runtime boundaries.
-
-Core invariants:
-
-- one Android package and launcher;
-- one canonical phone mutation engine (`PhoneToolExecutor`);
-- semantic evidence before coordinate/vision fallback;
-- re-observe and verify after page-changing actions;
-- explicit approval boundaries for consequential actions;
-- no credentials or raw typed secrets in Brain/run diagnostics;
-- CI evidence and physical-device evidence are reported separately.
-
-## History
-
-Old Cyclone versions, experiments and retired architecture remain available through Git history, tags, branches and GitHub Releases. They are deliberately not duplicated in the current working tree.
+Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md) before changing runtime boundaries. Historic versions remain in Git history and [Releases](https://github.com/premiumcentraal-boop/Cyclone/releases).
 
 ## License
 
-Proprietary. Third-party components remain under their respective licenses; see [`docs/OPEN_SOURCE_COMPONENTS.md`](docs/OPEN_SOURCE_COMPONENTS.md).
+Proprietary. Third-party components remain under their respective licenses; see [open-source components](docs/OPEN_SOURCE_COMPONENTS.md).
