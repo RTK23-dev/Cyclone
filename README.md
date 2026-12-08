@@ -1,6 +1,6 @@
 # Cyclone V5
 
-**V4 was the sketch. V5 is the beast.**
+## We reached the singularity!
 
 ![Cyclone V4 versus V5 horse meme](docs/design/v5-launch/horse.jpg)
 
