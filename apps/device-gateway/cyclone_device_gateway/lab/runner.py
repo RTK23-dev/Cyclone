@@ -508,8 +508,8 @@ class LabService:
     def _read(self, exp_id: str) -> dict[str, Any] | None:
         if not EXPERIMENT_ID.match(exp_id):
             return None
-        if self._active and self._active["id"] == exp_id:
-            with self._lock:
+        with self._lock:
+            if self._active and self._active["id"] == exp_id:
                 return json.loads(json.dumps(self._active))
         path = self._folder(exp_id) / "experiment.json"
         try:
