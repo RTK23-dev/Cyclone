@@ -68,7 +68,7 @@ private fun HomeDensityPreview(quality: GlassQuality, populated: Boolean) {
                     V32HomeContent(
                         profiles = profiles, readinessLabel = if (populated) null else "Setup",
                         live = null, history = history, routines = routines,
-                        onAi = {}, onRoutines = {}, onSettings = {}, onSearch = {},
+                        onAi = {}, onRoutines = {}, onSettings = {},
                         onBrain = {}, onProfile = {}, onSubmit = {}, presentationOnly = true,
                     )
                 }
