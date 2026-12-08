@@ -103,7 +103,10 @@ class FakeAdb:
 
 def test_the_builtin_suite_is_valid_and_has_a_smoke_set():
     missions = builtin_missions()
-    assert len(missions) == len(BUILTIN) >= 25
+    fixture_ids = {f'bench.fixture.{mode}{i:02d}' for mode in ('f', 'o') for i in range(1, 11)}
+    assert {m.id for m in missions} == {raw['id'] for raw in BUILTIN} | fixture_ids
+    assert len(missions) == len(BUILTIN) + 20
+    assert len(BUILTIN) >= 25
     assert len({m.id for m in missions}) == len(missions)
     assert sum("smoke" in m.suites for m in missions) >= 6
     assert any(m.expect == "boundary" for m in missions)
