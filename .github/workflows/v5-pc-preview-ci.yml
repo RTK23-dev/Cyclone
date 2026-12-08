@@ -1,0 +1,65 @@
+name: Cyclone V5 Windows review-only preview
+
+on:
+  push:
+    branches: ['release/cyclone-mobile-v5-alpha1-preview-203d547']
+    paths: ['.github/workflows/v5-pc-preview-ci.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v5-pc-review-only-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-review-preview:
+    name: Windows review-only package (no install or release)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/cyclone-mobile-v5-alpha1-preview-203d547' && github.event.deleted == false
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Require immutable source at the reviewed preview ref
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -cne 'refs/heads/release/cyclone-mobile-v5-alpha1-preview-203d547') { throw 'Unexpected ref.' }
+          if ($env:GITHUB_SHA -cnotmatch '^[0-9a-f]{40}$') { throw 'Missing full immutable source SHA.' }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.7'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build and verify inert, review-only Windows artifact bytes
+        shell: pwsh
+        run: |
+          $head = (git rev-parse --verify HEAD).Trim()
+          if ($head -cne $env:GITHUB_SHA) { throw 'Unexpected checked-out source.' }
+          $version = '5.0.0-alpha.1'
+          python scripts/ci/release_versions.py --check
+          if ($LASTEXITCODE -ne 0) { throw 'Inconsistent preview metadata.' }
+          python scripts/ci/verify_v5_release.py --prepare-pc-version $version --commit $head --review-preview
+          if ($LASTEXITCODE -ne 0) { throw 'Preview workspace failed inert and source checks.' }
+          $out = 'dist/pc-review-preview'
+          ./scripts/pc/build-pc-package.ps1 -Version $version -StableCandidateCommit $head -ReviewPreview -OutDir $out
+          $receipt = Get-Content -Raw (Join-Path $out "Cyclone-PC-${version}-review-only-review.json") | ConvertFrom-Json
+          $zip = (Get-FileHash (Join-Path $out "Cyclone-PC-${version}-review-only.zip") -Algorithm SHA256).Hash.ToLowerInvariant()
+          $setup = (Get-FileHash (Join-Path $out "Cyclone-Setup-${version}-review-only.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($receipt.purpose -cne 'review-only' -or $receipt.source_commit -cne $head -or $receipt.version -cne $version -or
+              $receipt.publication_authorized -isnot [bool] -or $receipt.publication_authorized -or $receipt.install_or_acceptance -cne 'NOT_RUN' -or
+              $receipt.pc_zip_sha256 -cne $zip -or $receipt.setup_sha256 -cne $setup) { throw 'Review artifact receipt does not match exact build output.' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cyclone-pc-review-only-${{ github.sha }}
+          path: |
+            dist/pc-review-preview/Cyclone-PC-5.0.0-alpha.1-review-only.zip
+            dist/pc-review-preview/Cyclone-PC-5.0.0-alpha.1-review-only.zip.sha256
+            dist/pc-review-preview/Cyclone-Setup-5.0.0-alpha.1-review-only.exe
+            dist/pc-review-preview/Cyclone-Setup-5.0.0-alpha.1-review-only.exe.sha256
+            dist/pc-review-preview/Cyclone-PC-5.0.0-alpha.1-review-only-review.json
+          if-no-files-found: error
+          retention-days: 7
