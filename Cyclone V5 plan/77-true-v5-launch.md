@@ -116,6 +116,9 @@ Each phase ends with a report, like plan 76's stages. The phases run one after a
 
 ### Phase 2 · Find the truth on the phone (2–3 runs; the owner's phone and an evening each)
 
+**Run locally by a Claude agent on the owner's PC:** `tools/cyclone-testbench/V5_LOCAL_AGENT.md` (install, the checklist,
+Lab nights with `v5_launch.py overnight`, the ranked list, the gate), written to use as little Claude as possible.
+
 1. **The device checklist** (§5) is written, and the owner runs it once on today's build. This is the first device
    pass in 80 alphas.
 2. **The Lab runs again** every night (the night loop, `tools/cyclone-testbench/NIGHT_LOOP.md`) on the core features,

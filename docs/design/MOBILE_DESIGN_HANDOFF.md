@@ -258,10 +258,45 @@ Captured from the published `5.0.0-alpha.156.dev1` APK on an Android 14 emulator
 name elements exactly. Re-run the workflow with another tag to refresh them.
 
 **Emulator caveat:** the emulator renders with SwiftShader (software GPU). Blur and shaders are correct but slower,
-so Auto may have chosen Lite; colours and layout match a phone. The phone was not connected to a gateway or model,
+so Auto chose Lite (*2.4 GB, 2 cores*; see screen 15); colours and layout match a phone. The phone was not connected to a gateway or model,
 so live tasks, results and the overlay are empty or absent.
 
-<!-- SCREENS -->
+| Screen | What to notice |
+| --- | --- |
+| <img src="screens/01-home-first-start.jpg" width="220" alt="Home on first start"><br>**Home on first start**<br>[labels](screens/01-home-first-start.txt) | Calm blue, profile slider on *This phone · In use*, Setup chip, four round actions, routines list, Ask bar, chrome tab bar with the selection lens on Home. |
+| <img src="screens/02-setup-card.jpg" width="220" alt="Setup card"><br>**Setup card**<br>[labels](screens/02-setup-card.txt) | First-run sheet over a dimmed Home: mono caption *SET UP CYCLONE · 3 LEFT*, teal primary *Set up*, glass *Skip*, round close. Its teal and mono type are the older Teal Matrix voice inside the glass world. |
+| <img src="screens/03-home.jpg" width="220" alt="Home"><br>**Home**<br>[labels](screens/03-home.txt) | After a profile exists: *Profile · Ready*, *Profile A*, *No apps yet*. |
+| <img src="screens/04-home-scrolled.jpg" width="220" alt="Home, scrolled"><br>**Home, scrolled**<br>[labels](screens/04-home-scrolled.txt) | The routines list as smoked content glass with hairlines; status pips in `Done` green. |
+| <img src="screens/05-search.jpg" width="220" alt="Search"><br>**Search**<br>[labels](screens/05-search.txt) | The smart search sheet: one content-glass panel, field on top, results grouped by kind (here *Settings*), each row a grey tile, title, kind and chevron. |
+| <img src="screens/06-profiles.jpg" width="220" alt="Profiles"><br>**Profiles**<br>[labels](screens/06-profiles.txt) | Large title + subtitle, round glass add button, avatar circles, a small list with coloured tiles. |
+| <img src="screens/07-ai.jpg" width="220" alt="AI"><br>**AI**<br>[labels](screens/07-ai.txt) | The only page on the rain: model picker pill, greeting, four suggestion tiles, the key warning with a *Settings* action, the Ask bar with send. |
+| <img src="screens/08-skills.jpg" width="220" alt="Skills"><br>**Skills**<br>[labels](screens/08-skills.txt) | Header with count, *Get more skills* card, search field, segmented *Apps · Skills · Routines*, app rows with real app icons. |
+| <img src="screens/09-skills-scrolled.jpg" width="220" alt="Skills, scrolled"><br>**Skills, scrolled**<br>[labels](screens/09-skills-scrolled.txt) | The segmented control pins to the top while the list scrolls. |
+| <img src="screens/10-brain.jpg" width="220" alt="Brain"><br>**Brain**<br>[labels](screens/10-brain.txt) | Stat capsule (Skills · Apps · Confidence), segmented control, an empty state on a solid dark card. |
+| <img src="screens/11-settings.jpg" width="220" alt="Settings"><br>**Settings**<br>[labels](screens/11-settings.txt) | Back + title + search in chrome; groups (AI, Live voice, Appearance, Phone) as content glass; each row a coloured icon tile, title, value, info and chevron. |
+| <img src="screens/12-settings-scrolled.jpg" width="220" alt="Settings, scrolled"><br>**Settings, scrolled**<br>[labels](screens/12-settings-scrolled.txt) | Phone group: orange tiles, *5/8* and *1/4* progress values, info buttons. |
+| <img src="screens/13-settings-bottom.jpg" width="220" alt="Settings, bottom"><br>**Settings, bottom**<br>[labels](screens/13-settings-bottom.txt) | Profiles (cyan), Knowledge (indigo) and Connections. |
+| <img src="screens/14-settings-model-api.jpg" width="220" alt="Settings › Model & API"><br>**Settings › Model & API**<br>[labels](screens/14-settings-model-api.txt) | A detail page: page title + intro, one content-glass card holding a key field, a pill button, a search field, a count row, filter chip, help text and a dropdown pill. |
+| <img src="screens/15-settings-visual-quality.jpg" width="220" alt="Settings › Visual quality"><br>**Settings › Visual quality**<br>[labels](screens/15-settings-visual-quality.txt) | Segmented *Auto · Full · Lite* in a content-glass card, with the line saying what Auto chose and why (here *Lite, 2.4 GB, 2 cores*). |
+| <img src="screens/16-settings-permissions.jpg" width="220" alt="Settings › Permissions"><br>**Settings › Permissions**<br>[labels](screens/16-settings-permissions.txt) | Rows with a state tile (green check or neutral icon), a two-line explanation and a text action (*Enable*, *Manage*, *Allow*). |
+| <img src="screens/17-settings-permissions-scrolled.jpg" width="220" alt="Permissions, scrolled"><br>**Permissions, scrolled**<br>[labels](screens/17-settings-permissions-scrolled.txt) | A toggle card (codes from texts) with its privacy line, a text field and a full-width pill button. |
+
+Not captured:
+- **Safe restore** (`00-safe-restore-protected.txt`, labels only): the first start shows the Cyclone Safe restore
+  offer. It is `FLAG_SECURE` because it handles recovery words, so Android refuses its pixels. That is correct;
+  keep it that way.
+- **The overlay** (Tilt Glass): it needs the accessibility service and a live task.
+- **Live data:** no gateway, model key or tasks, so every page shows its empty or first-run state.
+
+What the screens show about the current design (useful for the next round):
+- Visual quality reads **Auto · Lite** on the emulator, so these screens are the Lite recipe. A phone on Full shows
+  the content lens and cast shadow too.
+- The calm blue carries every page but AI; the AI page's rain is visibly busier than the rest of the app.
+- The setup card and Brain's empty state use solid dark cards, not smoked glass: the two places that break the R5
+  "content on glass" rule.
+- Settings rows are the most consistent pattern in the app (tile · title · value · chevron) and a good model for
+  new lists.
+
 
 ## 9. Rules for whoever continues
 
@@ -300,6 +335,7 @@ so live tasks, results and the overlay are empty or absent.
   into the glass world.
 - No custom typeface: a type round could give Cyclone its own voice.
 - The emulator screens show empty states; a round with sample data would show real density.
+- The setup card and Brain's empty state sit on solid dark cards instead of smoked glass (see section 8).
 
 ## 12. Files map
 

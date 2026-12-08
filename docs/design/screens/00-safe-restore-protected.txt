@@ -1,0 +1,14 @@
+# protected screen: no screenshot
+Restore Cyclone Safe
+Encrypted recovery copies protect saved data after uninstall; Android can still uninstall Cyclone.
+Android user 0
+No verified backup recorded in this installation.
+Physical uninstall/reinstall verification is UNVERIFIED.
+Set up Safe with root
+Set up Safe in chosen folder without root
+Without root, keep the recovery words and folder. Other Android users remain pending until their own copy can be captured.
+Choose Safe folder
+Connect paired PC for restore
+Restore from paired PC
+Restore from root copy
+Recovery words

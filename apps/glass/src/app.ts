@@ -553,6 +553,7 @@ export class GlassApp {
     const mode = modeOf(this.route);
     this.last[mode] = this.route;
     this.options.root.dataset.workbenchRoute = this.route.name;
+    // Glass World V3: every page sits on the phone's calm cobalt world (styles/glass-world.css).
     this.options.root.dataset.glassWorld = "on";
     const parentOverride = this.route.name === "app" && this.appCatalogOrigin?.deviceId === this.deviceId
       ? this.appCatalogOrigin?.route

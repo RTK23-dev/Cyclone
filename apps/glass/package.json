@@ -1,7 +1,7 @@
 {
   "name": "@cyclone/glass",
   "private": true,
-  "version": "1.0.0-alpha.71",
+  "version": "5.0.0-alpha.1",
   "description": "Cyclone Glass: local browser dashboard for the Cyclone Mobile engine",
   "type": "module",
   "scripts": {

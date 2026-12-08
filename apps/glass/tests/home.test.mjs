@@ -218,7 +218,7 @@ test("Home: profiles health on demand, and the redacted debug file downloads as 
   page.destroy();
 });
 
-test("the companion's four Home shortcuts use the existing routes even without a phone", () => {
+test("Home without a phone: the honest gate, no requests, and no duplicate shortcut bubbles", () => {
   installMiniDom();
   let requests = 0;
   const gateway = fakeGateway({});
@@ -227,11 +227,43 @@ test("the companion's four Home shortcuts use the existing routes even without a
     version: "x", devices: [], device: null, devicesError: null,
     navigate() {}, selectDevice() {}, refreshDevices: async () => {},
   });
-  const links = [...page.element.querySelectorAll(".companion-shortcut")];
-  assert.deepEqual(links.map((a) => [a.textContent, a.href]), [
-    ["Phone", "#/phone"], ["Apps", "#/apps"], ["Runs", "#/runs"], ["Devices", "#/devices"],
-  ]);
-  assert.equal(page.element.querySelector(".companion-shortcuts").getAttribute("aria-label"), "Home shortcuts");
+  const text = page.element.textContent;
+  assert.match(text, /No phone is connected to this PC yet/);
+  assert.match(text, /No phone connected/);
+  assert.equal(page.element.querySelectorAll(".companion-shortcut").length, 0);
+  assert.equal(page.element.querySelectorAll(".gw-phone").length, 0);
   assert.equal(requests, 0);
+  page.destroy();
+});
+
+test("Home's phones strip: every phone with its state; picking one only selects it, never opens a live view", async () => {
+  installMiniDom();
+  const gateway = fakeGateway({
+    "GET /v1/devices/d1/apps": () => APPS,
+    "GET /v1/devices/d1/runs": () => ({ runs: [run("ai-run-9", "running", CLOCK, Date.now() - 500), ...RUNS.runs] }),
+  });
+  const devices = [
+    parseDevice({ ...READY_DEVICE, mobileVersion: "5.0.0-alpha.157.dev1" }),
+    parseDevice({ ...READY_DEVICE, deviceId: "d2", name: "Spare phone", state: "DISCONNECTED", mobileVersion: "5.0.0-alpha.150.dev1" }),
+  ];
+  const selected = [];
+  const navigated = [];
+  const page = createHomePage({ client: new GatewayClient({ token: "t", fetch: gateway.fetch }), version: "x", devices, device: devices[0], devicesError: null,
+    navigate(route) { navigated.push(route); }, selectDevice(id) { selected.push(id); }, refreshDevices: async () => {} });
+  await flush();
+  const tiles = page.element.querySelectorAll(".gw-phone");
+  assert.equal(tiles.length, 2);
+  assert.match(tiles[0].textContent, /Ready/);
+  assert.match(tiles[0].textContent, /goal ai-run-9/);
+  assert.match(tiles[0].textContent, /Open phone/);
+  assert.match(tiles[1].textContent, /Offline/);
+  assert.match(tiles[1].textContent, /Fix in Devices/);
+  assert.equal(tiles[1].querySelector(".gw-phone-go").href, "#/devices");
+  assert.match(page.element.querySelector(".gw-hero-line").textContent, /2 phones · 1 ready · 1 run in progress/);
+  tiles[0].querySelector(".gw-phone-pick").click();
+  tiles[1].querySelector(".gw-phone-pick").click();
+  assert.deepEqual(selected, ["d2"]);
+  assert.deepEqual(navigated, []);
+  assert.match(page.element.querySelector(".home-runs").textContent, /In progress/);
   page.destroy();
 });

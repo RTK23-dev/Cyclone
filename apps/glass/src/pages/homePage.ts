@@ -6,13 +6,13 @@
 import type { GlassContext } from "../app.js";
 import { routeHref } from "../core/router.js";
 import { phoneDisplayLabel } from "../services/devices.js";
-import { phoneState, statusPip } from "../ui/glassWorld.js";
+import { phoneState, statusPip, transportLabel, versionLabel } from "../ui/glassWorld.js";
 import { workspaceBus } from "../workspace/directory.js";
 import { loadApps, type PhoneApp } from "../services/apps.js";
 import { getKnowledge, type KnowledgeSummary } from "../services/knowledgeSummary.js";
 import { MAIN_PROFILE, profilesApi, type CloakIdentities, type ProfilesDebug } from "../services/profiles.js";
 import { appName, causeLabel, listRuns, statusLabel, statusTone, type RunSummary } from "../services/runs.js";
-import { actionButton, card, chip, loadingState, pageHeader, statTile } from "../ui/components.js";
+import { actionButton, card, chip, loadingState, statTile } from "../ui/components.js";
 import { el, setChildren } from "../ui/dom.js";
 import { relativeTime } from "../ui/format.js";
 import { icon, type IconName } from "../ui/icons.js";
@@ -128,11 +128,10 @@ export interface HomePageDeps {
 }
 
 export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): GlassPage {
-  const element = el("div", "page page-home v6-home");
-  const refresh = actionButton("Refresh", { icon: "refresh" });
+  const element = el("div", "page page-home gw-home v6-home");
+  const refresh = actionButton("Refresh", { icon: "refresh", variant: "ghost" });
   const download = actionButton("Download report", { icon: "download" });
   download.disabled = true;
-  const stage = el("section", "gw-hero");
   const links = el("nav", "companion-shortcuts");
   links.setAttribute("aria-label", "Home shortcuts");
   const shortcuts: Array<[string, IconName, "phone" | "apps" | "runs" | "devices"]> = [
@@ -147,21 +146,22 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     links.append(link);
   }
   const ask = actionButton("Ask Cyclone", { icon: "chat", variant: "primary" });
+  ask.classList.add("gw-ask-button");
   ask.addEventListener("click", () => workspaceBus.askAi(null));
-  stage.append(pageHeader("Home", undefined, ctx.device ? [refresh, ask] : []));
-  element.append(stage);
-  if (!ctx.devicesError && ctx.devices.length > 1) {
-    const strip = el("nav", "gw-fleet");
-    strip.setAttribute("aria-label", "Phones");
-    for (const phone of ctx.devices.slice().sort((a,b) => Number(phoneState(b).ready) - Number(phoneState(a).ready))) {
-      const state = phoneState(phone);
-      const link = el("a", "gw-phone gw-merge-phone", phoneDisplayLabel(phone, ctx.devices));
-      link.href = routeHref({ name: "phone", deviceId: phone.id });
-      link.append(statusPip(state.label, state.tone));
-      strip.append(link);
-    }
-    element.append(strip);
-  }
+  const hero = el("header", "gw-hero");
+  const heroText = el("div", "gw-hero-text");
+  const summary = el("p", "gw-hero-line");
+  heroText.append(el("h1", "gw-hero-title page-title", "Home"), summary);
+  const heroActions = el("div", "gw-hero-actions");
+  heroActions.append(ask, refresh);
+  hero.append(heroText, heroActions);
+  element.append(hero);
+
+  const fleet = el("section", "gw-fleet");
+  fleet.setAttribute("aria-label", "Phones");
+  renderFleet(null);
+  summary.textContent = fleetLine(null);
+
   let latest: HomeReport | null = null;
   download.addEventListener("click", () => {
     if (!latest) return;
@@ -169,9 +169,13 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   });
   const gate = deviceGate(ctx);
   if (gate || !ctx.device) {
-    element.append(gate ?? el("div"), links);
+    const holder = el("div", "gw-panel gw-gate");
+    holder.append(gate ?? el("div"));
+    element.append(...(ctx.devices.length ? [fleet] : []), holder);
+    refresh.addEventListener("click", () => void ctx.refreshDevices());
     return { element, destroy() {} };
   }
+  element.append(fleet);
   const device = ctx.device;
   const stats = el("div", "stats stats-4");
   const attention = card("home-attention");
@@ -213,6 +217,60 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
   setChildren(cloak, el("h2", "card-title", "Cyclone Cloak profiles"), loadingState("Checking profile bindings…"));
   renderHealthIdle();
 
+  function fleetLine(runs: RunSummary[] | null): string {
+    if (ctx.devicesError) return "Cyclone's gateway is not answering.";
+    if (!ctx.devices.length) return "No phone is connected to this PC yet.";
+    const ready = ctx.devices.filter((d) => phoneState(d).ready).length;
+    const parts = [plural(ctx.devices.length, "phone"), `${ready} ready`];
+    const live = runs?.filter((r) => r.status === "running").length ?? 0;
+    if (live && ctx.device) parts.push(`${plural(live, "run")} in progress on ${ctx.device.name}`);
+    return parts.join(" · ");
+  }
+
+  function renderFleet(runs: RunSummary[] | null): void {
+    if (!ctx.devices.length || ctx.devicesError) {
+      fleet.hidden = true;
+      return;
+    }
+    const cards = ctx.devices.map((d) => {
+      const state = phoneState(d);
+      const selected = ctx.device?.id === d.id;
+      const phoneLabel = phoneDisplayLabel(d, ctx.devices);
+      const tile = el("article", `gw-phone${selected ? " is-selected" : ""}${state.ready ? "" : " is-unready"}`);
+      tile.dataset.deviceId = d.id;
+      const pick = el("button", "gw-phone-pick");
+      pick.type = "button";
+      pick.setAttribute("aria-pressed", String(selected));
+      pick.setAttribute("aria-label", selected ? `${phoneLabel}, shown below` : `Show ${phoneLabel} below`);
+      const glyph = el("span", "gw-phone-icon");
+      glyph.append(icon("phone"));
+      const names = el("span", "gw-phone-names");
+      names.append(el("span", "gw-phone-name", phoneLabel), el("span", "gw-phone-model", d.model && d.model !== d.name ? d.model : versionLabel(d)));
+      pick.append(glyph, names);
+      pick.addEventListener("click", () => { if (!selected) ctx.selectDevice(d.id); });
+      const meta = el("div", "gw-phone-meta");
+      meta.append(statusPip(state.label, state.tone));
+      const transport = transportLabel(d);
+      if (transport) meta.append(el("span", "gw-phone-fact", transport));
+      if (d.model && d.model !== d.name && d.mobileVersion) meta.append(el("span", "gw-phone-fact", versionLabel(d)));
+      tile.append(pick, meta);
+      const running = selected ? runs?.find((r) => r.status === "running") : undefined;
+      if (running) {
+        const now = el("a", "gw-phone-now");
+        now.href = routeHref({ name: "run", runId: running.runId, deviceId: d.id });
+        now.append(statusPip("Running", "live"), el("span", "gw-phone-now-goal", running.goal || "Run"));
+        tile.append(now);
+      }
+      const go = el("a", "gw-phone-go");
+      go.href = routeHref(state.ready ? { name: "phone", deviceId: d.id } : { name: "devices" });
+      go.append(el("span", undefined, state.ready ? "Open phone" : "Fix in Devices"), icon("chevron"));
+      tile.append(go);
+      return tile;
+    });
+    setChildren(fleet, ...cards);
+    fleet.hidden = false;
+  }
+
   const load = async (): Promise<void> => {
     controller.abort();
     controller = new AbortController();
@@ -243,6 +301,8 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
           renderRuns(runs);
           renderTrend(runs);
         }
+        summary.textContent = fleetLine(runsOutdated ? null : runs);
+        renderFleet(runsOutdated ? null : runs);
         if (appsSettled) renderAttention(apps, value, true);
         renderStats(apps, runs);
       }),
@@ -510,19 +570,30 @@ export function createHomePage(ctx: GlassContext, deps: HomePageDeps = {}): Glas
     const focusRun = current ?? ordered[0]!;
     const title = current?.status === "suspended" ? "Waiting run" : current ? "Current run" : "Latest run";
     setChildren(featured, el("h2", "card-title", title), runLink(focusRun, true));
-    const list = el("ul", "home-list");
-    for (const run of ordered.filter((run) => run.runId !== focusRun.runId).slice(0, 3)) {
-      const item = el("li", "home-row");
-      item.append(runLink(run));
-      list.append(item);
+    const remaining = ordered.filter((run) => run.runId !== focusRun.runId);
+    const isActive = (run: RunSummary) => run.status === "running" || run.status === "suspended";
+    const runList = (rows: RunSummary[]) => {
+      const list = el("ul", "home-list");
+      for (const run of rows.slice(0, 3)) {
+        const item = el("li", "home-row");
+        item.append(runLink(run));
+        list.append(item);
+      }
+      return list;
+    };
+    const recentParts: HTMLElement[] = [];
+    if (current) {
+      // The focused active run is shown once above; retain the approved live count and list any other active work.
+      const activeCount = ordered.filter(isActive).length;
+      recentParts.push(el("h2", "card-title", `In progress · ${activeCount}`));
+      const otherActive = runList(remaining.filter(isActive));
+      if (otherActive.childNodes.length) recentParts.push(otherActive);
     }
+    const history = runList(remaining.filter((run) => !isActive(run)));
+    if (history.childNodes.length) recentParts.push(el("h2", "card-title", "Recent runs"), history);
     const all = el("a", "home-more", "All runs");
     all.href = routeHref({ name: "runs" });
-    if (list.childNodes.length) {
-      setChildren(recent, el("h2", "card-title", "Recent runs"), list, all);
-    } else {
-      setChildren(recent, all);
-    }
+    setChildren(recent, ...recentParts, all);
     recent.hidden = false;
     if (runHref) {
       const replacement = [...featured.querySelectorAll("a"), ...recent.querySelectorAll("a")]

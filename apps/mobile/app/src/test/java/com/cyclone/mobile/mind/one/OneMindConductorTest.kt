@@ -286,6 +286,71 @@ class OneMindConductorTest {
         assertTrue(crew.runs.any { it.args["text"] == "On my way, see you soon" })
     }
 
+    private fun lateReviewDoesNotFinishStalePlan(profile: Profile) {
+        val plan = """{"milestone":"Open the draft","review":true}
+            {"step":"tap","target":"Open draft"}""".trimIndent()
+        val revised = """{"decision":"replan","why":"The draft still needs its title"}
+            {"milestone":"Correct the title"}
+            {"step":"tap","target":"Correct title"}""".trimIndent()
+        val model = ScriptedModel(plan, revised)
+        val fakeCrew = FakeCrew()
+        var pending: (() -> Unit)? = null
+        val crew = object : Crew by fakeCrew {
+            override fun finalAnswer(): String {
+                val review = pending
+                pending = null
+                review?.invoke()
+                return if (fakeCrew.runs.any { it.target == "Correct title" }) "Verified corrected title." else "This is the stale draft summary."
+            }
+        }
+        val out = conductor(model, crew, profile = profile, runner = { pending = it }).run()
+
+        assertEquals(listOf("Open draft", "Correct title"), fakeCrew.runs.map { it.target })
+        assertEquals(RunEnd.DONE, out.end)
+        assertEquals("Verified corrected title.", out.summary)
+        assertEquals(2, model.requests.size)
+        assertEquals(1, out.score.events.count { it.kind == "done" })
+    }
+
+    @Test fun oneMindLateReviewDoesNotFinishStalePlan() = lateReviewDoesNotFinishStalePlan(Profile.MIND)
+
+    @Test fun oneMindLimitsCompletedMilestoneReviewsToOne() {
+        val plan = """{"milestone":"Draft the first section","review":true}
+            {"step":"tap","target":"First section"}
+            {"milestone":"Draft the next section","review":true}
+            {"step":"tap","target":"Next section"}
+            {"milestone":"Draft the closing section","review":true}
+            {"step":"tap","target":"Closing section"}""".trimIndent()
+        val proceed = """{"decision":"continue"}"""
+        val model = ScriptedModel(plan, proceed, proceed, proceed)
+        val crew = FakeCrew()
+        var scheduled = 0
+        val out = conductor(model, crew, runner = { scheduled++; it() }).run()
+        assertEquals(RunEnd.DONE, out.end)
+        assertEquals(3, crew.runs.size)
+        assertEquals(1, scheduled)
+        assertEquals(2, model.requests.size)
+    }
+
+    @Test fun spentReviewBudgetDoesNotReplaceOwnerConsentOrActAtTheBarrier() {
+        val plan = """{"milestone":"Draft the first section","review":true}
+            {"step":"tap","target":"First section"}
+            {"milestone":"Make the next change"}
+            {"step":"tap","target":"Chosen option"}""".trimIndent()
+        val ask = """{"decision":"ask","question":"Approve the consequential change?","consent":true}"""
+        val model = ScriptedModel(plan, """{"decision":"continue"}""", ask)
+        val owner = FakeOwner(answer = null)
+        val crew = FakeCrew { step, _ ->
+            if (step.target == "Chosen option") StepOutcome.AtBarrier(step, "e1", "Chosen option")
+            else StepOutcome.Done(step, Verdict.HELD, 0)
+        }
+        val out = conductor(model, crew, owner).run()
+        assertEquals(RunEnd.STOPPED, out.end)
+        assertEquals(listOf("Approve the consequential change?"), owner.questions)
+        assertTrue(crew.acted.isEmpty())
+        assertEquals(3, model.requests.size)
+    }
+
     @Test fun `a barrier in a milestone nobody reviewed waits for a blocking glance`() {
         val plan = """{"milestone":"Send"}
             {"step":"tap","target":"Post"}""".trimIndent()

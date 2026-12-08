@@ -83,7 +83,7 @@ data class Profile(
     val streams: Boolean,
     /** Plan 75 alpha 147: a barrier waits for the first officer's check; a doubt goes to the captain (Flash). */
     val barrierReview: Boolean = false,
-    /** Plan 75 alpha 150: the captain reviews a Flash run's chosen milestones in the background, as Mind's glances do. */
+    /** Existing consequential milestone precheck for Flash. This flag does not enable optional completed-milestone reviews. */
     val glances: Boolean = false,
 ) {
     companion object {
@@ -170,6 +170,8 @@ class Conductor(
     private var currentMilestone: String? = null
     private var milestoneStartIndex = 1
     private val reviewed = HashSet<String>()
+    /** A resumed run conservatively takes no fresh optional review rather than resetting its budget. */
+    private var optionalMilestoneReviewAvailable = !resuming
     /** Alpha 144: milestones whose recovery ladder already ran (once each). */
     private val recovered = HashSet<String>()
     private val askedOnce = HashSet<String>()
@@ -418,7 +420,13 @@ class Conductor(
         score = score.event("milestone", "✓ ${m.title}", clock())
         if (profile.reviews || profile.glances) awaitGlance()
         if (profile.compacts && compactor.due(conversation, atBoundary = true)) compact(conversation.size())
-        if ((profile.reviews || profile.glances) && m.review && !StandingOrders.quiet(score)) startGlance("review", "Milestone \"${m.title}\" is done", forced = false)
+        // Only a completed, planner-flagged OneMind milestone gets an optional review. Mandatory prechecks and
+        // barrier handling remain separate so this budget can never suppress them or the owner's approval.
+        if (profile.difficulty == Difficulty.MIND && profile.reviews && optionalMilestoneReviewAvailable &&
+            m.review && m.steps.any { it.state == StepState.DONE } && !StandingOrders.quiet(score)) {
+            optionalMilestoneReviewAvailable = false
+            startGlance("review", "Milestone \"${m.title}\" is done", forced = false)
+        }
     }
 
     private fun consequential(m: Milestone): Boolean = m.steps.any { s ->
@@ -697,7 +705,8 @@ class Conductor(
      */
     private fun finish(summary: String?) {
         awaitFeed()
-        awaitGlance()
+        // A late review may reopen work; discard this finish attempt and its pre-review summary.
+        if (awaitGlance()) return
         val screen = runCatching { crew.look(false) }.getOrNull()
         val predicate = score.plan?.done
         val code = predicate?.let { e -> runCatching { crew.check(e, score) }.getOrDefault(Verdict.UNKNOWN) } ?: Verdict.UNKNOWN

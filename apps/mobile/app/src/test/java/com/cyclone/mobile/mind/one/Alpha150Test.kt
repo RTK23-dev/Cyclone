@@ -9,8 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Plan 75 alpha 150: the captain checks a Flash run's milestones in the background, as Mind's glances do; the first officer
- * still plans and checks barriers, and it never answers a glance.
+ * V5: routine Flash skips discretionary completed-milestone reviews. Existing consequential prechecks and
+ * first-officer barriers are separate safeguards, not part of the optional review budget.
  */
 class Alpha150Test {
     private class Counting(name: String, vararg replies: String) : MindModel {
@@ -39,22 +39,22 @@ class Alpha150Test {
         override fun checkIn(reason: String) = CheckIn.Stop
     }
 
-    @Test fun `the captain glances at a Flash milestone that is marked for review, and the officer does not`() {
-        val officer = Counting("officer", """{"milestone":"Send","review":true}
+    @Test fun flashSkipsAnOptionalCompletedMilestoneReview() {
+        val officer = Counting("officer", """{"milestone":"Find draft","review":true}
             {"step":"tap","target":"Anna de Vries","expect":{"shows":"Anna de Vries"}}""".trimIndent())
         val captain = Counting("captain")
-        val conductor = Conductor("run-1", "Send Anna a message", Profile.FLASH, Stub(), { _: Effort -> captain }, Owner(), clock = { 1_000L },
+        val conductor = Conductor("run-1", "Find the draft for Anna", Profile.FLASH, Stub(), { _: Effort -> captain }, Owner(), clock = { 1_000L },
             glanceRunner = { it() }, sleep = {}, firstOfficer = { _: Effort -> officer })
         val out = conductor.run()
         assertEquals(RunEnd.DONE, out.end)
-        assertEquals("the officer planned, and never answered the glance", 1, officer.calls)
-        assertTrue("the captain glanced at the finished milestone", captain.calls >= 1)
-        assertTrue(conductor.ledger.entries().any { it.stage == "glance" })
+        assertEquals("the officer still planned", 1, officer.calls)
+        assertEquals("no optional review model call", 0, captain.calls)
+        assertTrue(conductor.ledger.entries().none { it.stage == "glance" })
         assertTrue(conductor.ledger.entries().none { it.stage == "officer_glance" })
     }
 
     @Test fun `a Mind run's glances are unchanged, and the Flash profile glances only with its own flag`() {
-        assertTrue(Profile.FLASH.glances)
+        assertTrue(Profile.FLASH.glances && Profile.FLASH.barrierReview)
         assertTrue(!Profile.MIND.glances && Profile.MIND.reviews)
     }
 }

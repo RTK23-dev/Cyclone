@@ -1,0 +1,15 @@
+Fixture screens: phone data, tasks, approvals and routines come from tools/glass-bench/home_shots.py; workspace pages
+come from a real gateway. 'disconnected' screens use no fixtures at all.
+
+after-glass-home-fixture-dense-desktop.jpg	1440x900	horizontal overflow 0px
+after-command-home-fixture-dense-desktop.jpg	1440x900	horizontal overflow 0px
+after-glass-home-fixture-dense-narrow.jpg	760x1000	horizontal overflow 0px
+after-command-home-fixture-dense-narrow.jpg	760x1000	horizontal overflow 0px
+after-glass-home-fixture-empty-desktop.jpg	1440x900	horizontal overflow 0px
+after-command-home-fixture-empty-desktop.jpg	1440x900	horizontal overflow 0px
+after-glass-home-fixture-empty-narrow.jpg	760x1000	horizontal overflow 0px
+after-command-home-fixture-empty-narrow.jpg	760x1000	horizontal overflow 0px
+after-glass-home-disconnected-desktop.jpg	1440x900	horizontal overflow 0px
+after-command-home-disconnected-desktop.jpg	1440x900	horizontal overflow 0px
+after-glass-home-disconnected-narrow.jpg	760x1000	horizontal overflow 0px
+after-command-home-disconnected-narrow.jpg	760x1000	horizontal overflow 0px

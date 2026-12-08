@@ -9,12 +9,22 @@ Zip layout (the same as Cyclone One's install folder, so paths, AI connections a
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Version,
-    [string]$OutDir = 'dist\pc-package'
+    [string]$OutDir = 'dist\pc-package',
+    [string]$StableCandidateCommit,
+    [switch]$ReviewPreview
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+# Stable candidates build only from the stated clean source revision. Acceptance is separate and runs on final bytes.
+$PrepareRelease = @((Join-Path $Repo 'scripts\ci\verify_v5_release.py'), '--prepare-pc-version', $Version)
+if ($StableCandidateCommit) { $PrepareRelease += @('--commit', $StableCandidateCommit) }
+if ($ReviewPreview) { $PrepareRelease += '--review-preview' }
+& python @PrepareRelease
+if ($LASTEXITCODE -ne 0) { throw 'V5 release source preflight failed.' }
+$ArtifactVersion = if ($ReviewPreview) { "${Version}-review-only" } else { $Version }
+if ($ReviewPreview -and -not $PSBoundParameters.ContainsKey('OutDir')) { $OutDir = 'dist\pc-review-preview' }
 $Lock = Get-Content (Join-Path $Repo 'packaging\pc\build.lock.json') -Raw | ConvertFrom-Json
 $Resources = Join-Path $Repo 'packaging\pc\resources'
 $Venv = Join-Path $Repo 'build\pc-package-venv'
@@ -31,6 +41,7 @@ if (-not (Test-Path $Python)) { python -m venv $Venv }
 # Glass ships inside the runtime; the gateway serves it at /glass/.
 Push-Location (Join-Path $Repo 'apps\glass')
 try { npm ci --no-audit --no-fund; npm run build } finally { Pop-Location }
+$GlassDesignManifest = & (Join-Path $PSScriptRoot 'verify-v5-glass-design.ps1') -BundleDir (Join-Path $Repo 'apps\glass\dist')
 
 $Work = Join-Path $Repo 'build\pc-package'
 $Exes = Join-Path $Work 'exe'
@@ -56,11 +67,11 @@ $AdbVersion = (& $Adb version 2>&1) -join "`n"
 if ($AdbVersion -notmatch 'Version\s+37\.0\.1') { throw "Bundled adb failed version verification: $AdbVersion" }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$Zip = Join-Path (Resolve-Path $OutDir) "Cyclone-PC-$Version.zip"
+$Zip = Join-Path (Resolve-Path $OutDir) "Cyclone-PC-$ArtifactVersion.zip"
 if (Test-Path $Zip) { Remove-Item -Force $Zip }
 Compress-Archive -Path (Join-Path $Stage '*') -DestinationPath $Zip
 $Hash = (Get-FileHash -Algorithm SHA256 $Zip).Hash.ToLowerInvariant()
-Set-Content -Path "$Zip.sha256" -Value "$Hash  Cyclone-PC-$Version.zip" -NoNewline
+Set-Content -Path "$Zip.sha256" -Value "$Hash  Cyclone-PC-$ArtifactVersion.zip" -NoNewline
 Write-Host "Built $Zip ($Hash)"
 
 # ---- Cyclone-Setup-<version>.exe: one double-click install (alpha.48), wrapping the same install.ps1 ---------------
@@ -77,6 +88,7 @@ if (-not $Makensis) {
         if (Test-Path $candidate) { $Makensis = $candidate; break }
     }
 }
+if (-not $Makensis -and $ReviewPreview) { throw "Review packaging needs an existing NSIS install; this mode cannot install NSIS." }
 if (-not $Makensis) {
     # The Chocolatey feed sometimes answers 504 for a minute; retry with backoff before calling it a failure.
     $Makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
@@ -92,12 +104,27 @@ if ($VersionToml -notmatch '(?m)^android_version_code\s*=\s*(\d+)') { throw 'rel
 $Code = [int]$Matches[1]
 if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)') { throw "Unexpected version $Version" }
 $FileVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).$Code"
-$SetupName = "Cyclone-Setup-$Version.exe"
+$SetupName = "Cyclone-Setup-$ArtifactVersion.exe"
 $Setup = Join-Path (Resolve-Path $OutDir) $SetupName
 & $Makensis /V2 "/DVERSION=$Version" "/DFILEVERSION=$FileVersion" "/DPAYLOAD=$Payload" "/DOUTFILE=$Setup" (Join-Path $Repo 'packaging\pc\cyclone-setup.nsi')
 $SetupHash = (Get-FileHash -Algorithm SHA256 $Setup).Hash.ToLowerInvariant()
 Set-Content -Path "$Setup.sha256" -Value "$SetupHash  $SetupName" -NoNewline
 Write-Host "Built $Setup ($SetupHash)"
+
+if ($ReviewPreview) {
+    # Never run the installer or scratch smoke (which uses HKCU) from this opt-in review-only mode.
+    [ordered]@{
+        purpose = 'review-only'
+        source_commit = $StableCandidateCommit
+        version = $Version
+        publication_authorized = $false
+        install_or_acceptance = 'NOT_RUN'
+        pc_zip_sha256 = $Hash
+        setup_sha256 = $SetupHash
+    } | ConvertTo-Json | Set-Content -Path (Join-Path $OutDir "Cyclone-PC-$ArtifactVersion-review.json")
+    Write-Host 'REVIEW ONLY: packages built; no install, acceptance, signing, or publication.'
+    return
+}
 
 # ---- Prove it: install into a scratch profile, run cyclone, start the runtime -------------------------------------
 $Scratch = Join-Path $Work 'scratch-profile'
@@ -172,6 +199,7 @@ try {
         # Plan 48: the Port Hub ships with the kit it imports; a missing kit answers 503 and fails the build here.
         $ports = Invoke-RestMethod -TimeoutSec 120 -Headers @{ Authorization = "Bearer $token" } 'http://127.0.0.1:8799/v1/ports/overview'
         if ($ports.contract -ne 'cyclone.ports/1' -or @($ports.catalog).Count -lt 12) { throw "The Port Hub did not answer as expected: $($ports | ConvertTo-Json -Compress -Depth 3)" }
+        $null = & (Join-Path $PSScriptRoot 'verify-v5-glass-design.ps1') -BaseUri 'http://127.0.0.1:8799/glass/' -ExpectedManifest $GlassDesignManifest
         Write-Host 'The installed runtime serves Glass, the authenticated /v1/pc routes and the Port Hub.'
 
         # Plan 50: install a plugin package, see it run and pass the hub's signed checks, update it, roll it back.

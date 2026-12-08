@@ -1,0 +1,10 @@
+# labels read from the screenshot (the rain keeps uiautomator from settling)
+Search settings, runs, routines, apps…
+Settings
+Model & API
+AI
+Live voice
+Visual quality
+Appearance
+Phone control
+Phone
