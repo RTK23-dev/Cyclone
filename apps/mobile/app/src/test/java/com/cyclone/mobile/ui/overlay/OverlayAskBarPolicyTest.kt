@@ -78,9 +78,16 @@ class OverlayAskBarPolicyTest {
         assertFalse(composer.contains("\"Files & photos\""))
         assertFalse(composer.contains("modelLabel"))
         assertTrue(composer.contains("\"Model & intelligence\""))
-        assertTrue(controls.contains("private enum class OverlaySettingsStep { MODEL, INTELLIGENCE }"))
-        assertFalse(controls.contains("OverlaySettingsStep.AUTONOMY"))
-        assertFalse(controls.contains("\"Autonomy\""))
+        val inline = controls.substringAfter("private fun InlineModelIntelligence(")
+            .substringBefore("internal fun v4SettingsPickerLabelLines")
+        val model = inline.indexOf("title = \"Model\"")
+        val intelligence = inline.indexOf("Text(\"Intelligence\"")
+        assertTrue(model >= 0 && intelligence > model)
+        assertTrue(inline.indexOf("CycloneReasoningSelector(currentModel.id") > intelligence)
+        assertFalse(controls.contains("OverlaySettingsStep"))
+        assertFalse(inline.contains("\"Autonomy\""))
+        assertFalse(composer.contains("\"Share screen\""))
+        assertFalse(composer.contains("\"Cross-app share\""))
     }
 
     @Test

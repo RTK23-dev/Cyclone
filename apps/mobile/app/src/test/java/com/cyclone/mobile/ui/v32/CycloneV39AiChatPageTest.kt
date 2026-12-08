@@ -114,7 +114,8 @@ class CycloneV39AiChatPageTest {
         assertTrue(page.contains("WorkspaceTasks.queueRequest(normalized)"))
         assertTrue(page.contains("OverlayChromeRuntime.submitRequest(normalized)"))
         assertFalse(page.contains("AccessibilityService"))
-        assertTrue(page.contains("LiveScreenShare.start(context)"))
+        assertFalse(page.contains("LiveScreenShare.start(context)"))
+        assertFalse(page.contains("LiveCaptureConsentActivity"))
         assertFalse(page.contains("MediaProjectionManager"))
     }
 
@@ -260,13 +261,21 @@ class CycloneV39AiChatPageTest {
 
     @Test fun askPlusContainsModelAndIntelligenceSelector() {
         val page = source("CycloneV39AiChatPage.kt")
-        val controls = source("CycloneIntelligenceControls.kt")
-        // R3: the header shows the model's name; the words come from AskCopy.modelLabel.
+        val sheets = source("ask/AskSheets.kt")
+        // The header and plus drawer open the same sheet without turning a model choice into a navigation action.
         assertTrue(page.contains("AskCopy.modelLabel("))
         assertTrue(page.contains("modelLabel = modelLabel"))
+        assertTrue(page.contains("\"Model & intelligence\" -> modelMenuOpen = true"))
         assertTrue(page.contains("onChanged = ::persistAiControls"))
-        assertTrue(controls.contains("private enum class OverlaySettingsStep { MODEL, INTELLIGENCE }"))
-        assertFalse(controls.contains("OverlaySettingsStep.AUTONOMY"))
+        val picker = sheets.substringAfter("internal fun AskModelSheet(")
+            .substringBefore("private fun AskSheetLabel(")
+        val model = picker.indexOf("AskSheetLabel(\"Model\"")
+        val intelligence = picker.indexOf("AskSheetLabel(\"Intelligence\"")
+        assertTrue(model >= 0 && intelligence > model)
+        assertTrue(picker.contains("OpenRouterCatalogStore.setActive(context, option.id)"))
+        assertTrue(picker.contains("OpenRouterCatalogStore.setReasoningEffort(context, canonical, option)"))
+        assertFalse(picker.contains("onDismiss"))
+        assertFalse(picker.contains("\"Autonomy\""))
     }
 
     @Test fun headerModelNameStaysTwoWords() {

@@ -24,6 +24,13 @@ class V4SettingsPickerLayoutTest {
         assertTrue(settings.contains("CycloneModelIntelligencePanel(selectedModel, reasoningEffort, readableSettingsNames = true)"))
         assertTrue(picker.contains("readableSettingsNames: Boolean = false"))
         assertTrue(picker.contains("onSelect(option)"))
-        assertTrue(picker.contains("onChange(V39AiChatContract.storageId(option), exact)"))
+        val selected = picker.substringAfter("private fun InlineModelIntelligence(")
+            .substringAfter("ModelPickerRows(pickerModels, currentModel, labelLines = pickerLabelLines")
+            .substringBefore("Text(\"Intelligence\"")
+        val active = selected.indexOf("OpenRouterCatalogStore.setActive(context, option.id)")
+        val stored = selected.indexOf("V39AiChatContract.storageId(option)")
+        val effort = selected.indexOf("OpenRouterCatalogStore.reasoningSelection(context, option.id).orEmpty()")
+        assertTrue(active >= 0 && stored > active && effort > stored)
+        assertTrue(selected.contains("onChange("))
     }
 }
