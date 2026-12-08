@@ -31,6 +31,23 @@ class MobileProductGuardTest(unittest.TestCase):
             ),
         )
 
+    def test_inline_model_picker_checks_order_and_provider_wiring(self):
+        source = guard.INTELLIGENCE.read_text(encoding="utf-8")
+        self.assertEqual([], guard.check_inline_model_intelligence(source))
+        self.assertTrue(guard.check_inline_model_intelligence(source.replace('title = "Model"', 'title = "Pick"')))
+        self.assertTrue(guard.check_inline_model_intelligence(
+            source.replace("CycloneReasoningSelector(currentModel.id", "CycloneReasoningSelector(otherModel.id")
+        ))
+        swapped = source.replace('title = "Model"', 'SWAP_SENTINEL', 1)
+        swapped = swapped.replace('Text("Intelligence"', 'title = "Model"', 1)
+        swapped = swapped.replace('SWAP_SENTINEL', 'Text("Intelligence"', 1)
+        self.assertTrue(guard.check_inline_model_intelligence(swapped))
+
+    def test_inline_guard_does_not_accept_provider_wiring_elsewhere(self):
+        markers = "\n".join(guard.REQUIRED_INLINE_INTELLIGENCE_IN_ORDER)
+        source = "private fun InlineModelIntelligence(\ninternal fun Unrelated(\n" + markers
+        self.assertTrue(guard.check_inline_model_intelligence(source))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -24,9 +24,25 @@ def quoted(block: str) -> set[str]:
 class SkillsKnobGuard(unittest.TestCase):
     def test_the_phone_and_the_gateway_accept_the_same_knobs(self):
         phone = quoted(re.search(r"val KEYS = setOf\((.*?)\)", read(MINDLAB)).group(1))
-        gateway = quoted(re.search(r"VARIANT_KEYS = frozenset\(\{(.*?)\}\)", read(RUNNER)).group(1))
-        self.assertIn("skills", phone)
-        self.assertEqual(phone, gateway, "a knob the phone refuses (or the PC never sends) is a silent gap")
+        runner = read(RUNNER)
+        public_keys = quoted(re.search(r"VARIANT_KEYS = frozenset\(\{(.*?)\}\)", runner).group(1))
+        # Mode is parsed on the mission, not an arbitrary per-arm override; the fixture scope is gateway-derived.
+        requested = re.search(
+            r'requested = \{("architecture": variant\["architecture"\], "mode": mission.mode)\} '
+            r'if mission.mode is not None else None', runner,
+        )
+        self.assertIsNotNone(requested, "the validated mission mode must be bound to the phone request")
+        fixture_scope = re.search(
+            r'fixture_scope = \{("fixtureOnly": True)\} if fixture_case is not None else \{\}', runner,
+        )
+        self.assertIsNotNone(fixture_scope, "only a prepared fixture case can add the phone scope flag")
+        self.assertIn('fixture.prepare(probe, fixture_case)', runner)
+        self.assertIn('self.contract.lab_start(device, mission.goal, run_id, {**variant, **(requested or {}), **fixture_scope})', runner)
+        self.assertNotIn("mode", public_keys)
+        self.assertNotIn("fixtureOnly", public_keys)
+        self.assertIn("skills", public_keys)
+        derived_keys = set(re.findall(r'"(\w+)"\s*:', requested.group(1) + fixture_scope.group(1)))
+        self.assertEqual(phone, public_keys | derived_keys, "a knob the phone refuses (or the PC never sends) is a silent gap")
 
     def test_the_pc_tools_offer_the_knob_and_nothing_the_phone_refuses(self):
         phone = quoted(re.search(r"val KEYS = setOf\((.*?)\)", read(MINDLAB)).group(1))

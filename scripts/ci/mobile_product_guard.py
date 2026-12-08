@@ -69,13 +69,29 @@ REQUIRED_AI_CHAT = (
     'filesLabel = "Files"',
 )
 REQUIRED_INTELLIGENCE = (
-    "private enum class OverlaySettingsStep { MODEL, INTELLIGENCE }",
-    'OverlaySettingsStep.MODEL -> "Model"',
-    'OverlaySettingsStep.INTELLIGENCE -> "Intelligence"',
+    "fun CycloneModelIntelligencePanel(",
+    "if (showModelSelector) InlineModelIntelligence(modelId, onChange, readableSettingsNames)",
+    "private fun InlineModelIntelligence(",
 )
 FORBIDDEN_INTELLIGENCE = (
-    "OverlaySettingsStep.AUTONOMY",
+    "OverlaySettingsStep",
     '-> "Autonomy"',
+)
+REQUIRED_INLINE_INTELLIGENCE_IN_ORDER = (
+    'title = "Model"',
+    "ModelPickerRows(pickerModels, currentModel",
+    "OpenRouterCatalogStore.setActive(context, option.id)",
+    "OpenRouterCatalogStore.reasoningSelection(context, option.id)",
+    'Text("Intelligence"',
+    "CycloneReasoningSelector(currentModel.id",
+    "onChange(V39AiChatContract.storageId(currentModel), selected)",
+)
+OVERLAY_TOOLS_SHEET = ROOT / "apps/mobile/app/src/main/java/com/cyclone/mobile/ui/overlay/OverlayToolsSheet.kt"
+REQUIRED_OVERLAY_TOOLS_SHEET = (
+    "ComposerAccessory.MODEL ->",
+    "CycloneModelIntelligencePanel(aiSettings.modelId, aiSettings.reasoningEffort)",
+    "onAiSettingsChanged(aiSettings.copy(modelId = model, reasoningEffort = effort))",
+    "OverlayToolsSheetState.show(ComposerAccessory.MODEL)",
 )
 REQUIRED_OVERLAY_COMPOSER = (
     'OverlayAppleToolTile(CycloneIcons.PhotoLibrary, "Photos", onPhotos',
@@ -158,6 +174,21 @@ def missing_tokens(text: str, required: tuple[str, ...]) -> list[str]:
     return [token for token in required if token not in text]
 
 
+def check_inline_model_intelligence(text: str) -> list[str]:
+    """The quick sheet shows model choice then provider-supported intelligence, without a second tab."""
+    _, found, inline = text.partition("private fun InlineModelIntelligence(")
+    if not found:
+        return ["model and intelligence must share the inline picker"]
+    inline, _, _ = inline.partition("\ninternal fun ")
+    offset = 0
+    for token in REQUIRED_INLINE_INTELLIGENCE_IN_ORDER:
+        location = inline.find(token, offset)
+        if location < 0:
+            return [f"inline model and intelligence order or selection wiring changed: {token}"]
+        offset = location + len(token)
+    return []
+
+
 def check() -> list[str]:
     errors: list[str] = []
     # glass: Cyclone Glass, the local browser dashboard (Cyclone V5 plan/03-glass-v1.md).
@@ -172,6 +203,7 @@ def check() -> list[str]:
         (AI_CHAT, (*REQUIRED_AI_CHAT, "GlassComposerBar(")),
         (INTELLIGENCE, REQUIRED_INTELLIGENCE),
         (OVERLAY_COMPOSER, REQUIRED_OVERLAY_COMPOSER),
+        (OVERLAY_TOOLS_SHEET, REQUIRED_OVERLAY_TOOLS_SHEET),
         (TASK_PRESENTATION, REQUIRED_TASK_PRESENTATION),
         (TASK_PANEL, REQUIRED_TASK_PANEL),
         (MINIMIZED_COMPOSER, REQUIRED_MINIMIZED_COMPOSER),
@@ -195,6 +227,8 @@ def check() -> list[str]:
         if path == AI_CHAT and "CycloneAlpineBackdrop" in text:
             errors.append(f"{path.relative_to(ROOT)} still uses the alpine weather backdrop")
         if path == INTELLIGENCE:
+            for problem in check_inline_model_intelligence(text):
+                errors.append(f"{path.relative_to(ROOT)}: {problem}")
             for retired in FORBIDDEN_INTELLIGENCE:
                 if retired in text:
                     errors.append(f"{path.relative_to(ROOT)} still exposes retired quick control: {retired}")
