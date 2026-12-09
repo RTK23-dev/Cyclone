@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,17 +55,21 @@ fun CycloneRoutinesPage(context: Context, refreshTick: Int, onAi: () -> Unit, on
         }
     }
 
-    BackHandler(selected != null || mode.isNotEmpty()) {
+    fun back() {
         when {
             selected != null -> selected = null
+            mode == "manual" || mode == "builder" -> mode = "advanced"
             else -> mode = ""
         }
     }
+    BackHandler(selected != null || mode.isNotEmpty()) { back() }
 
     when {
         mode == "teach" -> CycloneFollowMePage(context, refreshTick) { mode = "" }
         mode == "manual" -> Column {
-            CycloneBackRow("Advanced") { mode = "advanced" }
+            Box(Modifier.padding(horizontal = CycloneSpacing.Page)) {
+                CycloneBackRow("Advanced", ::back)
+            }
             V32TeachPage(context, refreshTick)
         }
         mode == "advanced" -> LazyColumn(
@@ -75,7 +77,7 @@ fun CycloneRoutinesPage(context: Context, refreshTick: Int, onAi: () -> Unit, on
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { CycloneBackRow("Skills") { mode = "" } }
-            item { CyclonePageIntro("Optional", "Advanced", "Build or inspect a routine when you need precise control.") }
+            item { CycloneV5PageHeading("Advanced") }
             item {
                 CycloneSimpleCard(Modifier.fillMaxWidth()) {
                     RoutineCreateRow(CycloneIcons.Tune, "Routine builder", "Build triggers and steps manually") { mode = "builder" }
@@ -85,7 +87,7 @@ fun CycloneRoutinesPage(context: Context, refreshTick: Int, onAi: () -> Unit, on
             }
         }
         mode == "builder" -> V32RoutineBuilder(
-            onBack = { mode = "" },
+            onBack = ::back,
             onSave = { draft ->
                 val routine = draft.toAutomationForDevice(notificationAccess = v32NotificationListenerEnabled(context))
                 AutomationRuntime.store.saveAutomation(routine)
@@ -110,12 +112,8 @@ internal fun RoutineListCard(
     onOpen: () -> Unit,
     onRun: () -> Unit,
 ) {
-    Card(
-        onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
-        shape = ContinuousRoundedRectangle(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    CycloneGlassSurface(
+        Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen),
     ) {
         Row(
             Modifier.padding(horizontal = 15.dp, vertical = 12.dp),

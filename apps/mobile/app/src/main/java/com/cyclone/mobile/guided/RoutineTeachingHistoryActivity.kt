@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +48,14 @@ import androidx.compose.ui.unit.dp
 import com.cyclone.mobile.ai.TeachingCorrectionAiNote
 import com.cyclone.mobile.ai.TeachingCorrectionAssistantV292
 import com.cyclone.mobile.brain.AdaptiveBrainRuntime
-import com.cyclone.mobile.ui.CycloneTheme
+import com.cyclone.mobile.ui.v32.CycloneBackRow
+import com.cyclone.mobile.ui.v32.CycloneGlassSurface
+import com.cyclone.mobile.ui.v32.CycloneSpacing
+import com.cyclone.mobile.ui.v32.CycloneV5PageHeading
+import com.cyclone.mobile.ui.v32.CycloneV5StandaloneCanvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.delay
 import java.io.File
 import java.text.SimpleDateFormat
@@ -62,7 +70,7 @@ class RoutineTeachingHistoryActivity : ComponentActivity() {
         RoutineTeachingRuntime.initialize(this)
         AdaptiveBrainRuntime.initialize(this)
         val initial = intent.getStringExtra(EXTRA_SESSION_ID)
-        setContent { CycloneTheme { TeachingHistoryScreen(initial, onClose = { finish() }) } }
+        setContent { CycloneV5StandaloneCanvas { TeachingHistoryScreen(initial, onClose = { finish() }) } }
     }
 }
 
@@ -75,21 +83,20 @@ private fun TeachingHistoryScreen(initialSessionId: String?, onClose: () -> Unit
     val sessions = RoutineTeachingRuntime.listSessions(100 + refresh * 0)
     val selected = selectedId?.let(RoutineTeachingRuntime::load)
 
+    fun back() {
+        if (selected != null) selectedId = null else onClose()
+    }
+    androidx.activity.compose.BackHandler(selected != null) { back() }
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(if (selected == null) "Teaching history" else selected.name, fontWeight = FontWeight.SemiBold)
-                        Text("Cyclone 2.9.2 · evidence → Brain → reusable routine", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                navigationIcon = {
-                    OutlinedButton(onClick = { if (selected != null) selectedId = null else onClose() }) {
-                        Icon(CycloneIcons.ArrowBack, null); Text(if (selected != null) "History" else "Cyclone")
-                    }
-                },
-            )
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = CycloneSpacing.Page, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CycloneBackRow(if (selected != null) "History" else "Back", ::back)
+                CycloneV5PageHeading(if (selected == null) "Teaching history" else selected.name)
+            }
         },
     ) { padding ->
         if (selected == null) TeachingSessionList(sessions, Modifier.padding(padding)) { selectedId = it }
@@ -101,7 +108,7 @@ private fun TeachingHistoryScreen(initialSessionId: String?, onClose: () -> Unit
 private fun TeachingSessionList(sessions: List<RoutineTeachingSession>, modifier: Modifier, onOpen: (String) -> Unit) {
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(26.dp)) {
+            CycloneGlassSurface(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Icon(CycloneIcons.History, null, modifier = Modifier.size(34.dp))
                     Text("Everything you taught Cyclone", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -110,7 +117,7 @@ private fun TeachingSessionList(sessions: List<RoutineTeachingSession>, modifier
             }
         }
         if (sessions.isEmpty()) item {
-            Card(shape = RoundedCornerShape(20.dp)) {
+            CycloneGlassSurface(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
                     Text("No teaching rounds yet", fontWeight = FontWeight.SemiBold)
                     Text("Start Follow Me from Teach. Swipe, tap and navigate naturally, then use Stop & review.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -118,7 +125,7 @@ private fun TeachingSessionList(sessions: List<RoutineTeachingSession>, modifier
             }
         }
         items(sessions, key = { it.id }) { session ->
-            Card(onClick = { onOpen(session.id) }, shape = RoundedCornerShape(20.dp)) {
+            CycloneGlassSurface(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(session.id) }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CycloneIcons.Smartphone, null); Spacer(Modifier.size(8.dp))
@@ -141,7 +148,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
     val gestures = remember(session.id, session.endedAt) { TeachingGestureEvidenceV292.list(context, session.id) }
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
+            CycloneGlassSurface(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CycloneIcons.CheckCircle, null, modifier = Modifier.size(34.dp)); Spacer(Modifier.size(9.dp))
@@ -163,7 +170,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
             }
         }
         if (gestures.isNotEmpty()) item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(20.dp)) {
+            CycloneGlassSurface(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(CycloneIcons.PlayArrow, null); Spacer(Modifier.size(6.dp)); Text("Directional gestures Cyclone can reuse", fontWeight = FontWeight.Bold) }
                     gestures.take(14).forEach { g -> Text("• Swipe ${g.direction}: ${g.fromTitle.ifBlank { "page" }} → ${g.toTitle.ifBlank { "page" }}", style = MaterialTheme.typography.bodySmall) }
@@ -171,7 +178,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
             }
         }
         if (session.aiAnalysis.isNotBlank()) item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(20.dp)) {
+            CycloneGlassSurface(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(CycloneIcons.AutoAwesome, null); Spacer(Modifier.size(6.dp)); Text("Cyclone consolidation", fontWeight = FontWeight.Bold) }
                     Text(session.aiAnalysis)
@@ -179,7 +186,7 @@ private fun TeachingSessionDetail(session: RoutineTeachingSession, modifier: Mod
             }
         }
         if (session.copiedAutomationId != null || session.optimizedAutomationId != null) item {
-            Card(shape = RoundedCornerShape(20.dp)) {
+            CycloneGlassSurface(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(CycloneIcons.PlayArrow, null); Spacer(Modifier.size(6.dp)); Text("Workflow output", fontWeight = FontWeight.Bold) }
                     session.copiedAutomationId?.let { Text("Deterministic copy: $it", style = MaterialTheme.typography.bodySmall) }
@@ -207,7 +214,7 @@ private fun TeachingStepCard(sessionId: String, modelId: String, step: RoutineTe
     var aiState by remember(step.id) { mutableStateOf<String?>(null) }
     var aiResult by remember(step.id) { mutableStateOf<TeachingCorrectionAiNote?>(TeachingCorrectionAssistantV292.latest(context, sessionId, step.id)) }
     val imagePath = listOf(step.afterScreenshotPath, step.screenshotPath, step.beforeScreenshotPath).firstOrNull { !it.isNullOrBlank() && File(it).exists() }
-    Card(shape = RoundedCornerShape(20.dp)) {
+    CycloneGlassSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${step.index}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
@@ -256,7 +263,7 @@ private fun TeachingStepCard(sessionId: String, modelId: String, step: RoutineTe
 
             aiState?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
             aiResult?.let { ai ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(16.dp)) {
+                CycloneGlassSurface(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Icon(CycloneIcons.AutoAwesome, null); Spacer(Modifier.size(5.dp)); Text("AI note", fontWeight = FontWeight.Bold) }
                         Text(ai.aiNote, style = MaterialTheme.typography.bodySmall)
@@ -274,7 +281,7 @@ private fun TeachingStepCard(sessionId: String, modelId: String, step: RoutineTe
 
 @Composable
 private fun Metric(label: String, value: Int, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, shape = RoundedCornerShape(18.dp)) {
+    CycloneGlassSurface(modifier) {
         Column(Modifier.padding(13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.labelSmall)

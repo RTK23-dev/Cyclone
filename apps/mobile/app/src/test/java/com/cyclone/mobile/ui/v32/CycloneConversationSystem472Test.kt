@@ -20,8 +20,10 @@ class CycloneConversationSystem472Test {
         val bubble = source("ui/v32/CycloneConversationBubble.kt")
 
         assertTrue(page.contains("CycloneConversationBubble("))
-        // Plan 27: the overlay shows the task on its glass card, not as a conversation.
-        assertTrue(overlay.contains("OverlayWorkCard(task, diversion, thinking, minimize)"))
+        // Only decisions and terminal details use a floating card; ordinary work is compact.
+        assertTrue(overlay.contains("OverlayWorkCard(cardTask, onMinimize = minimize)"))
+        assertTrue(overlay.contains("it.taskVisualState() != CycloneTaskVisualState.WORKING"))
+        assertTrue(overlay.contains("WhisperCapsule("))
         assertTrue(bubble.contains("enum class CycloneConversationSpeaker { USER, CYCLONE }"))
         assertTrue(bubble.contains("CycloneConversationSpeaker.CYCLONE ->"))
         assertTrue(bubble.contains("CycloneConversationSpeaker.USER ->"))
@@ -68,7 +70,7 @@ class CycloneConversationSystem472Test {
     @Test
     fun overlayTaskCardIsNotWrappedInAnotherGlassCard() {
         val overlay = source("ui/overlay/OverlayChrome.kt")
-        val taskIndex = overlay.indexOf("task != null -> OverlayWorkCard(task, diversion, thinking, minimize)")
+        val taskIndex = overlay.indexOf("OverlayWorkCard(cardTask, onMinimize = minimize)")
         assertTrue(taskIndex >= 0)
         val nearby = overlay.substring((taskIndex - 1400).coerceAtLeast(0), (taskIndex + 300).coerceAtMost(overlay.length))
         assertFalse(nearby.contains("OverlayAppleGlass("))

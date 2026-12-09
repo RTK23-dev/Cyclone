@@ -166,7 +166,7 @@ class CycloneV39AiChatPageTest {
     @Test fun taskAndForegroundWorkAreFirstClassConversationItemsAboveComposer() {
         val page = source("CycloneV39AiChatPage.kt")
         val task = page.indexOf("InAppTaskStack(current)")
-        val foreground = page.indexOf("InAppForegroundCard(foregroundSnapshot)")
+        val foreground = page.indexOf("InAppForegroundIndicator(foregroundSnapshot)")
         val queued = page.indexOf("CyclonePendingRequests()")
         val drawer = page.indexOf("CycloneChatDrawerSurface(")
         val composer = page.lastIndexOf("GlassComposerBar(")

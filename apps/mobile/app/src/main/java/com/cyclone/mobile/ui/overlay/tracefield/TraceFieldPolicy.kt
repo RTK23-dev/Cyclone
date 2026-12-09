@@ -21,7 +21,13 @@ object TraceFieldPolicy {
     fun presence(foreground: Boolean?, phase: TaskPhase?, chrome: OverlayChromeState): TracePresence {
         if (chrome == OverlayChromeState.GATE) return TracePresence.GATE
         if (chrome == OverlayChromeState.DONE) return TracePresence.DONE
-        if (foreground == null || phase == null) return TracePresence.NONE
+        if (foreground == null || phase == null) {
+            // Foreground/Instant work can be active before, or without, a WorkspaceTaskUi record.
+            return when (chrome) {
+                OverlayChromeState.WORKING, OverlayChromeState.LIVE -> TracePresence.RUNNING
+                else -> TracePresence.NONE
+            }
+        }
         if (foreground == false) {
             return if (phase == TaskPhase.STARTING || phase == TaskPhase.WORKING) TracePresence.BACKGROUND else TracePresence.NONE
         }

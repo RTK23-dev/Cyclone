@@ -361,7 +361,7 @@ internal fun V3SelectedRunOutcome(
     var details by remember(mission.id) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(ContinuousRoundedRectangle(20.dp)).background(Color(0xFF202C3C)).padding(16.dp),
+            .askGlass(20.dp, GlassTier.CONTENT).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Text(mission.goal, Modifier.semantics { heading() }, color = AskGlass.Ink,

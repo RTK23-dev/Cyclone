@@ -528,7 +528,7 @@ internal fun V39AiChatPage(
                         }
                         if (foregroundWorking) {
                             item(key = "foreground-${foregroundSnapshot.sessionId}") {
-                                InAppForegroundCard(foregroundSnapshot)
+                                InAppForegroundIndicator(foregroundSnapshot)
                             }
                         }
                         if (queuedRequests.isNotEmpty()) {

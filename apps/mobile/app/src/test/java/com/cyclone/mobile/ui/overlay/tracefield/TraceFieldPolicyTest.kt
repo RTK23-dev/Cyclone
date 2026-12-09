@@ -23,6 +23,9 @@ class TraceFieldPolicyTest {
     @Test fun presenceFollowsForegroundTaskPhases() {
         val idle = OverlayChromeState.IDLE
         assertEquals(TracePresence.NONE, TraceFieldPolicy.presence(null, null, idle))
+        assertEquals(TracePresence.RUNNING, TraceFieldPolicy.presence(null, null, OverlayChromeState.WORKING))
+        assertEquals(TracePresence.RUNNING, TraceFieldPolicy.presence(null, null, OverlayChromeState.LIVE))
+        assertEquals(TracePresence.NONE, TraceFieldPolicy.presence(null, null, OverlayChromeState.ANALYSIS))
         assertEquals(TracePresence.RUNNING, TraceFieldPolicy.presence(true, TaskPhase.STARTING, idle))
         assertEquals(TracePresence.RUNNING, TraceFieldPolicy.presence(true, TaskPhase.WORKING, idle))
         assertEquals(TracePresence.GATE, TraceFieldPolicy.presence(true, TaskPhase.REVIEW, idle))

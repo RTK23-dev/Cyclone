@@ -289,8 +289,8 @@ internal class TraceFieldView(
     companion object {
         /** The field fades back in over this long after a capture hid it. */
         const val RESTORE_EASE_MS = 120L
-        private const val TINT = 0x804A8DFF.toInt()
-        private const val HOT = 0xB3E8F4FF.toInt()
+        private const val TINT = TraceFieldColor.CYCLONE_BLUE and 0x00FFFFFF or 0x80000000.toInt()
+        private const val HOT = 0xB3ECF3FF.toInt()
         private const val WARM = 0xB3FFC46B.toInt()
         private const val INK = 0xFF0B2A6B.toInt()
         private val PLACEHOLDER_GRID: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)

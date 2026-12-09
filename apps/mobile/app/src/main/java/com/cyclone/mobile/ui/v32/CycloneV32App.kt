@@ -144,7 +144,6 @@ fun CycloneMobileV32App() {
                                     }) { settingsSection = it }
                                 } else if (marketOpen) {
                                     CycloneMarketplacePage(context, onBack = { marketOpen = false }) {
-                                        marketOpen = false
                                         settingsSection = "Model & API"
                                         settingsOpen = true
                                     }
@@ -209,6 +208,7 @@ fun CycloneMobileV32App() {
                             searchOpen = false
                             V39AiChatSessionRuntime.pendingRequest = query
                             settingsOpen = false
+                            marketOpen = false
                             destination = V32Destination.AI
                         },
                         onDismiss = { searchOpen = false },
@@ -477,8 +477,11 @@ internal fun V32RoutineDetail(
         contentPadding = cyclonePageInsets(top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { CycloneBackRow("Routines", onBack) }
-        item { CyclonePageIntro("Routine", automation.name, "${automation.steps.size} steps · ${automation.v32TriggerSummary()}") }
+        item { CycloneBackRow("Skills", onBack) }
+        item {
+            val count = automation.steps.size
+            CycloneV5PageHeading(automation.name, "$count ${if (count == 1) "step" else "steps"} · ${automation.v32TriggerSummary()}")
+        }
         item { CycloneRoutineAssociations(automation, refresh) }
         item { CycloneSectionTitle("Steps") }
         items(automation.steps.withIndex().toList(), key = { it.value.id }) { (index, step) ->

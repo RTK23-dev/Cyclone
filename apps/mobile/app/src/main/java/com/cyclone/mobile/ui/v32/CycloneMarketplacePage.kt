@@ -121,7 +121,7 @@ fun CycloneMarketplacePage(context: Context, onBack: () -> Unit, onModelSettings
         item { CycloneBackRow(if (showInstalled) "Marketplace" else "Skills") { if (showInstalled) showInstalled = false else onBack() } }
         item {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (showInstalled) "Installed" else "Marketplace", style = MaterialTheme.typography.headlineLarge)
+                CycloneV5PageHeading(if (showInstalled) "Installed" else "Marketplace")
                 if (!showInstalled) InstalledChip(installed.size) { showInstalled = true }
             }
         }
@@ -137,12 +137,8 @@ fun CycloneMarketplacePage(context: Context, onBack: () -> Unit, onModelSettings
             return@LazyColumn
         }
         item {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it.take(60) }, singleLine = true,
-                leadingIcon = { Icon(CycloneIcons.Search, null) },
-                placeholder = { Text("Search") },
-                shape = ContinuousRoundedRectangle(24.dp), modifier = Modifier.fillMaxWidth(),
-            )
+            CycloneLiquidSearchField(query, { query = it.take(60) },
+                placeholder = "Search Marketplace", modifier = Modifier.fillMaxWidth())
         }
         if (query.isNotBlank()) {
             if (filtered.isEmpty()) item { Text("No matches.", color = MaterialTheme.colorScheme.onSurfaceVariant) }

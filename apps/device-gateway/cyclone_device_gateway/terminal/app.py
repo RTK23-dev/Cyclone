@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 import secrets
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,9 +22,19 @@ from .install import PACKAGE_NAME, UPDATE_EXIT_CODE
 
 
 
+def _print_line(line: str) -> None:
+    try:
+        print(line, flush=True)
+    except UnicodeEncodeError:
+        # Windows pipes can use cp1252 even if the packaged EXE was launched with UTF-8 environment flags.
+        fallback = line.translate(str.maketrans({"→": "->", "·": "-", "—": "-", "–": "-", "…": "..."}))
+        encoding = getattr(sys.stdout, "encoding", None) or "ascii"
+        print(fallback.encode(encoding, errors="replace").decode(encoding), flush=True)
+
+
 class TerminalIO:
     def __init__(self, out: Callable[[str], None] | None = None, ask: Callable[[str], str] | None = None, interactive: bool = True):
-        self.out = out or (lambda line: print(line, flush=True))
+        self.out = out or _print_line
         self._ask = ask or input
         self.interactive = interactive
 

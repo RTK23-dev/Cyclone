@@ -45,7 +45,7 @@ import com.cyclone.mobile.task.TaskCommand
 import com.cyclone.mobile.task.TaskCommands
 import com.cyclone.mobile.task.TaskEngines
 import com.cyclone.mobile.ui.overlay.OverlayChromeSnapshot
-import com.cyclone.mobile.ui.overlay.OverlayForegroundCard
+import com.cyclone.mobile.ui.overlay.WhisperCapsule
 import com.cyclone.mobile.ui.overlay.OverlayGlassCopy
 import com.cyclone.mobile.ui.overlay.OverlayOwnerCard
 import com.cyclone.mobile.ui.overlay.OverlayStackGeometry
@@ -149,10 +149,25 @@ internal fun InAppGlassSheet(
     }
 }
 
-/** The on-screen (classic) task in the app, on the same glass. */
+/** Classic work has no task record; reuse the compact controls instead of a placeholder working card. */
 @Composable
-internal fun InAppForegroundCard(snapshot: OverlayChromeSnapshot) {
-    OverlayForegroundCard(snapshot, onMinimize = {}) {
-        com.cyclone.mobile.ui.overlay.OverlayChromeRuntime.dispatch(com.cyclone.mobile.ui.overlay.OverlayUserAction.STOP_TASK)
+internal fun InAppForegroundIndicator(snapshot: OverlayChromeSnapshot) {
+    val appPackage by com.cyclone.mobile.ui.overlay.WorkingApp.foreground.collectAsState()
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        WhisperCapsule(
+            appPackage = appPackage,
+            ending = null,
+            taskKey = snapshot.sessionId,
+            paused = snapshot.userPaused,
+            notice = snapshot.statusMessage?.takeIf {
+                com.cyclone.mobile.ui.overlay.RunPresentation.isInstant(snapshot.sessionId) && !snapshot.whisper
+            },
+            onPause = {
+                com.cyclone.mobile.ui.overlay.OverlayChromeRuntime.dispatch(com.cyclone.mobile.ui.overlay.OverlayUserAction.TAKE_CONTROL)
+            },
+            onStop = {
+                com.cyclone.mobile.ui.overlay.OverlayChromeRuntime.dispatch(com.cyclone.mobile.ui.overlay.OverlayUserAction.STOP_TASK)
+            },
+        )
     }
 }

@@ -38,31 +38,12 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
         contentPadding = cyclonePageInsets(top = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                    Icon(CycloneIcons.ArrowLeftRTL, "Back to routines")
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Teach by doing", style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        "Show Cyclone one useful path, then review what it learned.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+        item { CycloneBackRow("Skills", onBack) }
+        item { CycloneV5PageHeading("Teach by doing") }
 
         if (progress.active) {
             item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ContinuousRoundedRectangle(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                ) {
+                CycloneGlassSurface(Modifier.fillMaxWidth()) {
                     Column(
                         Modifier.fillMaxWidth().padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -108,13 +89,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
             }
         } else if (draft == null) {
             item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ContinuousRoundedRectangle(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                ) {
+                CycloneGlassSurface(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Show it once", style = MaterialTheme.typography.titleMedium)
                         Text(
@@ -146,13 +121,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
 
             if (session != null) {
                 item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = ContinuousRoundedRectangle(22.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp,
-                    ) {
+                    CycloneGlassSurface(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Ready to review", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             Text(session.name, style = MaterialTheme.typography.titleMedium)
@@ -200,13 +169,7 @@ fun CycloneFollowMePage(context: Context, refreshTick: Int, onBack: () -> Unit) 
                 }
             }
             itemsIndexed(routine.steps, key = { _, step -> step.id }) { index, step ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ContinuousRoundedRectangle(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                ) {
+                CycloneGlassSurface(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,8 @@
 package com.cyclone.mobile.ui.v32
 
+import androidx.compose.foundation.BorderStroke
+import com.cyclone.mobile.ui.v32.ask.AskGlass
+import com.cyclone.mobile.ui.overlay.glass.GlassPalette
 import com.cyclone.mobile.ui.CycloneIcons
 import com.kyant.capsule.ContinuousRoundedRectangle
 import android.Manifest
@@ -303,7 +306,7 @@ internal fun CycloneSettingsPage426(
 
             "Phone control" -> {
                 item {
-                    V3PhoneControlCard(
+                    V5PhoneControlCard(
                         snapshot = phoneControl,
                         onOpen = { open426(context, CyclonePermissionSetup.accessibilitySettings()) },
                         action = "Open Android Accessibility",
@@ -313,7 +316,7 @@ internal fun CycloneSettingsPage426(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Optional", modifier = Modifier.padding(start = 4.dp),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        V3SettingsSurface {
+                        V5SettingsGroup {
                             Column {
                                 CyclonePermissionRow(
                                     CycloneIcons.Notifications,
@@ -488,7 +491,7 @@ private fun Settings426Root(
     ) {
         phoneAttention?.let { attention ->
             item(key = "phone-control-attention") {
-                V3PhoneControlCard(
+                V5PhoneControlCard(
                     snapshot = attention,
                     onOpen = { onOpen("Phone control") },
                     action = HomePhoneControlCopy.action(attention) ?: "Phone control",
@@ -504,11 +507,11 @@ private fun Settings426Root(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    V3SettingsSurface {
+                    V5SettingsGroup {
                         Column {
                             val visibleRows = rows.filterNot { phoneAttention != null && it.id == "Phone control" }
                             visibleRows.forEachIndexed { index, row ->
-                                Settings426ListRow(row, Color(0xFF354255), onClick = { onOpen(row.id) }, onInfo = onInfo)
+                                Settings426ListRow(row, GlassPalette.ASK_COBALT.body.first, onClick = { onOpen(row.id) }, onInfo = onInfo)
                                 if (index != visibleRows.lastIndex) {
                                     CycloneHairline(Modifier.padding(start = 58.dp, end = 14.dp))
                                 }
@@ -522,24 +525,25 @@ private fun Settings426Root(
 }
 
 @Composable
-private fun V3PhoneControlCard(snapshot: PhoneControlSnapshot, onOpen: () -> Unit, action: String) {
+private fun V5PhoneControlCard(snapshot: PhoneControlSnapshot, onOpen: () -> Unit, action: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = ContinuousRoundedRectangle(22.dp),
-        color = Color(0xFF1E2938),
-        contentColor = Color(0xFFF2F6FC),
+        color = GlassPalette.ASK_COBALT.body.second,
+        contentColor = AskGlass.Ink,
+        border = BorderStroke(1.dp, GlassPalette.ASK_COBALT.hairline.copy(alpha = 0.30f)),
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
                 if (snapshot.ready) "PHONE CONTROL" else "NEEDS ATTENTION",
                 style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFFB8C6D9),
+                color = GlassPalette.ASK_COBALT.sheen,
             )
             Text(
                 if (snapshot.ready) "Phone control is ready" else "Phone control is unavailable",
                 style = MaterialTheme.typography.titleLarge,
             )
-            Text(HomePhoneControlCopy.explanation(snapshot), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFC9D2DF))
+            Text(HomePhoneControlCopy.explanation(snapshot), style = MaterialTheme.typography.bodyMedium, color = AskGlass.Muted)
             Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text(action) }
         }
     }
@@ -817,12 +821,13 @@ private fun Settings426InfoRow(icon: ImageVector, title: String, body: String) {
 }
 
 @Composable
-private fun V3SettingsSurface(content: @Composable () -> Unit) {
+private fun V5SettingsGroup(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = ContinuousRoundedRectangle(20.dp),
-        color = Color(0xFF171F2B),
-        contentColor = Color(0xFFEEF3F8),
+        color = GlassPalette.ASK_COBALT.body.third,
+        contentColor = AskGlass.Ink,
+        border = BorderStroke(1.dp, GlassPalette.ASK_COBALT.hairline.copy(alpha = 0.20f)),
         content = content,
     )
 }

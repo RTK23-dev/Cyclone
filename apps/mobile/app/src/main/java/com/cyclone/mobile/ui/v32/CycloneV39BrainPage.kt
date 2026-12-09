@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.heightIn
@@ -75,7 +73,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
     val learnedApps = apps.filter { it.openSuccessCount > 0 }
     val averageConfidence = V4LibraryDensity.confidencePercent(verified.map { it.confidence })
 
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     var showLearningDetails by remember { androidx.compose.runtime.mutableStateOf(false) }
     LazyColumn(
         contentPadding = cyclonePageInsets(),
@@ -128,12 +126,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                     item { BrainEmptyState("No verified skills yet", "Complete a task or teach Cyclone by doing. Skills appear after successful use.") }
                 }
                 items(verified, key = { it.signature }) { skill ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = ContinuousRoundedRectangle(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
+                    CycloneGlassSurface(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -181,12 +174,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
                     item { BrainEmptyState("No learned apps yet", "Apps move here after Cyclone successfully navigates them.") }
                 }
                 items(learnedApps, key = { it.packageName }) { app ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = ContinuousRoundedRectangle(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
+                    CycloneGlassSurface(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -246,11 +234,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
         }
         item {
             val label = if (showLearningDetails) "Hide learning details" else "Learning details"
-            if (tab == 2) {
-                CycloneLiquidTextAction(label, { showLearningDetails = !showLearningDetails })
-            } else {
-                TextButton(onClick = { showLearningDetails = !showLearningDetails }) { Text(label) }
-            }
+            CycloneLiquidTextAction(label, { showLearningDetails = !showLearningDetails })
         }
         if (showLearningDetails) {
             item {
@@ -286,12 +270,7 @@ internal fun CycloneV39BrainPage(context: Context, refreshTick: Int) {
 
 @Composable
 private fun BrainEmptyState(title: String, body: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = ContinuousRoundedRectangle(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 0.dp,
-    ) {
+    CycloneGlassSurface(Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,

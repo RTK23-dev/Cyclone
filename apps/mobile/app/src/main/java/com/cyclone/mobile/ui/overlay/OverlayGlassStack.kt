@@ -526,33 +526,6 @@ internal fun WorkCard(task: WorkspaceTaskUi, diversion: PlanDiversion?, appsOpen
     }
 }
 
-/** The on-screen (classic) task, which has no task record: its status and a stop. */
-@Composable
-internal fun OverlayForegroundCard(snapshot: OverlayChromeSnapshot, onMinimize: () -> Unit, onStop: () -> Unit) {
-    val status = snapshot.statusMessage?.trim()?.takeIf { it.isNotBlank() }
-        ?: snapshot.bullets.firstOrNull()?.trim()?.takeIf { it.isNotBlank() }
-        ?: if (snapshot.state == OverlayChromeState.LIVE) "Watching the phone and continuing…" else "Using your phone…"
-    val app by WorkingApp.foreground.collectAsState()
-    // The apps this on-screen task has worked in (the last three, the current one in front), like a recorded task's
-    // card; Cyclone's mark only before any app is known.
-    val apps = remember(snapshot.sessionId, app) { TaskAppTrail.record("screen:${snapshot.sessionId}", app) }
-    GlassCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HeaderApps(apps)
-            Spacer(Modifier.weight(1f))
-            StatusChip(CycloneTaskVisualState.WORKING)
-            CollapseButton(onMinimize)
-        }
-        Spacer(Modifier.height(14.dp))
-        GlassProgress(null)
-        Spacer(Modifier.height(14.dp))
-        CyBeside(com.cyclone.mobile.ui.overlay.cy.CyMood.WORK) { StepRow(status, current = true) }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-            GlassCapsuleButton("Stop", false, onStop)
-        }
-    }
-}
-
 /**
  * Alpha.139: Cy beside a block of a card, in the mood of the task. With Cy off it is just the block, so the card is the
  * same as before. Cy sits top-left, at the height of the block's first line, and never makes the card taller.
@@ -740,7 +713,14 @@ private fun FinishedBadge(warm: Boolean) {
 }
 
 @Composable
-private fun RingedLogo(appPackage: String?, working: Boolean, paused: Boolean = false, finished: Boolean? = null, thinking: Boolean = false) {
+private fun RingedLogo(
+    appPackage: String?,
+    working: Boolean,
+    paused: Boolean = false,
+    finished: Boolean? = null,
+    thinking: Boolean = false,
+    accent: Color = GlassTeal,
+) {
     // Alpha.134: the ring turns (and asks for frames) only while the task works.
     val turn = if (working && !OverlayLite.active) rememberInfiniteTransition(label = "Island ring")
         .animateFloat(0f, 360f, infiniteRepeatable(tween(1_400, easing = LinearEasing)), label = "Ring") else null
@@ -749,7 +729,7 @@ private fun RingedLogo(appPackage: String?, working: Boolean, paused: Boolean = 
         val angle = turn?.value ?: 0f
         val stroke = 2.dp.toPx()
         rotate(angle) {
-            drawArc(Brush.sweepGradient(listOf(GlassTeal.copy(alpha = 0f), GlassTeal.copy(alpha = 0.35f), GlassTeal)),
+            drawArc(Brush.sweepGradient(listOf(accent.copy(alpha = 0f), accent.copy(alpha = 0.35f), accent)),
                 startAngle = 0f, sweepAngle = 150f, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round),
                 topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke))
         }
@@ -768,7 +748,7 @@ private fun RingedLogo(appPackage: String?, working: Boolean, paused: Boolean = 
                         working -> com.cyclone.mobile.ui.overlay.cy.CyMood.WORK
                         else -> com.cyclone.mobile.ui.overlay.cy.CyMood.IDLE
                     },
-                    28.dp, Modifier.align(Alignment.Center), hands = false,
+                    28.dp, Modifier.align(Alignment.Center), hands = false, glow = accent != GlassTeal, coolAccent = accent,
                 )
                 // The finished badge takes this corner once the task ends; the app rides there only while it runs.
                 if (appPackage != null && finished == null) AppLogo(appPackage, 17.dp, ring = false, modifier = Modifier.align(Alignment.BottomEnd)
@@ -781,9 +761,8 @@ private fun RingedLogo(appPackage: String?, working: Boolean, paused: Boolean = 
 // ---- the whisper (plan 70) -------------------------------------------------------------------------------------
 
 /**
- * Plan 70: an Instant run whispers. The Ask bar folds into a small capsule centred where it was: Cy working in its ring
- * (the app on its shoulder) and the same pause / hold-to-stop control as the bar. No words while it works. At the end
- * Cy hops ([ending] done), or says in a few words what didn't happen or what the answer is, then the bar comes back.
+ * The existing compact cross-app work control. It never expands into a status card. On-device decisions and results
+ * are separate surfaces, and the owner can still open Ask or use the shared pause and accessible Stop control.
  */
 @Composable
 internal fun WhisperCapsule(
@@ -792,30 +771,44 @@ internal fun WhisperCapsule(
     taskKey: String,
     onPause: () -> Unit,
     onStop: () -> Unit,
+    paused: Boolean = false,
+    notice: String? = null,
+    onOpenAsk: (() -> Unit)? = null,
 ) {
+    val palette = com.cyclone.mobile.ui.overlay.glass.GlassPalette.ASK_COBALT
     val blur = com.cyclone.mobile.ui.overlay.glass.rememberBlurPanel(OverlayStackGeometry.BAR_RADIUS_DP.dp)
-    val words = ending?.words
+    val words = ending?.words ?: notice ?: "Paused".takeIf { paused }
     Box(Modifier.height(OverlayStackGeometry.BAR_HEIGHT_DP.dp).widthIn(max = 360.dp).then(blur.modifier)
-        .tiltGlass(OverlayStackGeometry.BAR_RADIUS_DP.dp, palette = LocalGlassPalette.current, lift = blur.lift)
-        .semantics(mergeDescendants = true) {
+        .tiltGlass(OverlayStackGeometry.BAR_RADIUS_DP.dp, dots = !OverlayLite.active, palette = palette, lift = blur.lift)
+        .semantics {
             contentDescription = when {
-                ending == null -> "Cyclone is doing it"
                 words != null -> words
+                ending == null -> "Cyclone is working"
                 else -> "Done"
             }
         }) {
         Row(
-            Modifier.height(OverlayStackGeometry.BAR_HEIGHT_DP.dp).padding(start = 12.dp, end = if (ending == null) 10.dp else 20.dp),
+            Modifier.height(OverlayStackGeometry.BAR_HEIGHT_DP.dp).padding(start = 9.dp, end = if (ending == null) 10.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            RingedLogo(appPackage, working = ending == null, finished = ending?.done)
-            if (words != null) {
-                Text(words, Modifier.weight(1f, fill = false), color = if (ending.done) GlassInk else GlassWarm, fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val icon = @Composable {
+                RingedLogo(appPackage, working = ending == null && !paused, paused = paused, finished = ending?.done,
+                    accent = palette.glow)
             }
-            if (ending == null) OverlayRequestAction(working = true, paused = false, taskKey = taskKey, canSend = false,
-                onSend = {}, onPauseOrResume = onPause, onStop = onStop)
+            if (ending == null && notice == null && onOpenAsk != null) GlassRoundButton("Open Ask Cyclone", onOpenAsk, size = 48.dp) { icon() }
+            else icon()
+            if (words != null) {
+                Text(words, Modifier.weight(1f, fill = false), color = if (ending?.done == false) GlassWarm else palette.rim,
+                    fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (ending == null && notice != null) {
+                // A short, explicit cancellation window must keep its one-tap Stop, not a hold requirement.
+                GlassCapsuleButton("Stop", primary = false, onClick = onStop, secondaryInk = palette.rim)
+            } else if (ending == null) {
+                OverlayRequestAction(working = true, paused = paused, taskKey = taskKey, canSend = false,
+                    onSend = {}, onPauseOrResume = onPause, onStop = onStop)
+            }
         }
     }
 }

@@ -125,22 +125,18 @@ class TaskResultActivityV292 : ComponentActivity() {
         val sessionId = intent.getStringExtra(EXTRA_SESSION_ID).orEmpty()
         val exportImmediately = intent.getBooleanExtra(EXTRA_EXPORT, false)
         setContent {
-            CycloneV32Theme(glass = true) {
-                CycloneSignatureSystemBars(enabled = true, glass = true)
-                AskGlassWorld(aiStage = false) {
-                    Box(Modifier.fillMaxSize().background(Color(0xF2111720))) {
-                        TaskResultScreenV292(
-                            sessionId = sessionId,
-                            onClose = { finish() },
-                            onDownload = { filename ->
-                                exportSessionId = sessionId
-                                createDiagnosticDocument.launch(filename)
-                            },
-                        )
-                    }
-                }
+            com.cyclone.mobile.ui.v32.CycloneV5StandaloneCanvas {
+                TaskResultScreenV292(
+                    sessionId = sessionId,
+                    onClose = { finish() },
+                    onDownload = { filename ->
+                        exportSessionId = sessionId
+                        createDiagnosticDocument.launch(filename)
+                    },
+                )
             }
         }
+
         if (exportImmediately && sessionId.isNotBlank()) {
             val session = AgentTraceRuntime.store.session(sessionId)
             exportSessionId = sessionId
@@ -171,7 +167,7 @@ private fun TaskResultScreenV292(sessionId: String, onClose: () -> Unit, onDownl
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "navigation") { CycloneBackRow("Back", onClose) }
-            item(key = "title") { Text("Task result", style = MaterialTheme.typography.headlineLarge) }
+            item(key = "title") { com.cyclone.mobile.ui.v32.CycloneV5PageHeading("Task result") }
             item(key = "result") { V4TraceOutcomeHeader(session) }
             if (session != null) {
                 item(key = "diagnostics") {

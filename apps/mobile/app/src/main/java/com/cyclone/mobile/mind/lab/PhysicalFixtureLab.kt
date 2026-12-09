@@ -20,14 +20,11 @@ object PhysicalFixtureLab {
 
     @Synchronized fun begin(context: Context): Boolean {
         val model = OpenRouterCatalogStore.activeId(context)
-        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return false
         if (model.isBlank() || !exactFixture(context)) return false
-        return runCatching {
-            context.startActivity(launch)
-            seen.clear()
-            lease = Lease(SystemClock.elapsedRealtime() + WINDOW_MS, model, MAX_RUNS)
-            true
-        }.getOrDefault(false)
+        // The offline fixture has no launcher. The paired gateway starts it with a fresh seed for every run.
+        seen.clear()
+        lease = Lease(SystemClock.elapsedRealtime() + WINDOW_MS, model, MAX_RUNS)
+        return true
     }
 
     @Synchronized fun revoke() { lease = null; seen.clear() }

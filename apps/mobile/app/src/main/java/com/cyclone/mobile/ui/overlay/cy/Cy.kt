@@ -101,6 +101,7 @@ private val Ink = Color(0xFF0F1315)
 private val Teal = Color(0xFF83DBD7)
 private val Warm = Color(0xFFE9C78B)
 private val CoolBody = listOf(Color(0xFFFFFFFF), Color(0xFFF4F8F8), Color(0xFFDAE6E6), Color(0xFFB9CDCD))
+private val CobaltBody = listOf(Color(0xFFFFFFFF), Color(0xFFEEF4FF), Color(0xFFD4E3FC), Color(0xFF9AB6EB))
 private val WarmBody = listOf(Color(0xFFFFFFFF), Color(0xFFFBF8F2), Color(0xFFE9E1D2), Color(0xFFCDBFA6))
 private val CoolHand = listOf(Color(0xFFFFFFFF), Color(0xFFE7EFEF), Color(0xFFC2D3D3))
 private val WarmHand = listOf(Color(0xFFFFFFFF), Color(0xFFF3ECE0), Color(0xFFD6C8AE))
@@ -120,6 +121,7 @@ fun Cy(
     hands: Boolean = mood.hands,
     glow: Boolean = false,
     still: Boolean = com.cyclone.mobile.ui.overlay.OverlayLite.active,
+    coolAccent: Color = Teal,
 ) {
     val clock: State<Float>? = if (mood.loops && !still) rememberInfiniteTransition(label = "Cy")
         .animateFloat(0f, LAP_MS.toFloat(), infiniteRepeatable(tween(LAP_MS, easing = LinearEasing), RepeatMode.Restart), label = "Cy clock")
@@ -154,7 +156,7 @@ fun Cy(
     }
     val box = CyMoods.width(size, hands)
     Canvas(modifier.size(box, size)) {
-        drawCy(mood, hands, glow, clock?.value ?: 0f, blink.value, gesture.value)
+        drawCy(mood, hands, glow, clock?.value ?: 0f, blink.value, gesture.value, coolAccent)
     }
 }
 
@@ -163,7 +165,9 @@ private fun phase(t: Float, periodMs: Int): Float = (t % periodMs) / periodMs
 
 private fun wave(p: Float): Float = sin(2f * PI.toFloat() * p)
 
-private fun DrawScope.drawCy(mood: CyMood, hands: Boolean, glow: Boolean, t: Float, blink: Float, gesture: Float) {
+private fun DrawScope.drawCy(
+    mood: CyMood, hands: Boolean, glow: Boolean, t: Float, blink: Float, gesture: Float, coolAccent: Color,
+) {
     val s = size.height
     val r = s / 2f
     val loops = mood.loops
@@ -172,7 +176,7 @@ private fun DrawScope.drawCy(mood: CyMood, hands: Boolean, glow: Boolean, t: Flo
     val float = if (loops) -0.04f * s * (0.5f + 0.5f * wave(phase(t, 4_200))) else 0f
     val c = Offset(size.width / 2f, r + hop + float)
     val wobble = if (mood == CyMood.STUCK) 5f * sin(gesture * 3f * PI.toFloat()) * (1f - gesture) else 0f
-    val accent = if (mood.warm) Warm else Teal
+    val accent = if (mood.warm) Warm else coolAccent
 
     if (glow) drawCircle(
         Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.07f), Color.Transparent), c, r * 2.1f),
@@ -185,16 +189,16 @@ private fun DrawScope.drawCy(mood: CyMood, hands: Boolean, glow: Boolean, t: Flo
     )
     if (mood == CyMood.LISTEN) {
         val p = phase(t, 1_800)
-        drawCircle(Teal.copy(alpha = 0.75f * (1f - p)), r * (1.18f + 0.3f * p), c, style = Stroke(0.02f * s + 0.6f))
+        drawCircle(coolAccent.copy(alpha = 0.75f * (1f - p)), r * (1.18f + 0.3f * p), c, style = Stroke(0.02f * s + 0.6f))
     }
     if (mood == CyMood.DONE && gesture > 0f) {
         val p = gesture
-        drawCircle(Teal.copy(alpha = 0.85f * (1f - p) * (if (p < 0.15f) p / 0.15f else 1f)), r * (1.25f + 0.35f * p), c,
+        drawCircle(coolAccent.copy(alpha = 0.85f * (1f - p) * (if (p < 0.15f) p / 0.15f else 1f)), r * (1.25f + 0.35f * p), c,
             style = Stroke(1.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(s * 0.05f, s * 0.06f))))
     }
     if (hands) drawHands(mood, c, s, t, gesture)
     rotate(wobble, c) {
-        val body = if (mood.warm) WarmBody else CoolBody
+        val body = if (mood.warm) WarmBody else if (coolAccent == Teal) CoolBody else CobaltBody
         drawCircle(
             Brush.radialGradient(0f to body[0], 0.36f to body[1], 0.70f to body[2], 1f to body[3],
                 center = c + Offset(-0.32f * r, -0.44f * r), radius = r * 1.45f),
@@ -214,7 +218,7 @@ private fun DrawScope.drawCy(mood: CyMood, hands: Boolean, glow: Boolean, t: Flo
         for (i in 0..2) {
             val p = phase(t + i * 180f, 1_200)
             val lift = 0.5f + 0.5f * wave(p)
-            drawCircle(Teal.copy(alpha = 0.35f + 0.65f * lift), s * 0.035f,
+            drawCircle(coolAccent.copy(alpha = 0.35f + 0.65f * lift), s * 0.035f,
                 Offset(c.x + r * 0.75f + i * s * 0.11f, c.y - r * 1.05f - lift * s * 0.05f))
         }
     }

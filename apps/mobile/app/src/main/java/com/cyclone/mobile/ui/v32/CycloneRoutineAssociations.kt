@@ -25,7 +25,7 @@ fun CycloneRoutineAssociations(routine: AutomationDefinition, onSaved: () -> Uni
     var apps by remember { mutableStateOf(emptyList<ProfileApp>()) }
     LaunchedEffect(edit) { if (edit) apps = withContext(Dispatchers.IO) { ProfileSetupRuntime.apps(context) } }
     TextButton(onClick = { edit = true }) { Text("Apps & categories") }
-    if (edit) AlertDialog(onDismissRequest = { edit = false }, title = { Text("Apps & categories") }, text = {
+    if (edit) V5CobaltDialog(onDismissRequest = { edit = false }, title = { Text("Apps & categories") }, text = {
         Column {
             OutlinedTextField(categories, { categories = it }, label = { Text("Categories, separated by commas") })
             LazyColumn(Modifier.heightIn(max = 280.dp)) { items(apps, key = { it.packageName }) { app ->

@@ -82,8 +82,7 @@ class WorkspaceProgressActivity : ComponentActivity() {
         // screenshots, screen recording, and the Android recent-app snapshot.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
-            CycloneSignatureTheme {
-                com.cyclone.mobile.ui.v32.CycloneSignatureSystemBars()
+            com.cyclone.mobile.ui.v32.CycloneV5StandaloneCanvas {
                 val current by WorkspaceTasks.state.collectAsState()
                 val task = current?.takeIf {
                     WorkspaceTasks.matches(it, intent.getStringExtra("task"), intent.getStringExtra("session"))
@@ -93,9 +92,8 @@ class WorkspaceProgressActivity : ComponentActivity() {
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
                         .systemBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                        .padding(horizontal = com.cyclone.mobile.ui.v32.CycloneSpacing.Page, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     ProgressHeader(task = task, onBack = { finish() })

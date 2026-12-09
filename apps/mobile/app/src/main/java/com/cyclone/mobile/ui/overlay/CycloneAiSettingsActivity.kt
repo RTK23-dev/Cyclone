@@ -1,5 +1,6 @@
 package com.cyclone.mobile.ui.overlay
 
+import com.cyclone.mobile.ui.overlay.glass.GlassPalette
 import com.cyclone.mobile.ui.CycloneIcons
 import android.app.role.RoleManager
 import android.content.Context
@@ -87,7 +88,7 @@ class CycloneAiSettingsActivity : ComponentActivity() {
                 AskGlassWorld(aiStage = false) {
                     Scaffold(
                         modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
-                        containerColor = Color(0xF2111720),
+                        containerColor = GlassPalette.ASK_COBALT.body.third.copy(alpha = 0.95f),
                         topBar = {
                             CycloneV32TopBar("Settings", settingsOpen = true, ready = true, onSettings = {}, onBack = ::back)
                         },
@@ -819,7 +820,7 @@ internal fun ColumnScope.WorkingIndicatorSettings(context: Context) {
         Column(Modifier.weight(1f)) {
             Text("Cy", fontWeight = FontWeight.Bold)
             Text(
-                "Cyclone's character in the overlay: it waits in the bubble, works in the island and looks up when it needs you.",
+                "Cyclone’s character in the overlay: it waits in the bubble, shows when Cyclone is working and looks up when it needs you.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

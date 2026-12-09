@@ -144,7 +144,9 @@ class Cyclone422TaskGlassTest {
     @Test fun overlayVisualStateCannotManufactureCurrentTask() {
         val overlay = source("ui/overlay/OverlayChrome.kt")
         assertTrue(overlay.contains("val task = workspace?.takeIf"))
-        assertTrue(overlay.contains("else -> OverlayForegroundCard(snapshot, minimize)"))
+        assertTrue(overlay.contains("compactWorking || ending != null -> BarFace.WHISPER"))
+        assertTrue(overlay.contains("WhisperCapsule("))
+        assertFalse(overlay.contains("OverlayForegroundCard("))
         assertFalse(overlay.contains("WorkspaceTaskUi("))
         assertFalse(overlay.contains("Current phone task"))
     }

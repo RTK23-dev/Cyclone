@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -120,15 +119,17 @@ fun V32RoutineBuilder(onBack: () -> Unit, onSave: (V32AutomationDraft) -> Unit) 
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = ::back) { Icon(CycloneIcons.ArrowLeftRTL, "Back") }
-                Column(Modifier.weight(1f)) {
-                    Text(stage.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(stage.eyebrow, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Column(Modifier.fillMaxWidth().padding(horizontal = CycloneSpacing.Page, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    CycloneBackRow(if (stage == BuilderStage.TRIGGER) "Advanced" else "Previous step", ::back)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onBack) { Icon(CycloneIcons.Close, "Close routine builder") }
                 }
-                IconButton(onClick = onBack) { Icon(CycloneIcons.Close, "Close") }
+                CycloneV5PageHeading(stage.title, stage.eyebrow)
             }
         },
     ) { padding ->
@@ -386,7 +387,7 @@ private fun V32ActionEditorDialog(
             onSelect = { value = it; appPickerOpen = false },
         )
     }
-    AlertDialog(
+    V5CobaltDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(actionIcon(choice), null) },
         title = { Text(choice.label) },
@@ -445,7 +446,7 @@ private fun V32AppPickerDialog(context: Context, onDismiss: () -> Unit, onSelect
     var query by rememberSaveable { mutableStateOf("") }
     val apps = remember(context) { launchableApps(context) }
     val visible = remember(apps, query) { apps.filter { query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true) }.take(60) }
-    AlertDialog(
+    V5CobaltDialog(
         onDismissRequest = onDismiss,
         title = { Text("Choose an app") },
         text = {

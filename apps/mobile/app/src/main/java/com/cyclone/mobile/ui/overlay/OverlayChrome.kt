@@ -82,6 +82,8 @@ import com.cyclone.mobile.ui.v32.CycloneForegroundWorkCard
 import com.cyclone.mobile.ui.v32.CyclonePendingRequests
 import com.cyclone.mobile.ui.v32.CycloneTrayIconAction
 import com.cyclone.mobile.ui.v32.CycloneV32Theme
+import com.cyclone.mobile.ui.v32.CycloneTaskVisualState
+import com.cyclone.mobile.ui.v32.taskVisualState
 
 private val AuroraBlue = Color(0xFF4A8DFF)
 private val AuroraCyan = Color(0xFF80E9FF)
@@ -307,6 +309,7 @@ internal fun OverlayIdleHalo(
                     scaleY = pulseScale.value
                 },
                 glow = true,
+                coolAccent = com.cyclone.mobile.ui.overlay.glass.GlassPalette.ASK_COBALT.glow,
             )
             return@Box
         }
@@ -392,12 +395,18 @@ private fun ComposerPanel(
         }
     }
 
-    val upperVisible = !minimized && (task != null || foregroundWorking || queued.isNotEmpty() ||
+    // Keep details for decisions and results, never a large automatic card during ordinary cross-app work.
+    val detailTask = task?.takeIf { it.taskVisualState() != CycloneTaskVisualState.WORKING }
+    val needsYou = detailTask?.taskVisualState() == CycloneTaskVisualState.ACTION_NEEDED
+    var explicitComposer by remember(task?.taskId, snapshot.sessionId, activeWork) { mutableStateOf(false) }
+    val compactWorking = activeWork && !needsYou && !explicitComposer && snapshot.composerText.isBlank()
+    val upperVisible = !minimized && (detailTask != null || queued.isNotEmpty() ||
         sharing.phase != ScreenSharePhase.OFF || attached)
-    // Plan 27: folded while working, the Ask bar becomes the island with the live status.
-    val workingIsland = minimized && activeWork
-    // A task that ends while its island shows leaves a finished island (done, couldn't finish, stopped) until the owner
-    // opens the stack, closes it, types, or new work starts; it no longer drops straight back to the Ask bar.
+    fun openComposer() {
+        explicitComposer = true
+        onAction(OverlayUserAction.ASK_CYCLONE)
+    }
+    // A folded terminal state still shows the existing finished island until it is dismissed.
     val islandHold = remember { WorkIslandHold() }
     var closedIsland by remember { mutableStateOf<String?>(null) }
     val islandEnd = when {
@@ -407,13 +416,10 @@ private fun ComposerPanel(
         task == null -> WorkIslandHold.End.STOPPED
         else -> WorkIslandHold.End.DONE
     }
-    // Plan 70: an Instant run whispers; it never leaves a finished island behind (its ending is the whisper's own).
-    val whispering = foregroundWorking && snapshot.whisper
-    // An Instant run (whisper or a call's cancel window) never leaves a finished island: its ending is its own.
+    // Instant ends on its own timed pulse. Ordinary work retains its existing finished island when folded.
     val instantRun = RunPresentation.isInstant(snapshot.sessionId)
     val finishedIsland = islandHold.step(minimized && !instantRun, activeWork, task?.taskId ?: snapshot.sessionId.ifBlank { null },
         task?.title, islandEnd, snapshot.composerText.isNotBlank(), closedIsland)
-    val island = workingIsland || finishedIsland != null
     // The whisper's last moment (a hop, or a few words), held for its own time, then the Ask bar again.
     val latestEnding by RunPresentation.ending.collectAsState()
     var shownEnding by remember { mutableStateOf<RunPresentation.Ending?>(null) }
@@ -428,8 +434,8 @@ private fun ComposerPanel(
     }
     val ending = shownEnding?.takeIf { !activeWork && snapshot.composerText.isBlank() }
     val face = when {
-        whispering || ending != null -> BarFace.WHISPER
-        island -> BarFace.ISLAND
+        compactWorking || ending != null -> BarFace.WHISPER
+        finishedIsland != null -> BarFace.ISLAND
         else -> BarFace.BAR
     }
     val mindTaskId = task?.taskId?.takeIf { it.startsWith(com.cyclone.mobile.task.TaskEngines.MIND_TASK_PREFIX) }
@@ -462,9 +468,6 @@ private fun ComposerPanel(
             }
         }
     }
-    val islandSnapshot = task?.let { remember(it) { com.cyclone.mobile.runtime.background.TaskPresentationProjector.project(it) } }
-    // Plan 70: while the mind is awake (OneMind's wake: a replan, a check), Cy thinks; the crew's work shows as working.
-    val thinking = snapshot.statusMessage == THINKING
     // After the owner moves the task behind the screen, the stack settles into the island (their home screen shows).
     val planeState by com.cyclone.mobile.runtime.plane.MissionPlanes.ui.collectAsState()
     val moveSeq = planeState?.moveSeq ?: 0L
@@ -486,9 +489,10 @@ private fun ComposerPanel(
             focusManager.clearFocus(force = true)
             keyboard?.hide()
             OverlayToolsSheetState.close()
+            explicitComposer = false
             onAction(OverlayUserAction.MINIMIZE)
         },
-        onExpand = { onAction(OverlayUserAction.ASK_CYCLONE) },
+        onExpand = ::openComposer,
         modifier = Modifier.fillMaxWidth().heightIn(max = panelHeight.dp).padding(horizontal = 16.dp)
             .onGloballyPositioned { coordinates ->
                 val origin = IntArray(2).also { hostView.getLocationOnScreen(it) }
@@ -501,7 +505,7 @@ private fun ComposerPanel(
                 )
             },
         upperMaxHeight = upperMaxHeight,
-        top = mindTaskId?.let { id -> { PlaneRow(id) } },
+        top = mindTaskId?.takeUnless { compactWorking }?.let { id -> { PlaneRow(id) } },
         composer = {
             AnimatedContent(
                 targetState = face,
@@ -514,12 +518,18 @@ private fun ComposerPanel(
                 if (shown == BarFace.WHISPER) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         WhisperCapsule(
-                            appPackage = foregroundApp,
-                            ending = if (whispering) null else ending,
-                            taskKey = snapshot.sessionId,
-                            onPause = {
-                                if (OverlayGesturePassthrough.injectedRecently()) return@WhisperCapsule
-                                onAction(OverlayUserAction.TAKE_CONTROL)
+                            appPackage = task?.let { WorkingApp.forTask(it.taskId, it.packageName) } ?: foregroundApp,
+                            ending = ending,
+                            taskKey = mindTask ?: task?.taskId ?: snapshot.sessionId,
+                            paused = if (mindTask != null) mindPaused else snapshot.userPaused,
+                            // An Instant call's explicit cancel window must still show its short warning.
+                            notice = snapshot.statusMessage?.takeIf { compactWorking && instantRun && !snapshot.whisper },
+                            onOpenAsk = ::openComposer,
+                            onPause = pause@{
+                                if (OverlayGesturePassthrough.injectedRecently()) return@pause
+                                if (mindTask != null) com.cyclone.mobile.task.TaskCommands.send(context, mindTask,
+                                    if (mindPaused) com.cyclone.mobile.task.TaskCommand.Unpause else com.cyclone.mobile.task.TaskCommand.Pause)
+                                else onAction(OverlayUserAction.TAKE_CONTROL)
                             },
                             onStop = { if (!OverlayGesturePassthrough.injectedRecently()) onAction(OverlayUserAction.STOP_TASK) },
                         )
@@ -537,29 +547,6 @@ private fun ComposerPanel(
                         onStop = {},
                         finished = done.end,
                         onClose = { closedIsland = done.key },
-                    )
-                } else if (showIsland) {
-                    val lines = islandSnapshot?.let {
-                        OverlayGlassCopy.island(it.currentMilestone, it.title, it.completedCount, it.totalCount)
-                    } ?: OverlayGlassCopy.island(snapshot.statusMessage ?: snapshot.bullets.firstOrNull(), "Cyclone is working", 0, null)
-                    WorkIsland(
-                        // The app Cyclone works in: the task's own, or for an on-screen task the app on screen.
-                        appPackage = if (task != null) WorkingApp.forTask(task.taskId, task.packageName) else foregroundApp,
-                        lines = lines,
-                        fraction = islandSnapshot?.progressFraction,
-                        working = foregroundWorking || task?.working == true || snapshot.userPaused || mindTask != null,
-                        paused = if (mindTask != null) mindPaused else snapshot.userPaused,
-                        taskKey = mindTask ?: snapshot.sessionId,
-                        onOpen = { onAction(OverlayUserAction.ASK_CYCLONE) },
-                        onPause = {
-                            // Alpha 91: a touch that is Cyclone's own injected gesture is never the owner's Pause.
-                            if (OverlayGesturePassthrough.injectedRecently()) return@WorkIsland
-                            if (mindTask != null) com.cyclone.mobile.task.TaskCommands.send(context, mindTask,
-                                if (mindPaused) com.cyclone.mobile.task.TaskCommand.Unpause else com.cyclone.mobile.task.TaskCommand.Pause)
-                            else onAction(OverlayUserAction.TAKE_CONTROL)
-                        },
-                        onStop = { if (!OverlayGesturePassthrough.injectedRecently()) onAction(OverlayUserAction.STOP_TASK) },
-                        thinking = thinking,
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -618,22 +605,13 @@ private fun ComposerPanel(
         },
     ) {
         val minimize = { onAction(OverlayUserAction.MINIMIZE) }
-        // Plan 38 §4: a change of plan is drawn inside the working card, never as a box of its own under it.
-        val diversion = mindLive?.takeIf { mindTaskId == "mission-${it.id}" }?.let(PlanDiversion::of)
-        // While the card folds away (the task ended or was cleared), it keeps its last content, so the fold runs on
-        // the card's real height instead of the card vanishing in one frame.
-        var heldTask by remember { mutableStateOf(task) }
-        var heldForeground by remember { mutableStateOf(foregroundWorking) }
-        if (task != null || foregroundWorking) { heldTask = task; heldForeground = foregroundWorking }
-        val cardTask = task ?: heldTask.takeIf { !upperVisible }
-        val cardForeground = foregroundWorking || (task == null && heldTask == null && heldForeground && !upperVisible)
-        if (cardTask != null || cardForeground) {
-            @Suppress("NAME_SHADOWING") val task = cardTask
+        // A needs-you or terminal detail can fold away smoothly; never hold or revive a working card.
+        var heldDetail by remember { mutableStateOf(detailTask) }
+        if (detailTask != null) heldDetail = detailTask
+        val cardTask = detailTask ?: heldDetail.takeIf { !upperVisible && !activeWork }
+        if (cardTask != null) {
             Box(Modifier.fillMaxWidth().onSizeChanged { workCardPx = it.height }) {
-                when {
-                    task != null -> OverlayWorkCard(task, diversion, thinking, minimize)
-                    else -> OverlayForegroundCard(snapshot, minimize) { onAction(OverlayUserAction.STOP_TASK) }
-                }
+                OverlayWorkCard(cardTask, onMinimize = minimize)
             }
         }
         if (queued.isNotEmpty()) CyclonePendingRequests { onAction(OverlayUserAction.MINIMIZE) }
@@ -770,4 +748,3 @@ internal fun ScreenSharePill(state: com.cyclone.mobile.capture.ScreenShareState,
 private enum class BarFace { BAR, ISLAND, WHISPER }
 
 /** The mission status while the mind is awake (MindMissions' onWake). */
-private const val THINKING = "Thinking"

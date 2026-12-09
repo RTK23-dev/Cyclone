@@ -43,10 +43,14 @@ class PlanDiversionTest {
         assertNull(d.reason)
     }
 
-    @Test fun theDiversionLivesInsideTheWorkingCardNotUnderIt() {
-        val chrome = sequenceOf(File("src/main/java/com/cyclone/mobile/ui/overlay/OverlayChrome.kt"),
-            File("apps/mobile/app/src/main/java/com/cyclone/mobile/ui/overlay/OverlayChrome.kt")).first { it.isFile }.readText()
-        assertTrue(chrome.contains("OverlayWorkCard(task, diversion, thinking, minimize)"))
+    @Test fun theDiversionRemainsInTaskDetailsAndNeverCreatesAFloatingPanel() {
+        fun source(path: String) = sequenceOf(File("src/main/java/com/cyclone/mobile/$path"),
+            File("apps/mobile/app/src/main/java/com/cyclone/mobile/$path")).first { it.isFile }.readText()
+        val chrome = source("ui/overlay/OverlayChrome.kt")
+        val inApp = source("ui/v32/InAppGlass.kt")
+        assertTrue(inApp.contains("OverlayWorkCard(task, diversion"))
+        assertTrue(inApp.contains("PlanDiversion::of"))
+        assertFalse(chrome.contains("PlanDiversion"))
         assertFalse(chrome.contains("CyclonePlanView(mission, compact = true"))
     }
 }

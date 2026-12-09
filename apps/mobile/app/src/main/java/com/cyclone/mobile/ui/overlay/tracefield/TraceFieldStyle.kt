@@ -19,7 +19,7 @@ enum class TraceFieldStyle(val wire: String, val label: String, val blurb: Strin
 
 /** Pure colour helpers (no Android types) so the accent logic is unit-testable. */
 object TraceFieldColor {
-    const val CYCLONE_BLUE = 0xFF4A8DFF.toInt()
+    const val CYCLONE_BLUE = 0xFF6998EF.toInt()
 
     /**
      * Turns an averaged app colour into a usable glyph accent. Greys, near-black and near-white

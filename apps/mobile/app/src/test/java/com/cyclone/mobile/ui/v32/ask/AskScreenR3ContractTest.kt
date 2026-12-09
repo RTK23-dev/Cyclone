@@ -67,11 +67,13 @@ class AskScreenR3ContractTest {
         val tilt = source("com/cyclone/mobile/ui/overlay/glass/TiltGlass.kt")
         assertTrue(tilt.contains("SMOKE(Triple(Color(0xFF1C1E23)"))
         assertTrue(tilt.contains("val LocalGlassPalette = androidx.compose.runtime.staticCompositionLocalOf { GlassPalette.VEIL }"))
-        // The shared task cards take the page's palette; the floating overlay never sets it, so it takes the VEIL:
-        // the in-app Ask bar's darkened smoke, no teal.
-        // Plan 70: the Instant whisper capsule is the fifth.
+        // Task details retain their host palette. The compact working mascot explicitly uses the Ask bar's cobalt.
         val stack = source("com/cyclone/mobile/ui/overlay/OverlayGlassStack.kt")
-        assertEquals(5, Regex("palette = LocalGlassPalette.current").findAll(stack).count())
+        assertEquals(4, Regex("palette = LocalGlassPalette.current").findAll(stack).count())
+        val compact = stack.substringAfter("internal fun WhisperCapsule(").substringBefore("// ---- Needs you")
+        assertTrue(compact.contains("GlassPalette.ASK_COBALT"))
+        assertTrue(compact.contains("accent = palette.glow"))
+        assertFalse(compact.contains("palette = LocalGlassPalette.current"))
         assertFalse(source("com/cyclone/mobile/ui/overlay/OverlayChrome.kt").contains("LocalGlassPalette provides"))
     }
 

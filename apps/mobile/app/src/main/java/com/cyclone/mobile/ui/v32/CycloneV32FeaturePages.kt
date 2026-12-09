@@ -45,7 +45,7 @@ internal fun V32TeachPage(context: Context, refreshTick: Int) {
     val gestureCount = follow.teachingSessionId?.let { TeachingGestureEvidenceV292.list(context, it).size } ?: 0
 
     LazyColumn(contentPadding = cyclonePageInsets(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { CyclonePageIntro("Show it once", "Teach Cyclone", "Use your phone normally. Cyclone turns the useful path into reusable knowledge.") }
+        item { CycloneV5PageHeading("Manual teacher", "Review learned actions and recordings.") }
         item {
             CycloneHeroCard(
                 title = if (follow.active) if (follow.paused) "Teaching paused" else "Learning with you" else "Follow Me",

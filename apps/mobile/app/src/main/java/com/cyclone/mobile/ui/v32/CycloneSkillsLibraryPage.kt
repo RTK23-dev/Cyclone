@@ -87,8 +87,12 @@ internal fun CycloneSkillsLibraryPage(context: Context, refreshTick: Int, routin
             }
         }
 
-        item { CycloneSegmentedControl(listOf("Apps", "Skills", "Routines"), tab, onSelect = { tab = it; app = null }) }
-        if (activeApp != null && !searching) item { CycloneBackRow(activeApp.name) { app = null } }
+        if (activeApp != null && !searching) {
+            item { CycloneBackRow("Apps") { app = null } }
+            item { CycloneV5PageHeading(activeApp.name) }
+        } else {
+            item { CycloneSegmentedControl(listOf("Apps", "Skills", "Routines"), tab, onSelect = { tab = it; app = null }) }
+        }
 
         fun androidx.compose.foundation.lazy.LazyListScope.skillRows(rows: List<MarketListing>) {
             items(rows, key = { "skill-${it.id}" }) { skill -> LibrarySkillRow(skill, skill.id in grounded) { selectedSkill = skill.id } }

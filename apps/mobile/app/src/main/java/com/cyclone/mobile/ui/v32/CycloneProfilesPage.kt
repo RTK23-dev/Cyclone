@@ -704,7 +704,7 @@ private fun ConnectorEntryCard429(context: Context, item: com.cyclone.mobile.con
 private fun SharedAppsPage(context: Context, groups: List<AppProfileGroup>, onBack: () -> Unit, onOpen: (AppProfileGroup) -> Unit) {
     LazyColumn(contentPadding = cyclonePageInsets(top = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { CycloneBackRow("Profiles", onBack) }
-        item { ProfileTitle("Shared apps", "The same app, across your profiles") }
+        item { CycloneV5PageHeading("Shared apps") }
         item {
             ProfileGroup {
                 groups.forEachIndexed { index, group ->
@@ -783,7 +783,7 @@ private fun DeletedPage(
     val now = System.currentTimeMillis()
     LazyColumn(contentPadding = cyclonePageInsets(top = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { CycloneBackRow("Profiles", onBack) }
-        item { ProfileTitle("Recently deleted", "Kept ${com.cyclone.mobile.runtime.workspaces.ProfileTrash.TRASH_DAYS} days, then backed up") }
+        item { CycloneV5PageHeading("Recently deleted", "Kept ${com.cyclone.mobile.runtime.workspaces.ProfileTrash.TRASH_DAYS} days, then backed up") }
         if (busy) item { ProfileNotice(switchMessage, ProfileNoticeKind.WORKING) }
         if (error.isNotBlank()) item { ProfileNotice(error, ProfileNoticeKind.PROBLEM) }
         if (trash.isEmpty()) {
