@@ -6,9 +6,9 @@
 
 Cyclone brings Android automation, connected phone fleets and your AI agents into one workspace. Ask on your phone, follow work in Glass, and step in when Cyclone needs you.
 
-[**Download Cyclone V5**](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.2) · [Release notes](docs/releases/RELEASE_5.0.0-alpha.2.md) · [Architecture](docs/ARCHITECTURE.md)
+[**Download Cyclone V5**](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.3) · [Release notes](docs/releases/RELEASE_5.0.0-alpha.3.md) · [Architecture](docs/ARCHITECTURE.md)
 
-Current release: **V5 Alpha 2** (`5.0.0-alpha.2`, Android version code 501), an official developer prerelease. Android is signed. Stable certification is separate.
+Current release: **V5 Alpha 3** (`5.0.0-alpha.3`, Android version code 502), an official developer prerelease. Android is signed. Stable certification is separate.
 
 ## Fleet Command
 
@@ -37,7 +37,7 @@ The Lab is designed to research failures, build candidates, run matched experime
 
 ## Install
 
-- **Android:** [Signed APK and checksum](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.2). Android 13+; isolated background displays require Android 15+.
+- **Android:** [Signed APK and checksum](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.3). Android 13+; isolated background displays require Android 15+.
 - **PC gateway and Glass:** the optional Windows installer bundles the gateway, CLI and browser dashboard, not a new native Windows app. It is currently unsigned. The standalone Glass ZIP is also available on the release page.
 
 The Android agent runs independently of the companion. Consequential actions require their applicable approvals.
