@@ -6,9 +6,9 @@
 
 Cyclone brings Android automation, connected phone fleets and your AI agents into one workspace. Ask on your phone, follow work in Glass, and step in when Cyclone needs you.
 
-[**Download Cyclone V5 for Android**](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.4) · [Android release notes](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.4) · [Architecture](docs/ARCHITECTURE.md)
+[**Download Cyclone V5 for Android**](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.5) · [Android release notes](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.5) · [Architecture](docs/ARCHITECTURE.md)
 
-Current Android release: **V5 Alpha 4** (`5.0.0-alpha.4`, build 503), an official signed developer prerelease. Stable certification is separate.
+Current Android release: **V5 Alpha 5** (`5.0.0-alpha.5`, build 504), an official signed developer prerelease. Stable certification is separate.
 
 ## Fleet Command
 
@@ -37,14 +37,14 @@ The Lab is designed to research failures, build candidates, run matched experime
 
 ## Install
 
-- **Android:** [Alpha 4 signed APK and checksum](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.4). Android 13+; isolated background displays require Android 15+.
+- **Android:** [Alpha 5 signed APK and checksum](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.5). Android 13+; isolated background displays require Android 15+.
 - **PC gateway and Glass:** the optional Windows installer bundles the gateway, CLI and browser dashboard, not a new native Windows app. It is currently unsigned. The PC gateway installer and standalone Glass ZIP remain available on the [Alpha 3 release page](https://github.com/premiumcentraal-boop/Cyclone/releases/tag/v5.0.0-alpha.3).
 
 The Android agent runs independently of the companion. Consequential actions require their applicable approvals.
 
 ## Verification
 
-[Android Alpha 4 CI](https://github.com/premiumcentraal-boop/Cyclone/actions/runs/48408568259) produced the signed build, and the [release job](https://github.com/premiumcentraal-boop/Cyclone/actions/runs/48450848622) verified and published the exact APK. An in-place Alpha 3 to Alpha 4 update and launch passed on Pixel 8. Live provider and model-intelligence checks, Windows code signing and the experimental Lab comparison remain separate.
+[Android Alpha 5 CI and release](https://github.com/premiumcentraal-boop/Cyclone/actions/runs/48538995992) built, signed and verified the APK. Alpha 5 includes the Settings and Task Result redesigns. On-device and live-provider testing for Alpha 5 is separate.
 
 ## Development
 
